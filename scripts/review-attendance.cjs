@@ -333,7 +333,7 @@ async function capacity(browser){
 }
 async function navigation(browser){
  const data=fixture(1);
- const event={...plan,id:'event-nav',title:'模擬公演',performers:[],checklist:[],memo:''};
+ const event={...plan,id:'event-nav',title:'模擬公演',performers:[],checklist:[{label:'準備',done:false}],memo:''};
  data.shared.events={revision:1,items:[event]};
  data.shared.rehearsals.items.push({...plan,id:'rehearsal-nav',title:'模擬稽古',date:'2099-02-20'});
  const backend=mockBackend(data);
@@ -358,7 +358,7 @@ async function navigation(browser){
    await page.waitForLoadState('networkidle');
    counts.events=[...calls];calls.length=0;
    start=performance.now();
-   await page.locator('.tabs a[href*="rehearsals.html"]').click({noWaitAfter:true});
+   await page.locator('#calendar-tab').click({noWaitAfter:true});
    await page.locator('#rehearsals').getByText('模擬稽古',{exact:true}).waitFor();
    if(i>=2)samples.tab.push(performance.now()-start);
    await page.waitForLoadState('networkidle');
@@ -388,6 +388,7 @@ async function main(){
   }
   if(engine==='chromium'){
    if(!process.env.AUDIT_MEASURE_ONLY)await capture(browser,320,'editor','chromium-editor');
+   if(process.env.AUDIT_UI_ONLY)return;
    const results=[];
    for(const years of [1,3,5])results.push(await measure(browser,years));
    results.push(await measure(browser,1,true));

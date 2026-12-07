@@ -622,7 +622,8 @@ if(!process.env.REVIEW_CASE){
     status:'出席',mealStatus:'欠席',comment:'古い下書き'}),/取り直され/);
   }
   assert.deepEqual(call('planAttendanceRead',planReq).own,before.own);
-  assert(call('planAttendanceSave',{...planReq,status:'未定',comment:'復元後'}).ok);
+  assert(call('planAttendanceSave',{...planReq,status:'未定'}).ok);
+  assert(call('planAttendanceSave',{...planReq,comment:'復元後'}).ok);
   assert(call('planAttendanceSave',{...planReq,mealGeneration:restored.mealGeneration,mealStatus:'出席'}).ok);
   assert.equal(call('planAttendanceRead',planReq).own.comment,'復元後');
   console.log('PASS restore rejects old self/proxy drafts, preserves atomicity and accepts fresh answers');
