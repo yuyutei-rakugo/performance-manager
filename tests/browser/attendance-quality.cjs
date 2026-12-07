@@ -14,7 +14,7 @@ async function main(){
  const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH});
  try{
   let schedule=structuredClone(practice),revision=1,eventRevision=1,eventPlan=event;
-  let attendanceReads=0;
+  let attendanceReads=0,oldBackend=false,legacyWrites=0;
   const errors=[];
   async function session(role,width=360){
    const context=await browser.newContext({viewport:{width,height:850},serviceWorkers:'block'});
@@ -27,7 +27,7 @@ async function main(){
     const req=route.request().postDataJSON();
     const reply=data=>route.fulfill({headers:{'access-control-allow-origin':'*'},json:{ok:true,...data}});
     const own=role==='editor'?other:member;
-    const report=()=>({own,meal:selection.meal,present:[],mealPresent:[],...(role==='editor'?{people:[member,other]}:{})});
+    const report=()=>({...(oldBackend?{}:{checkedAttendanceSave:1}),own,meal:selection.meal,present:[],mealPresent:[],...(role==='editor'?{people:[member,other]}:{})});
     const selection=req.type==='event'?eventPlan:schedule;
     switch(req.action){
      case 'session':return reply({member:{id:own.id,name:own.name,role,mealAttendance:true,mealAttendanceRevision:2}});
@@ -41,7 +41,11 @@ async function main(){
      case 'planAttendanceRead':
       attendanceReads++;
       return reply(report());
-     case 'planAttendanceSave':{
+     case 'planAttendanceSave':
+      legacyWrites++;
+      return reply({ok:false,error:'旧保存が呼び出されました。'});
+     case 'planAttendanceSaveChecked':{
+      if(oldBackend)return reply({ok:false,error:'この操作は利用できません。'});
       const target=req.memberId?member:own;
       for(const field of ['status','mealStatus','comment']){
        if(req[field]!==undefined&&!(field==='mealStatus'&&selection.meal.state!=='planned')&&req.expected?.[field]!==target[field])
@@ -111,6 +115,24 @@ async function main(){
   await card.getByRole('button',{name:'✓ 保存済み'}).waitFor();
   assert.equal(member.status,'出席');
   console.log('PASS stale same-field conflict displays refreshed value, preserves draft and requires explicit resave');
+  oldBackend=true;
+  await card.locator('[data-field=status][value=欠席]').click();
+  await card.getByRole('button',{name:'回答を保存する'}).click();
+  await card.getByText(/共通保存がこの版の出欠保存に対応していません/).waitFor();
+  assert.equal(member.status,'出席');
+  assert.match(await card.locator('[data-current=status]').textContent(),/未保存：欠席/);
+  await user.page.reload();
+  await card.locator('[data-field=status][value=未定]').click();
+  await card.getByRole('button',{name:'回答を保存する'}).click();
+  await card.getByText(/共通保存がこの版の出欠保存に対応していません/).waitFor();
+  assert.equal(member.status,'出席');
+  assert.match(await card.locator('[data-current=status]').textContent(),/未保存：未定/);
+  oldBackend=false;
+  await card.getByRole('button',{name:'回答を保存する'}).click();
+  await card.getByRole('button',{name:'✓ 保存済み'}).waitFor();
+  assert.equal(member.status,'未定');
+  assert.equal(legacyWrites,0);
+  console.log('PASS old backend and post-read rollback reject checked writes, draft retries after backend upgrade');
   assert.deepEqual(errors,[]);
  }finally{await browser.close()}
 }

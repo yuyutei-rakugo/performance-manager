@@ -1,4 +1,4 @@
-import {cloud} from './cloud.js?v=20261207-quality1';
+import {cloud} from './cloud.js?v=20261207-recheck1';
 import {escapeHtml as esc} from './ui-text.js?v=20261207-attendance6';
 
 const states={none:'開催なし',considering:'開催検討中',planned:'開催予定・出欠確認あり',cancelled:'開催中止'};
@@ -52,7 +52,17 @@ window.addEventListener('beforeunload',event=>{
  event.preventDefault();
  event.returnValue='';
 });
-const run=(el,action,fields={})=>cloud.push('planAttendance'+action,{id:el.dataset.id,type:el.dataset.type,...fields});
+const checkedSaveUnavailable='共通保存がこの版の出欠保存に対応していません。入力は残しています。管理者に連絡してください。';
+async function run(el,action,fields={}){
+ const request={id:el.dataset.id,type:el.dataset.type,...fields};
+ if(action!=='Save')return cloud.push('planAttendance'+action,request);
+ try{return await cloud.push('planAttendanceSaveChecked',request)}
+ catch(error){
+  // The backend can be rolled back after the report was loaded.
+  if(error.message==='この操作は利用できません。')throw Error(checkedSaveUnavailable);
+  throw error;
+ }
+}
 const text=(el,selector,value)=>{el.querySelector(selector).textContent=value};
 const inactiveMealMessage='食事会の受付が終了したため、食事会の未保存の選択を取り消しました。保存済みの回答は保持しています。';
 const reportValue=(row,field)=>row?.[field]??(field==='comment'?'':'未回答');
@@ -190,7 +200,7 @@ class NotebookAttendance extends HTMLElement {
    submit.dataset.state=busy?'busy':dirty?'dirty':this.state.saved?'saved':'clean';
    submit.textContent=busy?'保存中…':!dirty&&this.state.saved?'✓ 保存済み':'回答を保存する';
   }
-  text(this,'[role=status]',busy?'':message||(dirty?'未保存の変更があります。':''));
+  text(this,'[role=status]',busy?'':message||(dirty?(report.checkedAttendanceSave===1?'未保存の変更があります。':'未保存の変更があります。共通保存の対応状況は保存時に確認します。'):''));
  }
  async save(){
   const state=this.state;
@@ -300,7 +310,7 @@ class NotebookAttendance extends HTMLElement {
    finally{confirmed=null;reviewedOperation=undefined;send.hidden=true;send.disabled=false}
   };
   panel.querySelector('[data-line]').onclick=()=>{
-   const url=new URL(this.dataset.type==='event'?'./':'rehearsals.html?v=20261207-quality1',location.href);
+   const url=new URL(this.dataset.type==='event'?'./':'rehearsals.html?v=20261207-recheck1',location.href);
    url.searchParams.set('attendance',this.dataset.id);
    const day=this.dataset.date?this.dataset.date.replaceAll('-','/')+'の':'';
    const message=day+(this.dataset.type==='event'?this.meal.name:this.label+(this.meal.state==='planned'?'・'+this.meal.name:''))+'の出欠確認を行っています。\n結友亭の帳面からご回答をお願いします。\n'+url.href;

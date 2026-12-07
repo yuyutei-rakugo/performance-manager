@@ -24,7 +24,7 @@ self.addEventListener('push',event=>{
 });
 self.addEventListener('notificationclick',event=>{
  const attendance=event.notification.data?.attendance;
- const url=new URL(attendance?.type==='rehearsal'?'rehearsals.html?v=20261207-quality1':'./',self.registration.scope);
+ const url=new URL(attendance?.type==='rehearsal'?'rehearsals.html?v=20261207-recheck1':'./',self.registration.scope);
  if(attendance){
   url.searchParams.set('attendance',attendance.id);
  }
@@ -40,7 +40,7 @@ self.addEventListener('notificationclick',event=>{
   const windows=await self.clients.matchAll({type:'window',includeUncontrolled:true});
   const existing=windows.find(client=>{
    const page=new URL(client.url);
-   return page.origin===url.origin&&(page.pathname===url.pathname||page.pathname===url.pathname+'index.html?v=20261207-quality1');
+   return page.origin===url.origin&&(page.pathname===url.pathname||page.pathname===url.pathname+'index.html?v=20261207-recheck1');
   });
   if(existing){
    try{

@@ -76,7 +76,7 @@ function attendanceReport_(db,actor,plan){
    ...(manage?{comment:row?.comment||'',changes:(row?.changes||[]).map((change,index)=>({...change,id:change.id||member.id+':'+index+':'+change.at})).filter(change=>rehearsal||change.field==='mealStatus')}:{})};
  });
  const own=attendanceMemberRow_(rows,actor);
- return {own:{...(rehearsal?{status:attendanceValue_(own,'status')}:{}),mealStatus:own?.mealStatus||'未回答',comment:own?.comment||''},
+ return {checkedAttendanceSave:1,own:{...(rehearsal?{status:attendanceValue_(own,'status')}:{}),mealStatus:own?.mealStatus||'未回答',comment:own?.comment||''},
   ...(rehearsal?{present:people.filter(row=>!row.former&&row.status==='出席').map(row=>row.name)}:{}),
   mealPresent:plan.meal.state!=='planned'?[]:people.filter(row=>row.mealStatus==='出席').map(row=>row.name),
   ...(manage?{people,mealHistory:hasMealResponses_(rows)}:{}), meal:plan.meal, mealGeneration:plan.item.mealGeneration||0, archived:!!plan.item.archivedAt, writable:!attendancePaused_()&&attendanceEligible_(plan.item)};
@@ -101,7 +101,7 @@ function attendanceUpdate_(db,actor,req,plan){
  const rows=db.attendance[plan.key]||{};
  const previous=attendanceMemberRow_(rows,target)||{};
  const fields=['status','mealStatus','comment'].filter(field=>req[field]!==undefined&&!(mealSkipped&&field==='mealStatus'));
- if(req.expected!==undefined){
+ if(req.action==='planAttendanceSaveChecked'||req.expected!==undefined){
   if(!req.expected||typeof req.expected!=='object'||fields.some(field=>typeof req.expected[field]!=='string'))
    throw Error('回答の確認情報を取得できませんでした。帳面を再読み込みしてください。');
   if(fields.some(field=>req.expected[field]!==attendanceValue_(previous,field)&&req[field]!==attendanceValue_(previous,field)))
@@ -200,6 +200,32 @@ function validAttendanceChange_(change){
    typeof change.confirmedAt==='string'&&Number.isFinite(Date.parse(change.confirmedAt)));
 }
 
+function isEventHistory_(item){
+ return item.sourceType==='event'||item.id.startsWith('transferred:event:');
+}
+
+// Reattach server-owned fields to surviving IDs only. Reads deliberately omit them.
+function preserveAttendanceFields_(collection,items,current){
+ const previous=new Map((current?.items||[]).map(item=>[item.id,item]));
+ for(const item of items){
+  const stored=previous.get(item.id);
+  delete item.mealHistory;
+  if(collection!=='history')continue;
+  delete item.attendanceRoster;
+  if(stored&&Object.hasOwn(stored,'attendanceRoster'))item.attendanceRoster=stored.attendanceRoster;
+  if(stored&&(stored.sourceType||stored.sourceId||Object.hasOwn(stored,'sourceData')||isEventHistory_(stored))){
+   for(const field of ['sourceType','sourceId','sourceData']){
+    delete item[field];
+    if(Object.hasOwn(stored,field))item[field]=stored[field];
+   }
+  }
+  if(isEventHistory_(item)||stored&&isEventHistory_(stored)){
+   delete item.attendance;
+   if(stored&&Object.hasOwn(stored,'attendance'))item.attendance=stored.attendance;
+  }
+ }
+}
+
 function attendanceSharedDoc_(doc,collection,actor,db){
  if(!doc)return null;
  if(collection!=='history'&&collection!=='events'&&collection!=='rehearsals')return doc;
@@ -208,7 +234,12 @@ function attendanceSharedDoc_(doc,collection,actor,db){
   const eventId=collection==='events'?item.id:collection==='history'&&item.sourceType==='event'?item.sourceId:null;
   if(eventId&&attendanceCanManage_(actor)&&hasMealResponses_(db.attendance['#event:'+eventId]))
    publicItem.mealHistory=true;
-  if(collection==='history'&&item.sourceType==='event')delete publicItem.attendance;
+  if(collection==='history'&&item.sourceData&&typeof item.sourceData==='object'){
+   const {attendanceRoster,...sourceData}=item.sourceData;
+   if(isEventHistory_(item))delete sourceData.attendance;
+   publicItem.sourceData=sourceData;
+  }
+  if(collection==='history'&&isEventHistory_(item))delete publicItem.attendance;
   if(collection!=='history'||attendanceCanManage_(actor))return publicItem;
   const {attendance,...record}=publicItem;
   if(attendance)record.attendance=Object.fromEntries(Object.entries(attendance).filter(([name,status])=>name===actor.name||status==='出席'));

@@ -732,3 +732,74 @@ if(!process.env.REVIEW_CASE){
   console.log('PASS expired resolved notification hidden; unknown delivery retained');
  }finally{files[properties.DB_FILE_ID]=original;properties=savedProperties}
 }
+
+if(!process.env.REVIEW_CASE){
+ const original=files[properties.DB_FILE_ID],savedProperties={...properties};
+ try{
+  const db=JSON.parse(original),history=db.shared.history;
+  const legacy={id:'transferred:event:legacy-fixture',sourceType:'event',sourceId:'legacy-fixture',
+   date:'2026-11-01',kind:'定期落語会',occasion:'旧公演',note:'旧注記',pieces:{},
+   attendance:{'模擬会員':'欠席'},sourceData:{attendance:{'模擬会員':'欠席'}}};
+  const other={id:'unrelated-fixture',date:legacy.date,kind:'通常稽古',occasion:'別の記録',note:'',pieces:{}};
+  history.items.push(legacy,other);
+  files[properties.DB_FILE_ID]=JSON.stringify(db);
+  const raw=()=>JSON.parse(files[properties.DB_FILE_ID]);
+  const read=(session=token)=>call('read',{token:session,name:'history'}).doc;
+  const save=(doc,items,session=token)=>call('save',{token:session,name:'history',revision:doc.revision,items});
+  const hidden=(doc)=>doc.items.find(row=>row.id===legacy.id);
+  const editor=mealEditor.token;
+  const first=read(editor);
+  for(const session of [token,editor,usageViewer.token]){
+   const record=hidden(read(session));
+   assert(!('attendance' in record));
+   assert(!('attendance' in record.sourceData));
+  }
+  assert(save(first,first.items.map(row=>row.id===other.id?{...row,note:'別の記録を更新'}:row),editor).ok);
+  assert.deepEqual(hidden(raw().shared.history).attendance,legacy.attendance);
+  expectError(save(first,first.items),/ほかの端末/);
+  const second=read();
+  const newRecord={...other,id:'new-record-fixture'};
+  assert(save(second,[...second.items.map(row=>row.id===legacy.id?
+   {...row,note:'旧公演を編集',attendance:{'模擬会員':'出席'},sourceType:'rehearsal',sourceData:{}}:
+   {...row,note:'一括編集'}),newRecord]).ok);
+  assert.equal(hidden(raw().shared.history).note,'旧公演を編集');
+  assert.deepEqual(hidden(raw().shared.history).attendance,legacy.attendance);
+  assert.deepEqual(hidden(raw().shared.history).sourceData,legacy.sourceData);
+  assert(raw().shared.history.items.some(row=>row.id===newRecord.id));
+  assert.deepEqual(raw().attendance,db.attendance);
+  for(const name of ['events','rehearsals']){
+   const before=raw().shared[name];
+   const document=call('read',{token,name}).doc;
+   assert(call('save',{token,name,revision:document.revision,items:document.items}).ok);
+   for(const item of before.items.filter(row=>row.archivedAt))
+    assert.deepEqual(raw().shared[name].items.find(row=>row.id===item.id).attendanceRoster,item.attendanceRoster);
+  }
+  const checkpoint=call('backupCreate',{token}).backups[0];
+  const third=read();
+  assert(save(third,third.items.filter(row=>row.id!==legacy.id),editor).ok);
+  assert(!hidden(raw().shared.history));
+  assert(call('backupRestore',{token,id:checkpoint.id,expected:call('backupList',{token}).expected}).ok);
+  assert.deepEqual(hidden(raw().shared.history).attendance,legacy.attendance);
+  assert.deepEqual(raw().attendance,db.attendance);
+  assert(!('attendance' in hidden(read())));
+  console.log('PASS hidden legacy history survives full editor/admin saves, stale revision, schedule roster retention and restoration; deletion remains explicit');
+
+  const req={token:usageViewer.token,type:'rehearsal',id:'shared-rsvp'};
+  const own=call('planAttendanceRead',req);
+  assert.equal(own.checkedAttendanceSave,1);
+  expectError(call('planAttendanceSaveChecked',{...req,status:'出席'}),/確認情報/);
+  const selected=own.own.status==='出席'?'欠席':'出席';
+  assert(call('planAttendanceSaveChecked',{...req,status:selected,expected:{status:own.own.status}}).ok);
+  expectError(call('planAttendanceSaveChecked',{...req,status:'未定',expected:{status:own.own.status}}),/ほかの画面/);
+  assert(call('planAttendanceSave',{...req,status:'未定'}).ok);
+  sandbox.activateAttendanceCompatibility();
+  expectError(call('planAttendanceSaveChecked',{...req,status:'出席',expected:{status:'未定'}}),/一時停止/);
+  sandbox.resumeAttendance();
+  expectError(call('planAttendanceSaveChecked',{...req,status:'出席',expected:{status:'未定'}}),/互換運用/);
+  assert.equal(call('planAttendanceRead',req).own.status,'未定');
+  console.log('PASS checked save requires expected values, retains legacy client support, and honors pause and compatibility');
+ }finally{
+  files[properties.DB_FILE_ID]=original;
+  properties=savedProperties;
+ }
+}

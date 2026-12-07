@@ -28,8 +28,8 @@ async function test(){
       case 'session':return respond({member:{id:'fixture',name:'模擬会員',role:'viewer',mealAttendance:true,mealAttendanceRevision:2}});
       case 'read':return respond({doc:{revision:1,items:req.name==='events'?[plan]:[]}});
       case 'usageRecord':return respond({});
-      case 'planAttendanceRead':return respond({own,present:[],mealPresent:[],mealGeneration});
-      case 'planAttendanceSave':
+      case 'planAttendanceRead':return respond({checkedAttendanceSave:1,own,present:[],mealPresent:[],mealGeneration});
+      case 'planAttendanceSaveChecked':
        if(resetPending){
         resetPending=false;
         mealGeneration++;
@@ -39,7 +39,7 @@ async function test(){
        if(fail){fail=false;return respond({ok:false,error:'模擬通信失敗'})}
        if(req.comment==='遅れて参加します。'){startedSave();await pending}
        for(const field of ['status','mealStatus','comment'])if(req[field]!==undefined)own[field]=req[field];
-       return respond({own,present:[],mealPresent:['模擬会員'],mealGeneration});
+       return respond({checkedAttendanceSave:1,own,present:[],mealPresent:['模擬会員'],mealGeneration});
       default:throw Error('Unexpected API action: '+req.action);
      }
     });
