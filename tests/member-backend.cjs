@@ -9,15 +9,15 @@ expectError(call('attendanceSave',{token:member.token,id:'missing-practice',stat
 const fixtureDb=JSON.parse(files[properties.DB_FILE_ID]);
 fixtureDb.shared.rehearsals={items:[{id:'practice-1',title:'通常稽古',date:'2026-11-21',time:'17:00',venue:'和室'}],revision:0};
 files[properties.DB_FILE_ID]=JSON.stringify(fixtureDb);
-assert(call('attendanceSave',{token:member.token,id:'practice-1',status:'出席'}).ok);const response=call('attendanceRead',{token,id:'practice-1'});assert.equal(response.rows[0].stageName,'ぐう');
+assert(checkedSave({token:member.token,id:'practice-1',type:'rehearsal',status:'出席'}).ok);const response=call('attendanceRead',{token,id:'practice-1'});assert.equal(response.rows[0].stageName,'ぐう');
 assert(call('memberSave',{token,member:{name:'初期番号の会員',role:'viewer',active:true,pin:''}}).ok);const initial=call('login',{name:'初期番号の会員',pin:'1111'});assert(initial.ok);assert(call('changePin',{token:initial.token,pin:'1111'}).ok);assert(call('login',{name:'初期番号の会員',pin:'1111'}).ok);
 assert(call('memberSave',{token,member:{name:'他の管理者',role:'admin',active:true,pin:'5678'}}).ok);const other=call('login',{name:'他の管理者',pin:'5678'});expectError(call('memberSave',{token:other.token,member:{name:'増員',role:'admin',active:true,pin:'9876'}}),/勇水のみ/);
 assert(call('roster',{token:member.token}).members.some(m=>m.name==='勇水'));
 assert(call('roster',{token:member.token}).members.some(m=>m.name==='他の管理者'));
 assert(call('attendanceSave',{token,id:'practice-1',status:'未定'}).ok);
-assert(call('attendanceSave',{token:member.token,id:'practice-1',status:'欠席'}).ok);
+assert(checkedSave({token:member.token,id:'practice-1',type:'rehearsal',status:'欠席'}).ok);
 assert.deepEqual(call('attendanceRead',{token,id:'practice-1'}).rows.map(({stageName,status})=>[stageName,status]).sort(),[['ぐう','欠席'],['勇水','未定']].sort());
-assert(call('attendanceSave',{token:member.token,id:'practice-1',status:'出席'}).ok);
+assert(checkedSave({token:member.token,id:'practice-1',type:'rehearsal',status:'出席'}).ok);
 const rehearsal={id:'shared-rsvp',date:'2026-11-21',title:'通常稽古',time:'14:00',venue:'会場',notes:'',practices:[{stageName:'勇水',piece:'寿限無',durationSeconds:null}]};
 assert(call('save',{token,name:'rehearsals',items:[rehearsal],revision:0}).ok);
 assert(call('attendanceSave',{token:member.token,id:rehearsal.id,status:'出席'}).ok);
@@ -40,7 +40,7 @@ assert.equal(call('attendanceProxy',{...proxy,name:'初期番号の会員',statu
 const targetRow=()=>call('attendanceRead',{token,id:rehearsal.id}).rows.find(r=>r.stageName==='初期番号の会員');
 assert.equal(targetRow().delegated,true);
 const target=call('login',{name:'初期番号の会員',pin:'1111'});
-assert(call('attendanceSave',{token:target.token,id:rehearsal.id,status:'未定',name:'ぐう'}).ok);
+assert(checkedSave({token:target.token,id:rehearsal.id,type:'rehearsal',status:'未定',name:'ぐう'}).ok);
 assert.equal(targetRow().status,'未定');
 assert.equal(targetRow().delegated,undefined);
 assert.equal(call('attendanceRead',{token,id:rehearsal.id}).rows.find(r=>r.stageName==='ぐう').status,'出席');
@@ -279,7 +279,14 @@ const mealPlan={...rehearsal,id:'meal-practice',date:'2099-01-01',meal:{state:'p
 const rehearsalDoc=call('read',{token,name:'rehearsals'}).doc;
 assert(call('save',{token,name:'rehearsals',revision:rehearsalDoc.revision,items:[...rehearsalDoc.items,mealPlan]}).ok);
 const mealRequest={type:'rehearsal',id:mealPlan.id};
-const mealCall=(action,session,fields={})=>call('planAttendance'+action,{...mealRequest,token:session,...fields});
+function checkedSave(req){
+ const report=call('planAttendanceRead',req);
+ const row=report.people?.find(person=>person.id===req.memberId)||report.own;
+ const expected=Object.fromEntries(['status','mealStatus','comment'].filter(field=>req[field]!==undefined)
+  .map(field=>[field,row?.[field]??(field==='comment'?'':'未回答')]));
+ return call('planAttendanceSaveChecked',{...req,expected});
+}
+const mealCall=(action,session,fields={})=>action==='Save'?checkedSave({...mealRequest,token:session,...fields}):call('planAttendance'+action,{...mealRequest,token:session,...fields});
 assert(mealCall('Save',usageViewer.token,{mealStatus:'出席',comment:'個別連絡'}).ok);
 assert.equal(mealCall('Read',usageViewer.token).own.status,'未回答');
 assert(mealCall('Save',usageViewer.token,{status:'欠席'}).ok);
@@ -356,13 +363,13 @@ for(const [suffix,fail] of [['first',false],['second',true]])
  props.setProperty('PUSH_SUB_'+suffix,JSON.stringify({memberId,epoch:viewerFromDb.epoch,fail}));
 const sendRequest={token:mealEditor.token,type:'event',id:notifyEvent.id,criteria:['mealUnanswered','mealUndecided']};
 const answerRequest={type:'event',id:notifyEvent.id};
-assert(call('planAttendanceSave',{...answerRequest,token,mealStatus:'出席'}).ok);
+assert(checkedSave({...answerRequest,token,mealStatus:'出席'}).ok);
 const original=call('planAttendancePreview',{...sendRequest,criteria:['mealUnanswered']});
-assert(call('planAttendanceSave',{...answerRequest,token,mealStatus:'未回答'}).ok);
-assert(call('planAttendanceSave',{...answerRequest,token:usageViewer.token,mealStatus:'出席'}).ok);
+assert(checkedSave({...answerRequest,token,mealStatus:'未回答'}).ok);
+assert(checkedSave({...answerRequest,token:usageViewer.token,mealStatus:'出席'}).ok);
 expectError(call('planAttendanceRemind',{...sendRequest,criteria:['mealUnanswered'],ticket:original.ticket,operation:original.ticket}),/対象が変わりました/);
 assert.equal(received.length,0);
-assert(call('planAttendanceSave',{...answerRequest,token:usageViewer.token,mealStatus:'未回答'}).ok);
+assert(checkedSave({...answerRequest,token:usageViewer.token,mealStatus:'未回答'}).ok);
 const {ticket}=call('planAttendancePreview',sendRequest);
 const operation=ticket;
 const delivery=call('planAttendanceRemind',{...sendRequest,ticket,operation});
@@ -434,7 +441,7 @@ const reviewCases={
    assert.deepEqual(JSON.parse(files[properties.DB_FILE_ID]).attendance['meal-practice'],retained);
    sandbox.activateFullAttendance();
   }finally{if(sandbox.resumeAttendance)sandbox.resumeAttendance();else props.deleteProperty('ATTENDANCE_PAUSED')}
-  assert(call('planAttendanceSave',{...answerRequest,token,mealStatus:'出席'}).ok);
+  assert(checkedSave({...answerRequest,token,mealStatus:'出席'}).ok);
  },
  'P1-02'(){
   const input={...answerRequest,mealStatus:'出席',comment:'保持'};
@@ -451,7 +458,7 @@ const reviewCases={
   assert.equal(files[properties.DB_FILE_ID],afterReset);
   const justMain=call('planAttendanceRead',{...answerRequest,token:usageViewer.token});
   assert(justMain.ok&&justMain.own.mealStatus==='未回答');
-  assert(call('planAttendanceSave',{...input,token:usageViewer.token,mealGeneration:justMain.mealGeneration}).ok);
+  assert(checkedSave({...input,token:usageViewer.token,mealGeneration:justMain.mealGeneration}).ok);
  },
  'P1-03'(){
   const doc=call('read',{token,name:'rehearsals'}).doc;
@@ -474,7 +481,7 @@ const reviewCases={
    props.deleteProperty(reminderKey);
    const doc=call('read',{token,name:'events'}).doc;
    assert(call('save',{token,name:'events',revision:doc.revision,items:doc.items.map(row=>row.id===notifyEvent.id?{...row,cancelled:false}:row)}).ok);
-   assert(call('planAttendanceSave',{...answerRequest,token:usageViewer.token,mealStatus:'未回答'}).ok);
+   assert(checkedSave({...answerRequest,token:usageViewer.token,mealStatus:'未回答'}).ok);
    let sends=0;
    sandbox.pushTryDelivery_=()=>{
     sends++;
@@ -482,7 +489,7 @@ const reviewCases={
      const current=call('read',{token,name:'events'}).doc;
      assert(call('save',{token,name:'events',revision:current.revision,items:current.items.map(row=>row.id===notifyEvent.id?{...row,cancelled:true}:row)}).ok);
     }
-    if(sends===1&&kind==='回答')assert(call('planAttendanceSave',{...answerRequest,token:usageViewer.token,mealStatus:'出席'}).ok);
+    if(sends===1&&kind==='回答')assert(checkedSave({...answerRequest,token:usageViewer.token,mealStatus:'出席'}).ok);
     return 201;
    };
    const request={...sendRequest,criteria:['mealUnanswered']};
@@ -498,7 +505,7 @@ const reviewCases={
   let sends=0;
   sandbox.pushTryDelivery_=()=>{sends++;return 201};
   const request={...sendRequest,criteria:['mealUnanswered']};
-  assert(call('planAttendanceSave',{...answerRequest,token:usageViewer.token,mealStatus:'未回答'}).ok);
+  assert(checkedSave({...answerRequest,token:usageViewer.token,mealStatus:'未回答'}).ok);
   const first=call('planAttendancePreview',request).ticket;
   assert(call('planAttendanceRemind',{...request,ticket:first,operation:first}).ok);
   const saved=JSON.parse(props.getProperty(reminderKey));
@@ -536,7 +543,7 @@ if(!process.env.REVIEW_CASE){
   }
   props.deleteProperty(reminderKey);
   assert.equal(mealCall('Read',token).people.find(row=>row.id===memberId).changes.length,1000);
-  assert(call('planAttendanceSave',{...answerRequest,token:usageViewer.token,mealStatus:'未回答'}).ok);
+  assert(checkedSave({...answerRequest,token:usageViewer.token,mealStatus:'未回答'}).ok);
   let sends=0;sandbox.pushTryDelivery_=()=>{sends++;return 201};
   const request={...sendRequest,criteria:['mealUnanswered']};
   const {ticket}=call('planAttendancePreview',request);
@@ -596,7 +603,7 @@ if(process.env.REVIEW_LEGACY_CLIENT&&process.env.REVIEW_LEGACY_BACKEND){
    assert.equal(files[properties.DB_FILE_ID],prePause);
    assert((await recovered.api.readAttendance('shared-rsvp')).every(row=>!('changes' in row)&&!('comment' in row)));
    recovery.resumeAttendance();
-   await recovered.api.respondAttendance('shared-rsvp','欠席');
+   await assert.rejects(recovered.api.respondAttendance('shared-rsvp','欠席'),/再読み込み/);
    assert.deepEqual(JSON.parse(files[properties.DB_FILE_ID]).attendance['meal-practice'],JSON.parse(prePause).attendance['meal-practice']);
    console.log('PASS four client/API configurations and byte-identical recovery pause');
   }finally{files[properties.DB_FILE_ID]=original;sandbox.activateFullAttendance();sandbox.resumeAttendance()}
@@ -610,7 +617,7 @@ if(!process.env.REVIEW_CASE){
   const backup=call('backupCreate',{token});
   const planReq={...answerRequest,token:usageViewer.token};
   const before=call('planAttendanceRead',planReq);
-  assert(call('planAttendanceSave',{...planReq,mealStatus:'欠席',comment:'復元前の更新'}).ok);
+  assert(checkedSave({...planReq,mealStatus:'欠席',comment:'復元前の更新'}).ok);
   expectError(call('backupRestore',{token,id:backup.backups[0].id,expected:backup.expected}),/ほかの会員が更新/);
   const current=call('backupList',{token});
   assert(call('backupRestore',{token,id:backup.backups[0].id,expected:current.expected}).ok);
@@ -622,9 +629,9 @@ if(!process.env.REVIEW_CASE){
     mealStatus:'欠席',comment:'古い下書き'}),/取り直され/);
   }
   assert.deepEqual(call('planAttendanceRead',planReq).own,before.own);
-  assert(call('planAttendanceSave',{...planReq,mealStatus:'未定',mealGeneration:restored.mealGeneration}).ok);
-  assert(call('planAttendanceSave',{...planReq,comment:'復元後'}).ok);
-  assert(call('planAttendanceSave',{...planReq,mealGeneration:restored.mealGeneration,mealStatus:'出席'}).ok);
+  assert(checkedSave({...planReq,mealStatus:'未定',mealGeneration:restored.mealGeneration}).ok);
+  assert(checkedSave({...planReq,comment:'復元後'}).ok);
+  assert(checkedSave({...planReq,mealGeneration:restored.mealGeneration,mealStatus:'出席'}).ok);
   assert.equal(call('planAttendanceRead',planReq).own.comment,'復元後');
   console.log('PASS restore rejects old self/proxy drafts, preserves atomicity and accepts fresh answers');
  }finally{files[properties.DB_FILE_ID]=original;properties=savedProperties}
@@ -711,14 +718,14 @@ if(!process.env.REVIEW_CASE){
   const setMeal=(doc,state)=>call('save',{token,name:'rehearsals',revision:doc.revision,items:doc.items.map(row=>
    row.id===rehearsal.id?{...row,meal:{state,name:'食事会',details:''}}:row)});
   assert(setMeal(open,'planned').ok);
-  assert(call('planAttendanceSave',{...rehearsal,status:'未定',mealStatus:'出席'}).ok);
+  assert(checkedSave({...rehearsal,status:'未定',mealStatus:'出席'}).ok);
   assert(setMeal(call('read',{token,name:'rehearsals'}).doc,'cancelled').ok);
   const partial=call('planAttendanceSave',{...rehearsal,status:'欠席',mealStatus:'欠席',expected:{status:'未定',mealStatus:'出席'}});
-  assert(partial.ok&&partial.mealSkipped&&partial.own.status==='欠席'&&partial.own.mealStatus==='出席');
+  assert(partial.ok&&partial.mealSkipped&&partial.own.status==='欠席'&&!('mealStatus' in partial.own));
   const proxy={...rehearsal,token:mealEditor.token,memberId};
   expectError(call('planAttendanceSave',{...proxy,status:'出席',expected:{status:'未定'}}),/ほかの画面/);
-  assert(call('planAttendanceSave',{...rehearsal,comment:'別項目',expected:{comment:''}}).ok);
-  assert(call('planAttendanceSave',{...proxy,status:'出席',expected:{status:'欠席'}}).ok);
+  assert(checkedSave({...rehearsal,comment:'別項目',expected:{comment:''}}).ok);
+  assert(checkedSave({...proxy,status:'出席',expected:{status:'欠席'}}).ok);
   expectError(call('planAttendanceSave',{...rehearsal,status:'未定',expected:{status:'欠席'}}),/ほかの画面/);
   assert.equal(call('planAttendanceRead',rehearsal).own.status,'出席');
   console.log('PASS closed meal draft does not block rehearsal; stale self and proxy field writes rejected');
@@ -791,7 +798,7 @@ if(!process.env.REVIEW_CASE){
   const selected=own.own.status==='出席'?'欠席':'出席';
   assert(call('planAttendanceSaveChecked',{...req,status:selected,expected:{status:own.own.status}}).ok);
   expectError(call('planAttendanceSaveChecked',{...req,status:'未定',expected:{status:own.own.status}}),/ほかの画面/);
-  assert(call('planAttendanceSave',{...req,status:'未定'}).ok);
+  assert(checkedSave({...req,status:'未定'}).ok);
   sandbox.activateAttendanceCompatibility();
   expectError(call('planAttendanceSaveChecked',{...req,status:'出席',expected:{status:'未定'}}),/一時停止/);
   sandbox.resumeAttendance();
@@ -801,5 +808,49 @@ if(!process.env.REVIEW_CASE){
  }finally{
   files[properties.DB_FILE_ID]=original;
   properties=savedProperties;
+ }
+}
+
+if(!process.env.REVIEW_CASE){
+ const original=files[properties.DB_FILE_ID];
+ try{
+  const req={token:usageViewer.token,type:'rehearsal',id:'legacy-guard'};
+  const doc=call('read',{token,name:'rehearsals'}).doc;
+  const saveMeal=state=>{
+   const current=call('read',{token,name:'rehearsals'}).doc;
+   return call('save',{token,name:'rehearsals',revision:current.revision,items:current.items.map(row=>row.id===req.id?
+    {...row,meal:{...row.meal,state}}:row)});
+  };
+  assert(call('save',{token,name:'rehearsals',revision:doc.revision,items:[...doc.items,{...mealPlan,id:req.id}]}).ok);
+  assert(checkedSave({...req,status:'出席'}).ok);
+  const before=files[properties.DB_FILE_ID];
+  expectError(call('planAttendanceSave',{...req,status:'欠席',comment:'保存されない'}),/再読み込み/);
+  assert.equal(before,files[properties.DB_FILE_ID]);
+  assert(call('planAttendanceSave',{...req,status:'出席',mealStatus:'未定',comment:'初回'}).ok);
+  assert(checkedSave({...req,memberId,token:mealEditor.token,mealStatus:'出席',comment:'代理編集'}).ok);
+  expectError(call('planAttendanceSave',{...req,mealStatus:'欠席'}),/再読み込み/);
+  expectError(call('planAttendanceSave',{...req,comment:''}),/再読み込み/);
+  for(const state of ['none','considering','cancelled']){
+   assert(saveMeal(state).ok);
+   const viewer=call('planAttendanceRead',req);
+   assert.equal(viewer.own.status,'出席');
+   assert(!('mealStatus' in viewer.own)&&!('people' in viewer)&&!viewer.mealPresent.length);
+   for(const manager of [token,mealEditor.token]){
+    const detail=call('planAttendanceRead',{...req,token:manager});
+    assert(detail.people.some(row=>row.id===memberId&&row.mealStatus==='出席'&&row.comment==='代理編集'));
+   }
+  }
+  assert(saveMeal('planned').ok);
+  assert.equal(call('planAttendanceRead',req).own.mealStatus,'出席');
+  sandbox.activateAttendanceCompatibility();
+  expectError(call('attendanceSave',{...req,status:'欠席'}),/一時停止/);
+  sandbox.resumeAttendance();
+  expectError(call('planAttendanceSave',{...req,status:'欠席'}),/互換運用/);
+  expectError(call('attendanceSave',{...req,status:'欠席'}),/再読み込み/);
+  assert(call('attendanceSave',{...req,status:'出席'}).ok);
+  console.log('PASS stale legacy self and proxy changes blocked; same value and new fields supported; inactive meal privacy and reopening across roles');
+ }finally{
+  files[properties.DB_FILE_ID]=original;
+  sandbox.activateFullAttendance();sandbox.resumeAttendance();
  }
 }

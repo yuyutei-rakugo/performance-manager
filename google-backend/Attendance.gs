@@ -76,7 +76,7 @@ function attendanceReport_(db,actor,plan){
    ...(manage?{comment:row?.comment||'',changes:(row?.changes||[]).map((change,index)=>({...change,id:change.id||member.id+':'+index+':'+change.at})).filter(change=>rehearsal||change.field==='mealStatus')}:{})};
  });
  const own=attendanceMemberRow_(rows,actor);
- return {checkedAttendanceSave:1,own:{...(rehearsal?{status:attendanceValue_(own,'status')}:{}),mealStatus:own?.mealStatus||'未回答',comment:own?.comment||''},
+ return {checkedAttendanceSave:1,own:{...(rehearsal?{status:attendanceValue_(own,'status')}:{}),...(manage||plan.meal.state==='planned'?{mealStatus:own?.mealStatus||'未回答'}:{}),comment:own?.comment||''},
   ...(rehearsal?{present:people.filter(row=>!row.former&&row.status==='出席').map(row=>row.name)}:{}),
   mealPresent:plan.meal.state!=='planned'?[]:people.filter(row=>row.mealStatus==='出席').map(row=>row.name),
   ...(manage?{people,mealHistory:hasMealResponses_(rows)}:{}), meal:plan.meal, mealGeneration:plan.item.mealGeneration||0, archived:!!plan.item.archivedAt, writable:!attendancePaused_()&&attendanceEligible_(plan.item)};
@@ -106,7 +106,16 @@ function attendanceUpdate_(db,actor,req,plan){
    throw Error('回答の確認情報を取得できませんでした。帳面を再読み込みしてください。');
   if(fields.some(field=>req.expected[field]!==attendanceValue_(previous,field)&&req[field]!==attendanceValue_(previous,field)))
    throw Error('ほかの画面で回答が変更されました。最新の回答を確認してください。');
+ }else if(fields.some(field=>{
+  const value=attendanceValue_(previous,field);
+  const answered=field==='comment'?Object.hasOwn(previous,field):
+   value!=='未回答'||(previous.changes||[]).some(change=>change.field===field);
+  return answered&&req[field]!==value;
+ })){
+  throw Error('登録済みの回答は現在の画面から変更できません。帳面を再読み込みし、最新の回答と入力内容を確認してください。');
  }
+ if(fields.every(field=>req[field]===attendanceValue_(previous,field)))
+  return {...attendanceReport_(db,actor,plan),...(mealSkipped?{mealSkipped:true}:{})};
  const row={...previous,stageName:target.name,status:previous.status||'未回答'};
  const at=new Date().toISOString();
  for(const field of ['status','mealStatus']){

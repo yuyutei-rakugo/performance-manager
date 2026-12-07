@@ -27,7 +27,12 @@ async function main(){
     const req=route.request().postDataJSON();
     const reply=data=>route.fulfill({headers:{'access-control-allow-origin':'*'},json:{ok:true,...data}});
     const own=role==='editor'?other:member;
-    const report=()=>({...(oldBackend?{}:{checkedAttendanceSave:1}),own,meal:selection.meal,present:[],mealPresent:[],...(role==='editor'?{people:[member,other]}:{})});
+    const report=()=>{
+     const visible={...own};
+     if(role!=='editor'&&selection.meal.state!=='planned')delete visible.mealStatus;
+     return {...(oldBackend?{}:{checkedAttendanceSave:1}),own:visible,meal:selection.meal,present:[],mealPresent:[],
+      ...(role==='editor'?{people:[member,other]}:{})};
+    };
     const selection=req.type==='event'?eventPlan:schedule;
     switch(req.action){
      case 'session':return reply({member:{id:own.id,name:own.name,role,mealAttendance:true,mealAttendanceRevision:2}});
@@ -103,6 +108,7 @@ async function main(){
   assert.equal(member.status,'欠席');
   assert.equal(member.mealStatus,'欠席');
   assert.equal(await card.locator('[data-field=mealStatus]').count(),0);
+  assert.equal(await card.locator('[data-current=mealStatus]').count(),0);
   assert.equal(await card.locator('[data-submit]').textContent(),'✓ 保存済み');
   console.log('PASS featured edit saves meal cancellation; shared proxy form; stale hidden draft preserves saved meal and main write');
   await card.locator('[data-field=status][value=出席]').click();

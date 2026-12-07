@@ -1,4 +1,4 @@
-import {cloud} from './cloud.js?v=20261207-recheck1';
+import {cloud} from './cloud.js?v=20261207-pr80final';
 import {escapeHtml as esc} from './ui-text.js?v=20261207-attendance6';
 
 const states={none:'開催なし',considering:'開催検討中',planned:'開催予定・出欠確認あり',cancelled:'開催中止'};
@@ -126,7 +126,7 @@ class NotebookAttendance extends HTMLElement {
   const {report,draft}=this.state;
   const eventOnly=this.dataset.type==='event';
   const meal=this.meal=report.meal||this.meal;
-  this.state.saved||=(!eventOnly&&report.own.status!=='未回答')||report.own.mealStatus!=='未回答'||!!report.own.comment;
+  this.state.saved||=(!eventOnly&&report.own.status!=='未回答')||reportValue(report.own,'mealStatus')!=='未回答'||!!report.own.comment;
   const expanded=this.querySelector('.quick-attendance > details:not([data-manage])')?.open;
   const managing=this.querySelector('[data-manage]')?.open;
   const planned=meal.state==='planned';
@@ -310,7 +310,7 @@ class NotebookAttendance extends HTMLElement {
    finally{confirmed=null;reviewedOperation=undefined;send.hidden=true;send.disabled=false}
   };
   panel.querySelector('[data-line]').onclick=()=>{
-   const url=new URL(this.dataset.type==='event'?'./':'rehearsals.html?v=20261207-recheck1',location.href);
+   const url=new URL(this.dataset.type==='event'?'./':'rehearsals.html?v=20261207-pr80final',location.href);
    url.searchParams.set('attendance',this.dataset.id);
    const day=this.dataset.date?this.dataset.date.replaceAll('-','/')+'の':'';
    const message=day+(this.dataset.type==='event'?this.meal.name:this.label+(this.meal.state==='planned'?'・'+this.meal.name:''))+'の出欠確認を行っています。\n結友亭の帳面からご回答をお願いします。\n'+url.href;

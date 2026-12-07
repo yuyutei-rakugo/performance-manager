@@ -152,6 +152,28 @@ vm.runInContext(read('sw.js'),worker);
  listeners.notificationclick({notification,waitUntil});
  await done;
  assert.equal(opened,'https://notebook.example/performance-manager/');
+ for(const path of ['index.html?v=old','rehearsals.html?v=old']){
+  opened=undefined;navigated=undefined;focused=false;
+  openPages=[{url:'https://notebook.example/performance-manager/'+path,navigate:async url=>{
+   navigated=url;return {focus:async()=>{focused=true}};
+  }}];
+  const type=path.startsWith('index')?'event':'rehearsal';
+  listeners.push({data:{json:()=>({id:'manual',kind:'attendance',type,title:'模擬',body:'模擬',detail:'fixture'})},waitUntil});
+  await done;
+  listeners.notificationclick({notification,waitUntil});
+  await done;
+  assert.equal(opened,undefined,'versioned open window should be reused');
+  assert.equal(new URL(navigated).searchParams.get('attendance'),'fixture');
+  assert.equal(new URL(navigated).pathname,'/performance-manager/'+(type==='event'?'':'rehearsals.html'));
+  assert(focused);
+ }
+ openPages=[{url:'https://notebook.example/performance-manager/index.html?v=old',navigate:async url=>{
+  navigated=url;return {focus:async()=>{focused=true}};
+ }}];
+ notification.data={receipt:claim.payload.receipt};
+ listeners.notificationclick({notification,waitUntil});
+ await done;
+ assert.equal(new URL(navigated).hash,'#push-open='+claim.payload.receipt);
  console.log('PASS test, scheduled and older notifications open the performance list');
 })().catch(error=>{console.error(error);process.exitCode=1});
 
