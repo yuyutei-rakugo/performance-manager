@@ -1,4 +1,4 @@
-import {attendanceSlot,mountMealEditor,mealFormValues} from './meal-attendance.js?v=20261207-attendance6';
+import {attendanceSlot,mountMealEditor,mealFormValues} from './meal-attendance.js?v=20261207-attendance9';
 import {escapeHtml as esc} from './ui-text.js?v=20261207-attendance6';
 import {performanceCountdown} from './performance-countdown.js?v=20261207-attendance6';
 import {openFlyerVenues} from './flyer-venues.js?v=20261207-attendance6';
