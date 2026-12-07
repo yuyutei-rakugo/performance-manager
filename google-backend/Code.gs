@@ -58,7 +58,7 @@ function doPost(event){
   if(req.action==='planAttendancePreview'){
    const ticket=Utilities.getUuid();
    props.setProperty(previewKey,JSON.stringify({ticket,selection,ids,expires:Date.now()+300000}));
-   data={counts:targets.counts,target:ids.length,previous,ticket};break;
+   data={counts:targets.counts,target:ids.length,previous:previous?{at:previous.at,pending:!!previous.pending}:null,ticket};break;
   }
   if(pushMode_()!=='members')throw Error('会員向け通知が有効ではありません。');
   if(typeof req.operation!=='string'||!/^[a-f0-9-]{36}$/i.test(req.operation))throw Error('送信識別子を確認してください。');
@@ -69,9 +69,11 @@ function doPost(event){
      ids.some(id=>!preview.ids.includes(id)))throw Error('通知対象が変わりました。人数を再確認してください。');
   props.deleteProperty(previewKey);
   const at=new Date().toISOString();
-  props.setProperty(key,JSON.stringify({operation:req.operation,at,pending:true}));
+  const progress={operation:req.operation,at,pending:true,attempts:previous?.pending?previous.attempts||{}:{}};
+  const checkpoint=()=>props.setProperty(key,JSON.stringify(progress));
+  checkpoint();
   lock.releaseLock();locked=false;
-  data=sendAttendanceReminder_(req,req.token,targets.members);
+  data=sendAttendanceReminder_(req,req.token,targets.members,progress.attempts,checkpoint);
   lock.waitLock(2000);locked=true;
   if(JSON.parse(props.getProperty(key)||'null')?.operation===req.operation)
    props.setProperty(key,JSON.stringify({...data,operation:req.operation}));

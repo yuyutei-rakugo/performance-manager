@@ -375,3 +375,27 @@ assert(received.every(payload=>payload.detail===notifyEvent.id&&!payload.body.in
 expectError(call('planAttendanceRemind',{...sendRequest,ticket,operation}),/送信済み/);
 assert.equal(received.length,2);
 console.log('PASS reminder deduplication, device versus member counts, partial delivery and minimal payload');
+
+const reminderKey='ATTENDANCE_REMINDER_'+sandbox.digest_('event:'+notifyEvent.id);
+props.deleteProperty(reminderKey);
+const interrupted=call('planAttendancePreview',sendRequest);
+const attempted=[];
+sandbox.pushTryDelivery_=(device)=>{
+ attempted.push(device.fail);
+ if(device.fail)throw Error('模擬実行中断');
+ return 201;
+};
+expectError(call('planAttendanceRemind',{...sendRequest,ticket:interrupted.ticket,operation:interrupted.ticket}),/模擬実行中断/);
+assert.deepEqual(attempted,[false,true]);
+const pendingHistory=JSON.parse(props.getProperty(reminderKey));
+pendingHistory.at=new Date(Date.now()-361000).toISOString();
+props.setProperty(reminderKey,JSON.stringify(pendingHistory));
+const resumed=call('planAttendancePreview',sendRequest);
+assert.equal(resumed.previous.pending,true);
+assert(!('attempts' in resumed.previous));
+const finalReminder=call('planAttendanceRemind',{...sendRequest,ticket:resumed.ticket,operation:resumed.ticket});
+assert(finalReminder.ok);
+assert.equal(finalReminder.accepted,1);
+assert.deepEqual(finalReminder.unknown,['集計試験会員']);
+assert.deepEqual(attempted,[false,true]);
+console.log('PASS interruption preserves accepted and indeterminate device outcomes without resending');

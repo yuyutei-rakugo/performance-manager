@@ -172,7 +172,7 @@ function attendanceReminderPlan_(db,req){
   throw Error('終了・中止した予定には送信できません。');
  return plan;
 }
-function sendAttendanceReminder_(req,token,initial){
+function sendAttendanceReminder_(req,token,initial,attempts,checkpoint){
  const props=PropertiesService.getScriptProperties();
  const result={target:initial.length,accepted:0,acceptedDevices:0,unregistered:[],failed:[],unknown:[],partial:[],skipped:0,at:new Date().toISOString()};
  for(const target of initial){
@@ -183,8 +183,10 @@ function sendAttendanceReminder_(req,token,initial){
   if(!attendanceReminderTargets_(db,plan,req.criteria).members.some(member=>member.id===target.id)){
    result.skipped++;continue;
   }
-  const devices=props.getKeys().filter(key=>key.startsWith('PUSH_SUB_')).map(key=>JSON.parse(props.getProperty(key)||'null'))
-   .filter(row=>row?.memberId===target.id&&row.epoch===target.epoch&&pushAllowed_(target)&&pushMode_()==='members');
+  const current=db.members.find(member=>member.active&&member.id===target.id);
+  const devices=props.getKeys().filter(key=>key.startsWith('PUSH_SUB_'))
+   .map(key=>[key,JSON.parse(props.getProperty(key)||'null')])
+   .filter(([,row])=>row?.memberId===current.id&&row.epoch===current.epoch&&pushAllowed_(current)&&pushMode_()==='members');
   if(!devices.length){result.unregistered.push(target.name);continue}
   const {own}=attendanceReport_(db,target,plan);
   const payload={kind:'attendance',id:digest_(req.operation+':'+target.id),
@@ -192,8 +194,16 @@ function sendAttendanceReminder_(req,token,initial){
    body:pushEventLabel_(plan.item)+'\n'+(req.type==='event'?'公演':'稽古')+'：'+own.status+
     (plan.meal.state==='planned'?'\n'+plan.meal.name+'：'+own.mealStatus:'')};
   let accepted=0,unknown=0;
-  for(const device of devices){
-   const code=pushTryDelivery_(device,payload,900);
+  for(const [key,device] of devices){
+   const attempt=digest_(target.id+':'+key);
+   let code=attempts[attempt];
+   if(code===undefined||code>=500){
+    // Persist the uncertain outcome before making the request. An interrupted run
+    // must not resend a request whose outcome can no longer be determined.
+    attempts[attempt]=0;checkpoint();
+    code=pushTryDelivery_(device,payload,900);
+    attempts[attempt]=code;checkpoint();
+   }
    if(code>=200&&code<300)accepted++;
    else if(!code)unknown++;
   }

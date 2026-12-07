@@ -49,6 +49,15 @@ async function test(){
     assert(await save.isDisabled());
     await card.locator('[data-field=mealStatus][value=出席]').click();
     await card.locator('textarea').fill('遅れて参加します。');
+    const warning=page.waitForEvent('dialog',{timeout:5000}).then(async dialog=>{
+     assert.equal(dialog.type(),'beforeunload');
+     await dialog.dismiss();
+    });
+    const reload=page.reload({timeout:5000}).catch(error=>{
+     assert.match(error.message,/ERR_ABORTED|navigation.*aborted|Timeout 5000ms exceeded/i);
+    });
+    await Promise.all([warning,reload]);
+    assert.equal(await comment.inputValue(),'遅れて参加します。');
     await save.click();
     await card.getByText(/模擬通信失敗/).waitFor();
     assert.equal(await card.locator('textarea').inputValue(),'遅れて参加します。');
