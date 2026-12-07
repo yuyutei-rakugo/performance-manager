@@ -1,4 +1,4 @@
-import {cloud} from './cloud.js?v=20261207-attendance6';
+import {cloud} from './cloud.js?v=20261207-quality1';
 import {escapeHtml as esc} from './ui-text.js?v=20261207-attendance6';
 
 const states={none:'開催なし',considering:'開催検討中',planned:'開催予定・出欠確認あり',cancelled:'開催中止'};
@@ -25,7 +25,7 @@ export function mealFormValues(form,previous){
   ...(reset?{resetMeal:true}:{})};
 }
 export function attendanceSlot(type,item,readOnly=false){
- if(!cloud.state.mealAttendance||type==='event'&&(!item.meal||item.meal.state==='none'))return '';
+ if(!cloud.state.mealAttendance||type==='event'&&(!item.meal||item.meal.state==='none')&&!item.mealHistory)return '';
  return `<notebook-attendance data-readonly="${readOnly}" data-type="${type}" data-id="${esc(item.id)}" data-date="${esc(item.date)}" data-meal="${esc(JSON.stringify(item.meal||defaultMeal))}"></notebook-attendance>`;
 }
 const drafts=new Map();
@@ -36,7 +36,7 @@ function attendanceEdits(){
  let dirty=false;
  for(const state of drafts.values()){
   if(state.busy||state.proxyBusy)return 'saving';
-  dirty||=Object.keys(state.draft).length>0||!!state.proxyDraft;
+  dirty||=Object.keys(state.draft).length>0||!!(state.proxyDraft?.status||state.proxyDraft?.mealStatus);
  }
  return dirty?'dirty':'clean';
 }
@@ -54,13 +54,28 @@ window.addEventListener('beforeunload',event=>{
 });
 const run=(el,action,fields={})=>cloud.push('planAttendance'+action,{id:el.dataset.id,type:el.dataset.type,...fields});
 const text=(el,selector,value)=>{el.querySelector(selector).textContent=value};
+const inactiveMealMessage='食事会の受付が終了したため、食事会の未保存の選択を取り消しました。保存済みの回答は保持しています。';
+const reportValue=(row,field)=>row?.[field]??(field==='comment'?'':'未回答');
+const expectedFields=(fields,row)=>Object.fromEntries(fields.map(field=>[field,reportValue(row,field)]));
+const changedElsewhere=error=>error.message.includes('ほかの画面で回答が変更されました');
+function clearInactiveMeal(state){
+ if(state.report.meal?.state==='planned')return false;
+ const discarded='mealStatus' in state.draft||!!state.proxyDraft?.mealStatus;
+ delete state.draft.mealStatus;
+ if(state.proxyDraft)delete state.proxyDraft.mealStatus;
+ if(discarded)state.message=inactiveMealMessage;
+ return discarded;
+}
+function repaint(state){
+ for(const el of document.querySelectorAll('notebook-attendance'))if(el.state===state)el.render();
+}
 
 class NotebookAttendance extends HTMLElement {
  connectedCallback(){
   this.meal=JSON.parse(this.dataset.meal);
   this.label=this.dataset.type==='event'?'公演':'稽古';
   this.key=cloud.state.user?.uid+':'+cloud.state.role+':'+this.dataset.type+':'+this.dataset.id;
-  this.state=drafts.get(this.key)||{draft:{},busy:false};
+  this.state=drafts.get(this.key)||{draft:{},expected:{},busy:false};
   drafts.set(this.key,this.state);
   this.innerHTML='<p role="status">出欠を読み込み中…</p>';
   const url=new URL(location.href);
@@ -87,11 +102,12 @@ class NotebookAttendance extends HTMLElement {
    const report=await run(this,'Read');
    if(state.generation!==generation)return;
    state.report=report;
+   if(report.meal)clearInactiveMeal(state);
    state.loadedAt=Date.now();
-   for(const el of document.querySelectorAll('notebook-attendance'))if(el.state===state)el.render();
+   repaint(state);
   }catch{
    if(!this.isConnected||state.generation!==generation)return;
-   if(force&&state.report){this.paint('出欠を更新できませんでした。再試行してください。');return;}
+   if(force&&state.report&&this.querySelector('.quick-attendance')){this.paint('出欠を更新できませんでした。再試行してください。');return;}
    this.innerHTML='<p role="status">出欠を取得できませんでした。</p><button type="button" class="secondary">再試行</button>';
    this.querySelector('button').onclick=()=>this.load();
   }finally{state.loading=false}
@@ -105,16 +121,20 @@ class NotebookAttendance extends HTMLElement {
   const managing=this.querySelector('[data-manage]')?.open;
   const planned=meal.state==='planned';
   const readOnly=this.dataset.readonly==='true'||report.writable===false||report.archived;
-  if(eventOnly&&!planned){this.innerHTML=meal.state==='none'?'':`<p>${esc(meal.name)}：${states[meal.state]}</p>`;return;}
+  const pastMeal=eventOnly&&!planned&&report.people&&report.mealHistory;
+  if(eventOnly&&!planned&&!pastMeal){
+   this.innerHTML=meal.state==='none'?'':`<p>${esc(meal.name)}：${states[meal.state]}</p>${meal.details?`<p class="memo">${esc(meal.details)}</p>`:''}`;
+   return;
+  }
   const group=(field,label)=>`<fieldset class="attendance-group"><legend>${esc(label)}</legend><p data-current="${field}"></p><div class="rsvp-buttons">${answers.map(answer=>`<button type="button" class="secondary" data-field="${field}" value="${answer}">${answer}</button>`).join('')}</div></fieldset>`;
   this.innerHTML=`<section class="quick-attendance">
-   ${eventOnly?(readOnly?`<p>${esc(meal.name)}：${esc(report.own.mealStatus)}</p>`:''):readOnly?'<p>保存されている出欠回答（参加実績とは別）</p>'+esc(report.own.status)+(planned?' ／ '+esc(report.own.mealStatus):'') : group('status',this.label+'の出欠')}
+   ${eventOnly?(readOnly&&!pastMeal?`<p>${esc(meal.name)}：${esc(report.own.mealStatus)}</p>`:''):readOnly?'<p>保存されている出欠回答（参加実績とは別）</p>'+esc(report.own.status)+(planned?' ／ '+esc(report.own.mealStatus):'') : group('status',this.label+'の出欠')}
    ${planned&&!readOnly?group('mealStatus',this.label+'後の'+meal.name):meal.state==='none'?'':`<p>${esc(meal.name)}：${states[meal.state]}</p>`}
    ${meal.state!=='none'&&meal.details?`<p class="memo">${esc(meal.details)}</p>`:''}
-   ${readOnly?`<p class="memo">自分のコメント：${esc(report.own.comment||'なし')}</p>`:`<label>共通コメント（任意）<textarea maxlength="500" rows="1"></textarea></label>
+   ${pastMeal?'':readOnly?`<p class="memo">自分のコメント：${esc(report.own.comment||'なし')}</p>`:`<label>共通コメント（任意）<textarea maxlength="500" rows="1"></textarea></label>
    <button type="button" class="primary" data-submit>回答を保存する</button>`}
    <p class="attendance-feedback" role="status"></p>
-   <details class="attendance-count"><summary>出席予定：${eventOnly?esc(meal.name)+report.mealPresent.length+'人':this.label+report.present.length+'人'+(planned?' ／ '+esc(meal.name)+report.mealPresent.length+'人':'')}</summary>${eventOnly?'':`<p>${this.label}：${esc(report.present.join('、')||'なし')}</p>`}${planned?`<p>${esc(meal.name)}：${esc(report.mealPresent.join('、')||'なし')}</p>`:''}</details>
+   <details class="attendance-count" ${pastMeal?'hidden':''}><summary>出席予定：${eventOnly?esc(meal.name)+report.mealPresent.length+'人':this.label+report.present.length+'人'+(planned?' ／ '+esc(meal.name)+report.mealPresent.length+'人':'')}</summary>${eventOnly?'':`<p>${this.label}：${esc(report.present.join('、')||'なし')}</p>`}${planned?`<p>${esc(meal.name)}：${esc(report.mealPresent.join('、')||'なし')}</p>`:''}</details>
    ${report.people?`<details data-manage><summary>管理用出欠一覧（回答変更あり：${report.people.filter(row=>row.changes.some(change=>!change.confirmed&&(!eventOnly||change.field==='mealStatus'))).length}人）</summary><div></div></details>`:''}</section>`;
   const comment=this.querySelector('textarea');
   if(comment)comment.value=draft.comment??report.own.comment;
@@ -133,7 +153,7 @@ class NotebookAttendance extends HTMLElement {
     if(!manage.open||manage.dataset.loaded)return;
     manage.dataset.loaded='true';
     this.renderManagement();
-    this.mountReminder(readOnly);
+    this.mountReminder(readOnly||pastMeal);
    };
    manage.addEventListener('toggle',mount);
    mount();
@@ -142,7 +162,10 @@ class NotebookAttendance extends HTMLElement {
  edit(field,value){
   const {draft,report,busy}=this.state;
   if(!busy&&value===report.own[field])delete draft[field];
-  else draft[field]=value;
+  else{
+   if(!(field in draft))this.state.expected[field]=reportValue(report.own,field);
+   draft[field]=value;
+  }
   if(field==='mealStatus')this.state.mealDraftGeneration=report.mealGeneration??0;
   this.state.message='';
   this.paint();
@@ -172,24 +195,36 @@ class NotebookAttendance extends HTMLElement {
  async save(){
   const state=this.state;
   if(state.busy||state.proxyBusy||!Object.keys(state.draft).length)return;
-  const submitted={...state.draft};
+  const submitted={...state.draft,expected:expectedFields(Object.keys(state.draft),state.expected)};
   if(submitted.mealStatus!==undefined)submitted.mealGeneration=state.mealDraftGeneration??0;
   state.busy=true;state.generation=(state.generation||0)+1;this.paint();
+  for(const el of document.querySelectorAll('notebook-attendance'))if(el.state===state)el.paintManagementBusy();
   try{
    state.report=await run(this,'Save',submitted);
    state.loadedAt=Date.now();
    for(const field of Object.keys(state.draft))
     if(state.draft[field]===state.report.own[field])delete state.draft[field];
    state.saved=true;state.message='';
+   if(state.report.mealSkipped){clearInactiveMeal(state);state.message='稽古の回答・コメントを保存しました。'+inactiveMealMessage;}
+   for(const field of Object.keys(state.draft)){
+    if(field in submitted)state.expected[field]=reportValue(state.report.own,field);
+   }
   }catch(error){
    state.message='保存できませんでした。入力を残しました。 '+error.message;
-   if(error.message.includes('取り直されています')){
-    try{state.report=await run(this,'Read');state.loadedAt=Date.now()}catch{}
+   if(changedElsewhere(error)||/取り直されています|受け付けていません/.test(error.message)){
+    try{
+     state.report=await run(this,'Read');state.loadedAt=Date.now();
+     if(changedElsewhere(error)){
+      state.expected=expectedFields(Object.keys(state.draft),state.report.own);
+      state.message+=' 未保存の回答を確認し、保存する場合はもう一度押してください。';
+     }
+     if(state.report.meal)clearInactiveMeal(state);
+    }catch{}
    }
   }
   finally{
    state.busy=false;
-   for(const el of document.querySelectorAll('notebook-attendance'))if(el.state===state)el.render();
+   repaint(state);
   }
  }
 
@@ -265,7 +300,7 @@ class NotebookAttendance extends HTMLElement {
    finally{confirmed=null;reviewedOperation=undefined;send.hidden=true;send.disabled=false}
   };
   panel.querySelector('[data-line]').onclick=()=>{
-   const url=new URL(this.dataset.type==='event'?'./':'rehearsals.html?v=20261207-attendance6',location.href);
+   const url=new URL(this.dataset.type==='event'?'./':'rehearsals.html?v=20261207-quality1',location.href);
    url.searchParams.set('attendance',this.dataset.id);
    const day=this.dataset.date?this.dataset.date.replaceAll('-','/')+'の':'';
    const message=day+(this.dataset.type==='event'?this.meal.name:this.label+(this.meal.state==='planned'?'・'+this.meal.name:''))+'の出欠確認を行っています。\n結友亭の帳面からご回答をお願いします。\n'+url.href;
@@ -278,14 +313,15 @@ class NotebookAttendance extends HTMLElement {
   const people=this.state.report.people.map(row=>eventOnly?{...row,changes:row.changes.filter(change=>change.field==='mealStatus')}:row);
   const planned=this.meal.state==='planned';
   const root=this.querySelector('[data-manage] div');
-  const totals=field=>[...answers,'未回答'].map(answer=>answer+' '+people.filter(row=>row[field]===answer).length+'人').join(' ／ ')+' ／ 合計 '+people.length+'人';
+  const roster=people.filter(row=>!row.former);
+  const totals=field=>[...answers,'未回答'].map(answer=>answer+' '+roster.filter(row=>row[field]===answer).length+'人').join(' ／ ')+' ／ 合計 '+roster.length+'人';
   const choice=field=>[...answers,'未回答'].map(answer=>`<option>${answer}</option>`).join('');
   const changed=people.filter(row=>row.changes.some(change=>!change.confirmed));
   root.innerHTML=`<button type="button" class="secondary" data-refresh-attendance>出欠を更新</button><details data-history><summary>回答変更あり：${changed.length}人</summary><div></div>
    ${changed.length?'<button type="button" class="secondary" data-confirm>確認済みにする</button>':''}</details>
    <table><thead><tr><th>高座名</th>${eventOnly?'':`<th>${this.label}</th>`}<th>${esc(this.meal.name)}${planned?'':'（現在の回答対象外）'}</th></tr></thead><tbody>${people.map(row=>`<tr><th>${esc(row.name)}</th>${eventOnly?'':`<td data-answer="${esc(row.status)}">${esc(row.status)}</td>`}<td${planned?` data-answer="${esc(row.mealStatus)}"`:''}>${planned?esc(row.mealStatus):row.mealStatus==='未回答'?'対象外':'過去：'+esc(row.mealStatus)}</td></tr>${row.comment?`<tr><td colspan="${eventOnly?2:3}" class="memo">${esc(row.comment)}</td></tr>`:''}`).join('')}</tbody></table>
    ${eventOnly?'':`<p>${this.label}：${totals('status')}</p>`}${this.meal.state==='planned'?`<p>${esc(this.meal.name)}：${totals('mealStatus')}</p>`:''}
-   ${archived||this.state.report.writable===false||this.dataset.readonly==='true'?'':`<form><label>代理回答する会員<select name="memberId" required><option value="">選択してください</option>${people.map(row=>`<option value="${esc(row.id)}">${esc(row.name)}</option>`).join('')}</select></label>${eventOnly?'':`<label>${this.label}<select name="status"><option value="">変更しない</option>${choice()}</select></label>`}${this.meal.state==='planned'?`<label>${esc(this.meal.name)}<select name="mealStatus"><option value="">変更しない</option>${choice()}</select></label>`:''}<button type="submit" class="secondary">代理回答を保存する</button><p role="status"></p></form>`}`;
+   ${eventOnly&&!planned||archived||this.state.report.writable===false||this.dataset.readonly==='true'?'':`<form><label>代理回答する会員<select name="memberId" required><option value="">選択してください</option>${roster.map(row=>`<option value="${esc(row.id)}">${esc(row.name)}</option>`).join('')}</select></label>${eventOnly?'':`<label>${this.label}<select name="status"><option value="">変更しない</option>${choice()}</select></label>`}${this.meal.state==='planned'?`<label>${esc(this.meal.name)}<select name="mealStatus"><option value="">変更しない</option>${choice()}</select></label>`:''}<button type="submit" class="secondary">代理回答を保存する</button><p role="status"></p></form>`}`;
   const history=root.querySelector('[data-history]');
   history.addEventListener('toggle',()=>{
    if(!history.open||history.dataset.loaded)return;
@@ -304,20 +340,28 @@ class NotebookAttendance extends HTMLElement {
    if(state.busy||state.proxyBusy)return;
    state.proxyBusy=true;
    state.generation=(state.generation||0)+1;
-   this.paintManagementBusy();
+   for(const el of document.querySelectorAll('notebook-attendance'))if(el.state===state)el.paintManagementBusy();
    try{
     state.report=await run(this,action,data);
     state.loadedAt=Date.now();
-    if(action==='Save')state.proxyDraft=null;
-    state.message='';
+    if(action==='Save'){state.proxyDraft=null;state.proxyExpected=null;}
+    state.message=state.report.mealSkipped?'稽古の代理回答を保存しました。'+inactiveMealMessage:'';
    }catch(error){
     state.message=error.message;
-    if(error.message.includes('取り直されています')){
-     try{state.report=await run(this,'Read');state.loadedAt=Date.now()}catch{}
+    if(changedElsewhere(error)||/取り直されています|受け付けていません/.test(error.message)){
+     try{
+      state.report=await run(this,'Read');state.loadedAt=Date.now();
+      if(changedElsewhere(error)&&state.proxyDraft){
+       const row=state.report.people.find(person=>person.id===state.proxyDraft.memberId);
+       state.proxyExpected=expectedFields(['status','mealStatus'],row);
+       state.message+=' 一覧の最新回答と未保存の選択を確認し、保存する場合はもう一度押してください。';
+      }
+      if(state.report.meal)clearInactiveMeal(state);
+     }catch{}
     }
    }finally{
     state.proxyBusy=false;
-    for(const el of document.querySelectorAll('notebook-attendance'))if(el.state===state)el.render();
+    repaint(state);
    }
   };
   const confirmButton=root.querySelector('[data-confirm]');
@@ -328,28 +372,46 @@ class NotebookAttendance extends HTMLElement {
   const form=root.querySelector('form');
   if(form){
    const {state}=this;
-   for(const [field,value] of Object.entries(state.proxyDraft||{}))
-    if(form.elements[field])form.elements[field].value=value;
+   this.syncProxyForm();
    form.onchange=event=>{
-    const values=Object.fromEntries(new FormData(form));
-    state.proxyDraft=Object.values(values).some(Boolean)?values:null;
-    if(event.target.name==='mealStatus')state.proxyDraftGeneration=state.report.mealGeneration??0;
+    if(state.proxyBusy||state.busy)return;
+    const {name,value}=event.target;
+    if(name==='memberId'){
+     state.proxyDraft=value?{memberId:value}:null;
+     state.proxyExpected=expectedFields(['status','mealStatus'],people.find(row=>row.id===value));
+     state.proxyDraftGeneration=state.report.mealGeneration??0;
+    }else if(state.proxyDraft){
+     state.proxyDraft[name]=value;
+     if(name==='mealStatus')state.proxyDraftGeneration=state.report.mealGeneration??0;
+    }
+    for(const el of document.querySelectorAll('notebook-attendance'))if(el.state===state)el.syncProxyForm();
    };
    form.onsubmit=event=>{
     event.preventDefault();
     const fields=Object.fromEntries([...new FormData(form)].filter(([,value])=>value));
+    const changedFields=['status','mealStatus'].filter(field=>fields[field]!==undefined);
+    if(!fields.memberId||!changedFields.length)return;
+    fields.expected=expectedFields(changedFields,state.proxyExpected);
     if(fields.mealStatus)fields.mealGeneration=state.proxyDraftGeneration??0;
-    if(fields.status||fields.mealStatus)void update('Save',fields);
+    void update('Save',fields);
    };
   }
 
   this.paintManagementBusy();
  }
+ syncProxyForm(){
+  const form=this.querySelector('[data-manage] form');
+  if(!form)return;
+  for(const select of form.querySelectorAll('select'))select.value=this.state.proxyDraft?.[select.name]||'';
+  form.querySelector('button[type=submit]').disabled=this.state.proxyBusy||this.state.busy||
+   !this.state.proxyDraft?.memberId||!['status','mealStatus'].some(field=>form.elements[field]?.value);
+ }
  paintManagementBusy(){
   for(const control of this.querySelectorAll('[data-manage] form :is(select,button),[data-confirm],[data-refresh-attendance]'))
-   control.disabled=this.state.proxyBusy;
+   control.disabled=this.state.proxyBusy||this.state.busy;
   const submit=this.querySelector('[data-submit]');
-  if(submit&&this.state.proxyBusy)submit.disabled=true;
+  if(submit&&(this.state.proxyBusy||this.state.busy))submit.disabled=true;
+  this.syncProxyForm();
 
  }
 }
