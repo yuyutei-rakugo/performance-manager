@@ -1,4 +1,4 @@
-import {attendanceSlot,mountMealEditor,mealFormValues} from './meal-attendance.js?v=20261207-attendance6';
+import {attendanceSlot,mountMealEditor,mealFormValues} from './meal-attendance.js?v=20261207-attendance9';
 import {errorMessage} from './ui-text.js?v=20261207-attendance6';
 import {startEditor,finishEditor,leaveEditor,guardEditor,editorState,hasEditorDraft,saveRecovery,recoveryScope,recoveredEditState} from './editor-dialog.js?v=20261207-attendance6';
 import {performerPicker,updatePerformerPickers,readPerformer,showPerformerRoster} from './performer-picker.js?v=20261207-attendance6';
