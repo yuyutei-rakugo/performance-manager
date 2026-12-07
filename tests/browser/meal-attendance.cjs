@@ -1,0 +1,61 @@
+const assert=require('node:assert/strict');
+const {mkdir}=require('node:fs/promises');
+const {chromium,devices}=require('playwright');
+const base=new URL(process.env.AUDIT_URL||'http://127.0.0.1:8151/');
+assert.equal(base.hostname,'127.0.0.1');
+const endpoint='https://script.google.com/macros/s/meal-fixture/exec';
+const plan={id:'meal-event',date:'2099-12-13',time:'14:00',title:'模擬公演',venue:'会館',memo:'',
+ performers:[],checklist:[{label:'準備',done:false}],meal:{state:'planned',name:'食事会',details:'会館の近くで17時から'}};
+async function test(){
+ const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH});
+ try{
+  for(const device of ['Pixel 7','iPhone 13']){
+   const context=await browser.newContext({...devices[device],viewport:{width:320,height:700},serviceWorkers:'block'});
+   try{
+    const page=await context.newPage();
+    const failures=[];
+    page.on('pageerror',error=>failures.push(error.message));
+    const own={status:'未回答',mealStatus:'未回答',comment:''};
+    let fail=true;
+    await page.addInitScript(()=>localStorage.setItem('yuitei.session','fixture'));
+    await page.route('**/cloud-config.json',r=>r.fulfill({json:{enabled:true,provider:'apps-script',endpoint}}));
+    await page.route(endpoint,async route=>{
+     const req=route.request().postDataJSON();
+     const respond=data=>route.fulfill({headers:{'access-control-allow-origin':'*'},json:{ok:true,...data}});
+     switch(req.action){
+      case 'session':return respond({member:{id:'fixture',name:'模擬会員',role:'viewer',mealAttendance:true}});
+      case 'read':return respond({doc:{revision:1,items:req.name==='events'?[plan]:[]}});
+      case 'usageRecord':return respond({});
+      case 'planAttendanceRead':return respond({own,present:[],mealPresent:[]});
+      case 'planAttendanceSave':
+       if(fail){fail=false;return respond({ok:false,error:'模擬通信失敗'})}
+       for(const field of ['status','mealStatus','comment'])if(req[field]!==undefined)own[field]=req[field];
+       return respond({own,present:[],mealPresent:['模擬会員']});
+      default:throw Error('Unexpected API action: '+req.action);
+     }
+    });
+    await page.goto(new URL('?attendance=meal-event',base).href);
+    const card=page.locator('notebook-attendance');
+    await card.locator('[data-field=mealStatus][value=出席]').click();
+    await card.locator('textarea').fill('遅れて参加します。');
+    const save=card.getByRole('button',{name:'回答を保存する'});
+    await save.click();
+    await card.getByText(/模擬通信失敗/).waitFor();
+    assert.equal(await card.locator('textarea').inputValue(),'遅れて参加します。');
+    assert.equal(own.mealStatus,'未回答');
+    await save.click();
+    await card.getByText('回答を保存しました。').waitFor();
+    assert.equal(own.status,'未回答');
+    assert.equal(own.mealStatus,'出席');
+    await card.locator('summary').click();
+    await card.getByText('食事会：模擬会員').waitFor();
+    assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+    assert.deepEqual(failures,[]);
+    await mkdir('test-artifacts',{recursive:true});
+    await page.screenshot({path:'test-artifacts/meal-'+device.replaceAll(' ','-')+'.png'});
+   }finally{await context.close()}
+  }
+ }finally{await browser.close()}
+ console.log('PASS meal-only response, draft recovery, confirmed totals and a 320px layout');
+}
+test().catch(error=>{console.error(error);process.exitCode=1});

@@ -218,3 +218,13 @@ output[data-end-time]{font-size:1.1rem;font-weight:800;color:var(--red)}
 .settings-dialog [data-push-settings] button{width:100%;min-width:0;white-space:normal;overflow-wrap:anywhere}
 .settings-dialog [data-push-settings] [role=status]{margin:0}
 .settings-dialog [data-push-settings] [role=status]:empty{display:none}
+
+notebook-attendance{display:block;grid-column:1/-1;min-width:0}
+notebook-attendance fieldset{min-width:0;margin:8px 0}
+notebook-attendance .rsvp-buttons button{min-height:44px;padding-inline:6px}
+notebook-attendance summary{min-height:44px;display:list-item;align-content:center;cursor:pointer;overflow-wrap:anywhere}
+notebook-attendance .memo{white-space:pre-wrap;overflow-wrap:anywhere}
+notebook-attendance [data-answer="出席"]{color:#14532d;background:#dcfce7}
+notebook-attendance [data-answer="欠席"]{color:#7f1d1d;background:#fee2e2}
+notebook-attendance [data-answer="未定"]{color:#78350f;background:#fef3c7}
+notebook-attendance [data-answer="未回答"]{color:#374151;background:#f3f4f6}

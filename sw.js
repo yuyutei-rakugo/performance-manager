@@ -14,14 +14,20 @@ self.addEventListener('push',event=>{
   if(!message?.id||typeof message.title!=='string'||typeof message.body!=='string')return;
   const url=new URL('./',self.registration.scope);
   await self.registration.showNotification(message.title,{
-   data:message.kind==='test'&&/^[a-zA-Z0-9-]{36}$/.test(message.receipt||'')?{receipt:message.receipt}:null,
+   data:message.kind==='attendance'&&['event','rehearsal'].includes(message.type)&&typeof message.detail==='string'
+    ?{attendance:{type:message.type,id:message.detail}}
+    :message.kind==='test'&&/^[a-zA-Z0-9-]{36}$/.test(message.receipt||'')?{receipt:message.receipt}:null,
    body:message.body,tag:message.id,renotify:false,
    icon:new URL('notebook-pixel-any-192-v3.png',url).href,
   });
  })());
 });
 self.addEventListener('notificationclick',event=>{
- const url=new URL('./',self.registration.scope);
+ const attendance=event.notification.data?.attendance;
+ const url=new URL(attendance?.type==='rehearsal'?'rehearsals.html?v=20261206-attendance1':'./',self.registration.scope);
+ if(attendance){
+  url.searchParams.set('attendance',attendance.id);
+ }
  const receipt=event.notification.data?.receipt;
  if(/^[a-zA-Z0-9-]{36}$/.test(receipt||'')){
   // Make this a document navigation even when the app is open at its home URL.
