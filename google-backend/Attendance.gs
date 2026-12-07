@@ -58,7 +58,7 @@ function attendanceReport_(db,actor,plan){
  const people=roster.map(member=>{
   const row=attendanceMemberRow_(rows,member);
   return {id:member.id,name:member.name,status:row?.status||'未回答',mealStatus:row?.mealStatus||'未回答',
-   comment:row?.comment||'',changes:(row?.changes||[]).map((change,index)=>({...change,id:change.id||member.id+':'+index+':'+change.at}))};
+   ...(manage?{comment:row?.comment||'',changes:(row?.changes||[]).map((change,index)=>({...change,id:change.id||member.id+':'+index+':'+change.at}))}:{})};
  });
  const own=attendanceMemberRow_(rows,actor);
  return {own:{status:own?.status||'未回答',mealStatus:own?.mealStatus||'未回答',comment:own?.comment||''},
@@ -184,19 +184,26 @@ function attendanceSharedDoc_(doc,collection,actor){
  })};
 }
 
+function attendanceReminderMatches_(row,plan){
+ const meal=plan.meal.state==='planned';
+ return {
+  unanswered:(row?.status||'未回答')==='未回答',
+  undecided:row?.status==='未定',
+  mealUnanswered:meal&&(row?.mealStatus||'未回答')==='未回答',
+  mealUndecided:meal&&row?.mealStatus==='未定',
+ };
+}
 function attendanceReminderTargets_(db,plan,criteria){
  const rows=db.attendance[plan.key]||{};
- const active=db.members.filter(member=>member.active);
- const groups={
-  unanswered:member=>(attendanceMemberRow_(rows,member)?.status||'未回答')==='未回答',
-  undecided:member=>attendanceMemberRow_(rows,member)?.status==='未定',
-  mealUnanswered:member=>plan.meal.state==='planned'&&
-   (attendanceMemberRow_(rows,member)?.mealStatus||'未回答')==='未回答',
-  mealUndecided:member=>plan.meal.state==='planned'&&attendanceMemberRow_(rows,member)?.mealStatus==='未定',
- };
- if(!Array.isArray(criteria)||!criteria.length||criteria.some(key=>!Object.hasOwn(groups,key)))throw Error('通知対象を選んでください。');
- const counts=Object.fromEntries(Object.entries(groups).map(([key,match])=>[key,active.filter(match).length]));
- const members=active.filter(member=>criteria.some(key=>groups[key](member)));
+ const counts={unanswered:0,undecided:0,mealUnanswered:0,mealUndecided:0};
+ if(!Array.isArray(criteria)||!criteria.length||criteria.some(key=>!Object.hasOwn(counts,key)))throw Error('通知対象を選んでください。');
+ const members=[];
+ for(const member of db.members){
+  if(!member.active)continue;
+  const matches=attendanceReminderMatches_(attendanceMemberRow_(rows,member),plan);
+  for(const [key,matched] of Object.entries(matches))if(matched)counts[key]++;
+  if(criteria.some(key=>matches[key]))members.push(member);
+ }
  return {counts,members};
 }
 function attendanceReminderPlan_(db,req){
@@ -207,11 +214,42 @@ function attendanceReminderPlan_(db,req){
   throw Error('終了・中止した予定には送信できません。');
  return plan;
 }
+const attendanceResultGroups_=['unregistered','failed','unknown','partial'];
+function storeAttendanceResultNames_(props,result,operation){
+ const summary={...result};
+ const parts=[];
+ for(const group of attendanceResultGroups_){
+  const names=summary[group];
+  summary[group+'Count']=names.length;
+  summary[group]=[];
+  for(let i=0;i<names.length;i+=20){
+   const key='ATTENDANCE_NAMES_'+digest_(operation+':'+group+':'+i);
+   props.setProperty(key,JSON.stringify({group,names:names.slice(i,i+20),at:Date.now()}));
+   parts.push(key);
+  }
+ }
+ return {...summary,namesParts:parts};
+}
+function readAttendanceResultNames_(props,record){
+ if(!record)return null;
+ const {namesParts=[],...result}=record;
+ for(const key of namesParts){
+  const part=JSON.parse(props.getProperty(key)||'null');
+  if(part&&attendanceResultGroups_.includes(part.group))result[part.group]=[...result[part.group],...part.names];
+ }
+ return result;
+}
 function maintainAttendanceLedger_(props){
  let bytes=0;
- for(const key of props.getKeys().filter(key=>/^ATTENDANCE_(PREVIEW|REMINDER|RESULT)_/.test(key))){
+ const referenced=new Set();
+ const names=[];
+ for(const key of props.getKeys().filter(key=>/^ATTENDANCE_(PREVIEW|REMINDER|RESULT|NAMES)_/.test(key))){
   const value=props.getProperty(key);
   const record=JSON.parse(value||'null');
+  if(key.startsWith('ATTENDANCE_NAMES_')){
+   names.push({key,at:record?.at,size:unescape(encodeURIComponent(key+(value||''))).length});
+   continue;
+  }
   const pastResult=key.startsWith('ATTENDANCE_REMINDER_')&&record&&!record.pending&&
    !record.unknownCount&&!record.unknown?.length&&
    Math.max(Date.parse(record.at),Date.parse(record.planDate+'T23:59:59+09:00'))+30*86400000<=Date.now();
@@ -219,7 +257,12 @@ function maintainAttendanceLedger_(props){
      key.startsWith('ATTENDANCE_RESULT_')&&record?.expires<=Date.now()){
    props.deleteProperty(key);continue;
   }
+  for(const part of (record?.result||record)?.namesParts||[])referenced.add(part);
   bytes+=unescape(encodeURIComponent(key+(value||''))).length;
+ }
+ for(const {key,at,size} of names){
+  if(!referenced.has(key)&&at+360000<=Date.now())props.deleteProperty(key);
+  else bytes+=size;
  }
  // Leave ample space for sessions, push subscriptions and other Script Properties.
  if(bytes>96000)throw Error('配信台帳の容量に達しました。過去の配信結果は引き続き確認できます。');
@@ -252,19 +295,21 @@ function prepareAttendanceDevice_(req,token,target,key,attempts,checkpoint){
   if(!attendanceCanManage_(authorize_(db,token)))throw Error('編集権限が必要です。');
   let plan;
   try{plan=attendanceReminderPlan_(db,req)}catch{return null}
-  const current=attendanceReminderTargets_(db,plan,req.criteria).members.find(member=>member.id===target.id);
+  const current=db.members.find(member=>member.id===target.id&&member.active);
   if(!current)return null;
+  const own=attendanceMemberRow_(db.attendance[plan.key]||{},current);
+  const matches=attendanceReminderMatches_(own,plan);
+  if(!req.criteria.some(key=>matches[key]))return null;
   const props=PropertiesService.getScriptProperties();
   const device=JSON.parse(props.getProperty(key)||'null');
   if(device?.memberId!==current.id||device.epoch!==current.epoch||!pushAllowed_(current)||pushMode_()!=='members')return null;
   const attempt=digest_(current.id+':'+key);
   const code=attempts[attempt];
   if(code!==undefined&&code<500)return {attempt,code};
-  const own=attendanceMemberRow_(db.attendance[plan.key]||{},current)||{};
   const payload={kind:'attendance',id:digest_(req.operation+':'+current.id),
    type:req.type,detail:req.id,title:'出欠の回答をお願いします',
-   body:pushEventLabel_(plan.item)+'\n'+(req.type==='event'?'公演':'稽古')+'：'+(own.status||'未回答')+
-    (plan.meal.state==='planned'?'\n'+plan.meal.name+'：'+(own.mealStatus||'未回答'):'')};
+   body:pushEventLabel_(plan.item)+'\n'+(req.type==='event'?'公演':'稽古')+'：'+(own?.status||'未回答')+
+    (plan.meal.state==='planned'?'\n'+plan.meal.name+'：'+(own?.mealStatus||'未回答'):'')};
   attempts[attempt]=0;checkpoint();
   return {attempt,device,payload};
  }finally{lock.releaseLock()}
@@ -300,11 +345,6 @@ function sendAttendanceReminder_(req,token,initial,attempts,checkpoint){
   result.acceptedDevices+=accepted;
   if(accepted){result.accepted++;if(accepted<keys.length)result.partial.push(target.name)}
   else if(unknown+skipped<keys.length)result.failed.push(target.name);
- }
- // Keep a bounded Properties value. Reject oversized ledgers before external sends (checkpoint).
- for(const key of ['unregistered','failed','unknown','partial']){
-  result[key+'Count']=result[key].length;
-  result[key]=result[key].slice(0,5).map(name=>name.slice(0,40));
  }
  return result;
 }

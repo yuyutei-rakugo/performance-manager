@@ -58,10 +58,10 @@ function doPost(event){
   const previous=JSON.parse(props.getProperty(key)||'null');
   const last=attendanceReminderStatus_(previous);
   if(req.action==='planAttendanceReminderStatus'){
-   if(!req.operation||req.operation===last?.operation){data={previous:last};break}
+   if(!req.operation||req.operation===last?.operation){data={previous:readAttendanceResultNames_(props,last)};break}
    const saved=JSON.parse(props.getProperty(attendanceResultKey_(key,req.operation))||'null');
    if(!saved||saved.expires&&saved.expires<=Date.now())throw Error('指定した通知は現在の配信台帳にありません。');
-   data={previous:saved.result};break;
+   data={previous:readAttendanceResultNames_(props,saved.result)};break;
   }
   const plan=attendanceReminderPlan_(db,req);
   const targets=attendanceReminderTargets_(db,plan,req.criteria);
@@ -72,7 +72,7 @@ function doPost(event){
   if(req.action==='planAttendancePreview'){
    const ticket=Utilities.getUuid();
    writeAttendanceReminder_(props,previewKey,{ticket,selection,ids,expires:Date.now()+300000});
-   data={counts:targets.counts,target:ids.length,previous:last,ticket};break;
+   data={counts:targets.counts,target:ids.length,previous:readAttendanceResultNames_(props,last),ticket};break;
   }
   if(pushMode_()!=='members')throw Error('会員向け通知が有効ではありません。');
   if(typeof req.operation!=='string'||!/^[a-f0-9-]{36}$/i.test(req.operation))throw Error('送信識別子を確認してください。');
@@ -96,8 +96,10 @@ function doPost(event){
   lock.releaseLock();locked=false;
   data=sendAttendanceReminder_(req,req.token,targets.members,progress.attempts,checkpoint);
   lock.waitLock(2000);locked=true;
-  if(JSON.parse(props.getProperty(key)||'null')?.operation===req.operation)
-   writeAttendanceReminder_(props,key,{...data,at,planDate:progress.planDate,operation:req.operation,attempts:progress.attempts});
+  if(JSON.parse(props.getProperty(key)||'null')?.operation===req.operation){
+   const summary=storeAttendanceResultNames_(props,data,req.operation);
+   writeAttendanceReminder_(props,key,{...summary,at,planDate:progress.planDate,operation:req.operation,attempts:progress.attempts});
+  }
   break;
  }
  case 'planAttendanceRead':case 'planAttendanceSave':case 'planAttendanceConfirm':{
