@@ -43,7 +43,7 @@ async function main(){
         const ok=payload=>answer({ok:true,...payload});
         switch(request.action){
           case 'usageRecord':return ok({});
-          case 'session':return ok({member:{id:role,name:'試験会員',role,active:true}});
+          case 'session':return ok({member:{mealAttendanceRevision:2,id:role,name:'試験会員',role,active:true}});
           case 'read':
             if(request.name==='history'&&delayedHistory)await delayedHistory;
             return ok({doc:docs[request.name]});

@@ -1,14 +1,14 @@
-import {attendanceSlot,mountMealEditor,mealFormValues} from './meal-attendance.js?v=20261207-attendance4';
-import {errorMessage} from './ui-text.js?v=20261207-attendance3';
-import {startEditor,finishEditor,leaveEditor,guardEditor,editorState,hasEditorDraft,saveRecovery,recoveryScope,recoveredEditState} from './editor-dialog.js?v=20261207-attendance3';
-import {performerPicker,updatePerformerPickers,readPerformer,showPerformerRoster} from './performer-picker.js?v=20261207-attendance3';
-import {mountMemberHome} from './member-home.js?v=20261207-attendance3';
-import {applyConfirmedSchedule} from './schedule-bootstrap.js?v=20261207-attendance3';
-import {readCategories,saveCategories,validCategories} from './categories.js?v=20261207-attendance3';
-import {mountScheduleImport} from './schedule-import.js?v=20261207-attendance3';
-import {loadLegacyRoster,scheduleChange,scheduleChangeBadge,duplicateSchedule,copyScheduleInvite,toRecord,formatDuration,rehearsalTitle,readRecords,mergeRecords,mergedRecords} from './record-transfer.js?v=20261207-attendance3';
-import {cloud,startCloud,mountAccount} from './cloud.js?v=20261207-attendance3';
-import {statuses,rehearsalNames,validRehearsal,validAttendance,attendanceSummary,japanDate,rehearsalBadge,rehearsalDateTime} from './rehearsal-model.js?v=20261207-attendance3';
+import {attendanceSlot,mountMealEditor,mealFormValues} from './meal-attendance.js?v=20261207-attendance5';
+import {errorMessage} from './ui-text.js?v=20261207-attendance5';
+import {startEditor,finishEditor,leaveEditor,guardEditor,editorState,hasEditorDraft,saveRecovery,recoveryScope,recoveredEditState} from './editor-dialog.js?v=20261207-attendance5';
+import {performerPicker,updatePerformerPickers,readPerformer,showPerformerRoster} from './performer-picker.js?v=20261207-attendance5';
+import {mountMemberHome} from './member-home.js?v=20261207-attendance5';
+import {applyConfirmedSchedule} from './schedule-bootstrap.js?v=20261207-attendance5';
+import {readCategories,saveCategories,validCategories} from './categories.js?v=20261207-attendance5';
+import {mountScheduleImport} from './schedule-import.js?v=20261207-attendance5';
+import {loadLegacyRoster,scheduleChange,scheduleChangeBadge,duplicateSchedule,copyScheduleInvite,toRecord,formatDuration,rehearsalTitle,readRecords,mergeRecords,mergedRecords} from './record-transfer.js?v=20261207-attendance5';
+import {cloud,startCloud,mountAccount} from './cloud.js?v=20261207-attendance5';
+import {statuses,rehearsalNames,validRehearsal,validAttendance,attendanceSummary,japanDate,rehearsalBadge,rehearsalDateTime} from './rehearsal-model.js?v=20261207-attendance5';
 const $=id=>document.getElementById(id),esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const key='yuitei.rehearsals.v1';let items=[],attendance={},names=[],revision=0,loaded=false,storageOK=true,stop,stopAttendance,opened=null,detailRevision=0,busy=false,archiving=false;
 let noticeTimer;
@@ -110,7 +110,7 @@ function form(existing,onCancel=()=>dialog.close(),recovery){if(!canEdit())retur
 }
 function detail(id,message=''){const r=items.find(x=>x.id===id);if(!r)return;stopAttendance?.();opened=id;attendanceState=cloud.state.configured?'loading':'ready';detailRevision=revision;dialog.innerHTML=`<div class="dialog-body"><div class="dialog-head"><h2>${rehearsalBadge(r,rehearsalTitle(r),esc)}</h2><button data-close aria-label="閉じる">×</button></div>${scheduleChangeBadge(r,esc)}<p>${rehearsalDateTime(r,esc)}<br>場所：${esc(r.venue)}</p><p class="muted">予定ID：${esc(r.id)}</p><p class="memo">${esc(r.notes)}</p>${canEdit()?'<div class="form-actions"><button type="button" class="primary" id="edit-rehearsal-inside">編集する</button><button type="button" class="secondary" id="duplicate-rehearsal">予定を複製</button></div>':''}<p class="save-feedback" role="status">${esc(message)}</p><div class="form-actions"><button type="button" class="secondary" id="copy-invite">LINE案内文をコピー</button></div>${cloud.state.mealAttendance?attendanceSlot('rehearsal',r):'<section id="attendance"></section>'}<section class="block" id="practice-section"></section></div>`;$('edit-rehearsal-inside')?.addEventListener('click',()=>leaveEditor(dialog,()=>form(items.find(x=>x.id===id),()=>{
  if(items.some(item=>item.id===id&&!item.archivedAt))detail(id);else dialog.close();
-})));$('copy-invite').onclick=()=>copyScheduleInvite('rehearsal',r,notify);$('duplicate-rehearsal')?.addEventListener('click',()=>leaveEditor(dialog,()=>{form(null,()=>detail(id),{value:duplicateSchedule('rehearsal',r),duplicated:true});notify('開催日を入力して保存してください。出欠・稽古ネタは引き継ぎません。')}));practiceView(id);if(!dialog.open)dialog.showModal();if(!cloud.state.mealAttendance&&cloud.state.configured&&cloud.state.role){watchDetailAttendance(id);if(cloud.state.provider==='apps-script'){loadRoster(true);refreshDetailPractices(id)}}else attendanceView(id)}
+})));$('copy-invite').onclick=()=>copyScheduleInvite('rehearsal',r,notify);$('duplicate-rehearsal')?.addEventListener('click',()=>leaveEditor(dialog,()=>{form(null,()=>detail(id),{value:duplicateSchedule('rehearsal',r),duplicated:true});notify('開催日を入力して保存してください。出欠・稽古ネタは引き継ぎません。')}));practiceView(id);if(!dialog.open)dialog.showModal();if(cloud.state.configured&&cloud.state.role&&cloud.state.provider==='apps-script')refreshDetailPractices(id);if(!cloud.state.mealAttendance&&cloud.state.configured&&cloud.state.role){watchDetailAttendance(id);if(cloud.state.provider==='apps-script')loadRoster(true)}else attendanceView(id)}
 function confirmArchive(id,editor,button){
  if(archiving||busy||cloud.state.role!=='admin')return;
  const prompt=document.createElement('dialog');
@@ -502,6 +502,6 @@ reservationsButton.textContent='予約書類を追加';reservationsButton.hidden
 document.querySelector('.workspace')?.append(reservationsButton);
 cloud.onState(state=>{reservationsButton.hidden=state.provider!=='apps-script'||!state.role});
 reservationsButton.onclick=async()=>{
- const {openReservationDocuments}=await import('./reservation-documents.js?v=20261207-attendance3');
+ const {openReservationDocuments}=await import('./reservation-documents.js?v=20261207-attendance5');
  if(cloud.state.role)openReservationDocuments();
 };

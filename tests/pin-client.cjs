@@ -2,7 +2,7 @@ const fs=require('fs'),vm=require('vm'),assert=require('node:assert/strict');
 let calls=[],requests=[],timers=[],clearedTimers=[],listeners={},now=Date.now();
 class Clock extends Date { static now(){return now} }
 const persistent=new Map();
-const state={stageName:'勇水'},storage=new Map([['yuitei.session','test-session']]);
+const state={mealAttendanceRevision:2,stageName:'勇水'},storage=new Map([['yuitei.session','test-session']]);
 const sandbox={AbortController,setTimeout,clearTimeout,Date:Clock,JSON,Map,Set,Error,Object,String,Promise,structuredClone,queueMicrotask,localStorage:{getItem:k=>persistent.get(k),setItem:(k,v)=>persistent.set(k,v),removeItem:k=>persistent.delete(k)},sessionStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)},document:{visibilityState:'visible',hidden:false,addEventListener:(event,fn)=>{listeners[event]=fn}},window:{addEventListener:(event,fn)=>{listeners[event]=fn}},setInterval:fn=>{timers.push(fn);return timers.length},clearInterval:id=>clearedTimers.push(id),fetch:(url,options)=>{const body=JSON.parse(options.body);calls.push(body);return new Promise(resolve=>requests.push({body,resolve:result=>resolve({ok:true,json:async()=>result})}))}};
 vm.createContext(sandbox);vm.runInContext(fs.readFileSync('pin-cloud.js','utf8').replace('export function','function')+'\nthis.client=createPinClient("https://example.test",this.state,()=>{});',Object.assign(sandbox,{state}));
 const client=sandbox.client,tick=()=>new Promise(r=>setImmediate(r));
@@ -80,7 +80,7 @@ function respond(action,data){const i=requests.findIndex(r=>r.body.action===acti
  const retry=client.start();respond('session',{ok:false,error:'一時接続エラー'});await assert.rejects(retry,/一時接続エラー/);assert.equal(persistent.get('yuitei.session'),'test-session','temporary failures preserve session');
  let oldDelivered=0;now+=61000;timers[1]();client.watch('rehearsals',()=>oldDelivered++);await tick();const logout=client.logout();assert.equal(state.user,null,'logout clears UI without waiting for network');respond('logout',{});await logout;const count=oldDelivered;respond('read',{doc:{items:[{id:'old-user'}],revision:3}});await tick();assert.equal(oldDelivered,count,'pending response cannot escape logout');assert.equal(storage.has('yuitei.session'),false);
  assert.equal(persistent.has('yuitei.session'),false);
- const login=client.login('勇水','2468');respond('login',{token:'kept',member:{id:'owner',name:'勇水',role:'admin'}});await login;assert.equal(persistent.get('yuitei.session'),'kept');assert(!JSON.stringify([...persistent,...storage]).includes('2468'));
+ const login=client.login('勇水','2468');respond('login',{token:'kept',member:{mealAttendanceRevision:2,id:'owner',name:'勇水',role:'admin'}});await login;assert.equal(persistent.get('yuitei.session'),'kept');assert(!JSON.stringify([...persistent,...storage]).includes('2468'));
  const restart=n=>vm.runInContext('this.'+n+'=createPinClient("https://example.test",this.state,()=>{});this.'+n,sandbox);
  const restored=restart('restored'),beforeNavigation=calls.length;
  await restored.start();assert.equal(calls.length,beforeNavigation,'recent navigation skips session request');
@@ -104,11 +104,11 @@ function respond(action,data){const i=requests.findIndex(r=>r.body.action===acti
  now+=30*60*1000;
  const renewed=restart('renewed'),renew=renewed.start();
  assert.equal(requests.at(-1).body.token,'kept');assert.equal(requests.at(-1).body.remember,true);
- respond('session',{member:{id:'owner',name:'勇水',role:'admin'}});await renew;
+ respond('session',{member:{mealAttendanceRevision:2,id:'owner',name:'勇水',role:'admin'}});await renew;
  const end=renewed.logout();respond('logout',{});await end;
  assert.equal(storage.has('yuitei.session.identity'),false);
  assert.equal(storage.has('yuitei.session.views.v1'),false,'logout removes private cached data');
- const temporary=client.login('勇水','2468',false);respond('login',{token:'temporary',member:{id:'member',name:'勇水',role:'viewer'}});await temporary;
+ const temporary=client.login('勇水','2468',false);respond('login',{token:'temporary',member:{mealAttendanceRevision:2,id:'member',name:'勇水',role:'viewer'}});await temporary;
  assert.equal(persistent.has('yuitei.session'),false);assert.equal(storage.get('yuitei.session'),'temporary');
  const temporaryClient=restart('temporaryClient');
  await temporaryClient.start();assert.equal(state.role,'viewer');assert.equal(persistent.has('yuitei.session'),false,'unchecked option is not upgraded on navigation');
@@ -117,7 +117,7 @@ function respond(action,data){const i=requests.findIndex(r=>r.body.action===acti
  temporaryClient.watch('events',()=>delivered++);
  respond('read',{ok:false,error:'ログインの期限が切れました。'});await tick();
  assert.equal(state.role,null);assert.equal(delivered,0);assert.equal(storage.has('yuitei.session'),false);assert.equal(storage.has('yuitei.session.identity'),false);
- const backLogin=client.login('勇水','2468',false);respond('login',{token:'back',member:{id:'back-member',name:'勇水',role:'viewer'}});await backLogin;
+ const backLogin=client.login('勇水','2468',false);respond('login',{token:'back',member:{mealAttendanceRevision:2,id:'back-member',name:'勇水',role:'viewer'}});await backLogin;
  const back=restart('back');
  await back.start({recordUsage:true});
  assert.equal(calls.at(-1).action,'usageRecord','remembered login records a visible opening');

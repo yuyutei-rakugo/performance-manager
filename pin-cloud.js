@@ -41,6 +41,12 @@ export function createPinClient(endpoint,state,emit){
  }
  const streams=new Map(),pending=new Map(),attendanceWrites=new Set();
  async function call(action,body={},fresh=false){
+  const protectedAttendance=/^(attendance|planAttendance)/.test(action)||
+   ['archivePast','importLocal','backupRestore'].includes(action)||
+   action==='read'&&body.name==='history'||
+   action==='save'&&['events','rehearsals','history'].includes(body.name);
+  if(protectedAttendance&&state.mealAttendanceRevision!==2)
+   throw Error('出欠・記録を安全に利用するには共通保存の更新が必要です。');
   const version=epoch;
   const read=!fresh&&['session','read','roster','members'].includes(action),key=JSON.stringify([epoch,action,body]);
   if(read&&pending.has(key))return pending.get(key);
@@ -78,7 +84,7 @@ export function createPinClient(endpoint,state,emit){
   try{sessionStorage.setItem(identityKey,JSON.stringify({token,endpoint,member,checkedAt:Date.now()}))}catch{}
  }
  function clear(){try{sessionStorage.removeItem(identityKey);sessionStorage.removeItem(viewKey)}catch{}views.clear();epoch++;rosterRequest=null;for(const entry of streams.values()){stopTimer(entry);entry.closed=true}streams.clear();pending.clear();attendanceWrites.clear()}
- function identity(member){state.connectionIssue=null;state.user=member?{uid:member.id,email:member.name}:null;state.stageName=member?.name||null;state.role=member?.role||null;state.owner=!!member?.owner;state.attendanceProxy=member?.attendanceProxy===true;state.mealAttendance=member?.mealAttendance===true;state.ready=true;state.message=member?'共通保存：'+member.name+'（'+({admin:'管理者',editor:'編集可',viewer:'会員'}[member.role])+'）':'登録名と4桁の暗証番号でログインしてください。';emit()}
+ function identity(member){state.connectionIssue=null;state.user=member?{uid:member.id,email:member.name}:null;state.stageName=member?.name||null;state.role=member?.role||null;state.owner=!!member?.owner;state.attendanceProxy=member?.attendanceProxy===true;state.mealAttendanceRevision=member?.mealAttendanceRevision;state.mealAttendance=member?.mealAttendance===true&&member.mealAttendanceRevision===2;state.ready=true;state.message=member?'共通保存：'+member.name+'（'+({admin:'管理者',editor:'編集可',viewer:'会員'}[member.role])+'）':'登録名と4桁の暗証番号でログインしてください。';emit()}
  function signOut(){
   if(readStorage(localStorage)===token)removeStorage(localStorage);
   if(readStorage(sessionStorage)===token)removeStorage(sessionStorage);
@@ -239,10 +245,10 @@ export function createPinClient(endpoint,state,emit){
    state.provider='apps-script';
    if(!token){identity(null);return}
    const member=cachedMember();
-   if(member){readViews();identity(member);if(recordUsage)recordVisibleUsage();return}
+   if(member?.mealAttendanceRevision===2){readViews();identity(member);if(recordUsage)recordVisibleUsage();return}
    try{
     const {member}=await call('session',{remember});
-    rememberMember(member);readViews();identity(member);if(recordUsage)recordVisibleUsage();
+    rememberMember(member);if(member.mealAttendanceRevision===2)readViews();identity(member);if(recordUsage)recordVisibleUsage();
    }catch(error){if(!error.sessionInvalid)throw error}
   },
   async login(name,pin,keep=true){const result=await call('login',{name,pin,remember:keep});clear();token=result.token;remember=keep;persist();rememberMember(result.member);identity(result.member);if(trackForeground)recordVisibleUsage();void reconcileDeviceSubscription(epoch)},

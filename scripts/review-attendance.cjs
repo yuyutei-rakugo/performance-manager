@@ -79,7 +79,7 @@ async function harness(page, current){
   <link rel="stylesheet" href="style.css"><link rel="stylesheet" href="${version('rakugo-theme.css')}">
   <main class="wrap"><h2>稽古（確認用）</h2><notebook-attendance data-type="rehearsal" data-id="fixture-plan" data-date="2099-01-20" data-meal="${attrs}"></notebook-attendance></main>
   <script type="module">
-   import {startCloud} from './cloud.js?v=20261207-attendance3';
+   import {startCloud} from './${version('cloud.js')}';
    await startCloud();
    await import('./${version('meal-attendance.js')}');
   </script></html>`}));
@@ -93,12 +93,13 @@ function reply(route,result){
 }
 function session(role){
  const {id,name}=members.find(member=>member.role===role);
- return {member:{id,name,role,active:true,mealAttendance:true}};
+ return {member:{id,name,role,active:true,mealAttendance:true,mealAttendanceRevision:2}};
 }
 async function capture(browser,width,role,engine){
  const {context,page,errors}=await mockPage(browser,width);
  const available=mockBackend(fixture(1));
  let roleReport=available.request('planAttendanceRead',{},role);
+ delete roleReport.meal; // The visual fixture selects the initial meal state for each screenshot.
  let own={status:'未回答',mealStatus:'未回答',comment:''};
  let fail=false;
  let card;

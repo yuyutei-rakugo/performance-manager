@@ -1,6 +1,35 @@
 const attendanceChoices_=['出席','欠席','未定','未回答'];
 const mealStates_=['none','considering','planned','cancelled'];
 
+// Keep the same property across deployments, including the recovery version.
+function attendancePaused_(){
+ return PropertiesService.getScriptProperties().getProperty('ATTENDANCE_PAUSED')==='1';
+}
+function assertAttendanceOpen_(){
+ if(attendancePaused_())throw Error('出欠と関連する更新を一時停止しています。');
+}
+function attendanceCompatibility_(){
+ return PropertiesService.getScriptProperties().getProperty('ATTENDANCE_COMPAT')==='1';
+}
+function setAttendanceCompatibility_(mode){
+ const lock=LockService.getScriptLock();lock.waitLock(20000);
+ try{
+  const props=PropertiesService.getScriptProperties();
+  props.setProperty('ATTENDANCE_PAUSED','1');
+  props.setProperty('ATTENDANCE_COMPAT',mode);
+ }finally{lock.releaseLock()}
+}
+function activateAttendanceCompatibility(){setAttendanceCompatibility_('1')}
+function activateFullAttendance(){setAttendanceCompatibility_('0')}
+function pauseAttendance(){setAttendancePause_('1')}
+function resumeAttendance(){setAttendancePause_('0')}
+function setAttendancePause_(value){
+ const lock=LockService.getScriptLock();
+ lock.waitLock(20000);
+ try{PropertiesService.getScriptProperties().setProperty('ATTENDANCE_PAUSED',value)}
+ finally{lock.releaseLock()}
+}
+
 function attendanceCanManage_(member){
  return ['admin','editor'].includes(member.role);
 }
@@ -35,7 +64,7 @@ function attendanceReport_(db,actor,plan){
  return {own:{status:own?.status||'未回答',mealStatus:own?.mealStatus||'未回答',comment:own?.comment||''},
   present:people.filter(row=>row.status==='出席').map(row=>row.name),
   mealPresent:plan.meal.state!=='planned'?[]:people.filter(row=>row.mealStatus==='出席').map(row=>row.name),
-  ...(manage?{people}:{}), archived:!!plan.item.archivedAt, writable:attendanceEligible_(plan.item)};
+  ...(manage?{people}:{}), meal:plan.meal, mealGeneration:plan.item.mealGeneration||0, archived:!!plan.item.archivedAt, writable:!attendancePaused_()&&attendanceEligible_(plan.item)};
 }
 function attendanceEligible_(item){
  return !item.archivedAt&&!item.cancelled&&!item.canceled&&item.status!=='中止';
@@ -43,6 +72,8 @@ function attendanceEligible_(item){
 function attendanceUpdate_(db,actor,req,plan){
  if(plan.item.archivedAt)throw Error('この予定は記録へ移動済みです。出欠は変更できません。');
  if(!attendanceEligible_(plan.item))throw Error('この予定の出欠は変更できません。');
+ if(req.mealStatus!==undefined&&(req.mealGeneration??0)!==(plan.item.mealGeneration||0))
+  throw Error('食事会の出欠が取り直されています。最新の出欠を確認し、食事会の回答を選び直してください。');
  const proxy=req.memberId!==undefined&&req.memberId!==actor.id;
  if(proxy&&!attendanceCanManage_(actor))throw Error('編集権限が必要です。');
  const target=proxy?db.members.find(member=>member.active&&member.id===req.memberId):actor;
@@ -89,9 +120,13 @@ function prepareMealSettings_(db,collection,items,previous,actor){
   const old=prior.get(item.id);
   if(item.meal===undefined&&old?.meal)item.meal=old.meal;
   if(item.meal!==undefined)item.meal=mealSetting_(item.meal);
+  if(old?.mealGeneration)item.mealGeneration=old.mealGeneration;
+  else delete item.mealGeneration;
   if(item.resetMeal!==undefined){
+   if(attendanceCompatibility_())throw Error('互換運用中は食事会の出欠を取り直せません。');
    if(item.resetMeal!==true||item.meal?.state!=='planned'||old?.meal?.state==='planned'||!old)
     throw Error('食事会の再開設定を確認してください。');
+   item.mealGeneration=Utilities.getUuid();
    const key=collection==='events'?'#event:'+item.id:item.id;
    for(const row of Object.values(db.attendance[key]||{})){
     if(row.mealStatus&&row.mealStatus!=='未回答'){
@@ -172,45 +207,104 @@ function attendanceReminderPlan_(db,req){
   throw Error('終了・中止した予定には送信できません。');
  return plan;
 }
+function maintainAttendanceLedger_(props){
+ let bytes=0;
+ for(const key of props.getKeys().filter(key=>/^ATTENDANCE_(PREVIEW|REMINDER|RESULT)_/.test(key))){
+  const value=props.getProperty(key);
+  const record=JSON.parse(value||'null');
+  const pastResult=key.startsWith('ATTENDANCE_REMINDER_')&&record&&!record.pending&&
+   !record.unknownCount&&!record.unknown?.length&&
+   Math.max(Date.parse(record.at),Date.parse(record.planDate+'T23:59:59+09:00'))+30*86400000<=Date.now();
+  if(pastResult||key.startsWith('ATTENDANCE_PREVIEW_')&&(!record||record.expires<=Date.now())||
+     key.startsWith('ATTENDANCE_RESULT_')&&record?.expires<=Date.now()){
+   props.deleteProperty(key);continue;
+  }
+  bytes+=unescape(encodeURIComponent(key+(value||''))).length;
+ }
+ // Leave ample space for sessions, push subscriptions and other Script Properties.
+ if(bytes>96000)throw Error('配信台帳の容量に達しました。過去の配信結果は引き続き確認できます。');
+}
+function attendanceResultKey_(planKey,operation){
+ return 'ATTENDANCE_RESULT_'+digest_(planKey+':'+operation);
+}
+function writeAttendanceReminder_(props,key,record){
+ const value=JSON.stringify(record);
+ // Reserve space for the final summary and fail closed at the per-value quota.
+ if(unescape(encodeURIComponent(value)).length>(record.pending?6500:8500))
+  throw Error('配信台帳の保存上限に達しました。送信を中断しました。前回の配信結果を確認してください。');
+ props.setProperty(key,value);
+}
+function attendanceReminderStatus_(record){
+ if(!record)return null;
+ const {attempts={},...result}=record;
+ if(!result.pending)return result;
+ const codes=Object.values(attempts);
+ return {...result,interrupted:Date.now()-Date.parse(result.at)>=360000,
+  acceptedDevices:codes.filter(code=>code>=200&&code<300).length,
+  unknownDevices:codes.filter(code=>code===0).length,failedDevices:codes.filter(code=>code>=400).length};
+}
+function prepareAttendanceDevice_(req,token,target,key,attempts,checkpoint){
+ const lock=LockService.getScriptLock();
+ lock.waitLock(20000);
+ try{
+  if(attendancePaused_()||attendanceCompatibility_())return null;
+  const db=readDb_();
+  if(!attendanceCanManage_(authorize_(db,token)))throw Error('編集権限が必要です。');
+  let plan;
+  try{plan=attendanceReminderPlan_(db,req)}catch{return null}
+  const current=attendanceReminderTargets_(db,plan,req.criteria).members.find(member=>member.id===target.id);
+  if(!current)return null;
+  const props=PropertiesService.getScriptProperties();
+  const device=JSON.parse(props.getProperty(key)||'null');
+  if(device?.memberId!==current.id||device.epoch!==current.epoch||!pushAllowed_(current)||pushMode_()!=='members')return null;
+  const attempt=digest_(current.id+':'+key);
+  const code=attempts[attempt];
+  if(code!==undefined&&code<500)return {attempt,code};
+  const own=attendanceMemberRow_(db.attendance[plan.key]||{},current)||{};
+  const payload={kind:'attendance',id:digest_(req.operation+':'+current.id),
+   type:req.type,detail:req.id,title:'出欠の回答をお願いします',
+   body:pushEventLabel_(plan.item)+'\n'+(req.type==='event'?'公演':'稽古')+'：'+(own.status||'未回答')+
+    (plan.meal.state==='planned'?'\n'+plan.meal.name+'：'+(own.mealStatus||'未回答'):'')};
+  attempts[attempt]=0;checkpoint();
+  return {attempt,device,payload};
+ }finally{lock.releaseLock()}
+}
 function sendAttendanceReminder_(req,token,initial,attempts,checkpoint){
  const props=PropertiesService.getScriptProperties();
- const result={target:initial.length,accepted:0,acceptedDevices:0,unregistered:[],failed:[],unknown:[],partial:[],skipped:0,at:new Date().toISOString()};
+ const result={target:initial.length,accepted:0,acceptedDevices:0,unregistered:[],failed:[],unknown:[],partial:[],skipped:0,skippedDevices:0,at:new Date().toISOString()};
+ const registrations=new Map();
+ for(const key of props.getKeys().filter(key=>key.startsWith('PUSH_SUB_'))){
+  const id=JSON.parse(props.getProperty(key)||'null')?.memberId;
+  if(!id)continue;
+  if(!registrations.has(id))registrations.set(id,[]);
+  registrations.get(id).push(key);
+ }
  for(const target of initial){
-  const db=readDb_();const actor=authorize_(db,token);
-  if(!attendanceCanManage_(actor))throw Error('編集権限が必要です。');
-  let plan;
-  try{plan=attendanceReminderPlan_(db,req)}catch{result.skipped++;continue}
-  if(!attendanceReminderTargets_(db,plan,req.criteria).members.some(member=>member.id===target.id)){
-   result.skipped++;continue;
-  }
-  const current=db.members.find(member=>member.active&&member.id===target.id);
-  const devices=props.getKeys().filter(key=>key.startsWith('PUSH_SUB_'))
-   .map(key=>[key,JSON.parse(props.getProperty(key)||'null')])
-   .filter(([,row])=>row?.memberId===current.id&&row.epoch===current.epoch&&pushAllowed_(current)&&pushMode_()==='members');
-  if(!devices.length){result.unregistered.push(target.name);continue}
-  const {own}=attendanceReport_(db,target,plan);
-  const payload={kind:'attendance',id:digest_(req.operation+':'+target.id),
-   type:req.type,detail:req.id,title:'出欠の回答をお願いします',
-   body:pushEventLabel_(plan.item)+'\n'+(req.type==='event'?'公演':'稽古')+'：'+own.status+
-    (plan.meal.state==='planned'?'\n'+plan.meal.name+'：'+own.mealStatus:'')};
-  let accepted=0,unknown=0;
-  for(const [key,device] of devices){
-   const attempt=digest_(target.id+':'+key);
-   let code=attempts[attempt];
-   if(code===undefined||code>=500){
-    // Persist the uncertain outcome before making the request. An interrupted run
-    // must not resend a request whose outcome can no longer be determined.
-    attempts[attempt]=0;checkpoint();
-    code=pushTryDelivery_(device,payload,900);
-    attempts[attempt]=code;checkpoint();
+  const keys=registrations.get(target.id)||[];
+  if(!keys.length){result.unregistered.push(target.name);continue}
+  let accepted=0,unknown=0,skipped=0;
+  for(const key of keys){
+   const ready=prepareAttendanceDevice_(req,token,target,key,attempts,checkpoint);
+   if(!ready){skipped++;continue}
+   let code=ready.code;
+   if(ready.device){
+    code=pushTryDelivery_(ready.device,ready.payload,900);
+    attempts[ready.attempt]=code;checkpoint();
    }
    if(code>=200&&code<300)accepted++;
    else if(!code)unknown++;
   }
+  result.skippedDevices+=skipped;
+  if(skipped)result.skipped++;
   if(unknown)result.unknown.push(target.name);
   result.acceptedDevices+=accepted;
-  if(accepted){result.accepted++;if(accepted<devices.length)result.partial.push(target.name)}
-  else if(unknown<devices.length)result.failed.push(target.name);
+  if(accepted){result.accepted++;if(accepted<keys.length)result.partial.push(target.name)}
+  else if(unknown+skipped<keys.length)result.failed.push(target.name);
+ }
+ // Keep a bounded Properties value. Reject oversized ledgers before external sends (checkpoint).
+ for(const key of ['unregistered','failed','unknown','partial']){
+  result[key+'Count']=result[key].length;
+  result[key]=result[key].slice(0,5).map(name=>name.slice(0,40));
  }
  return result;
 }

@@ -16,7 +16,7 @@ async function test(){
     const failures=[];
     page.on('pageerror',error=>failures.push(error.message));
     const own={status:'未回答',mealStatus:'未回答',comment:''};
-    let fail=true, releaseSave, startedSave;
+    let fail=true, releaseSave, startedSave, mealGeneration=0, resetPending=false;
     const saving=new Promise(resolve=>{startedSave=resolve});
     const pending=new Promise(resolve=>{releaseSave=resolve});
     await page.addInitScript(()=>localStorage.setItem('yuitei.session','fixture'));
@@ -25,15 +25,21 @@ async function test(){
      const req=route.request().postDataJSON();
      const respond=data=>route.fulfill({headers:{'access-control-allow-origin':'*'},json:{ok:true,...data}});
      switch(req.action){
-      case 'session':return respond({member:{id:'fixture',name:'模擬会員',role:'viewer',mealAttendance:true}});
+      case 'session':return respond({member:{id:'fixture',name:'模擬会員',role:'viewer',mealAttendance:true,mealAttendanceRevision:2}});
       case 'read':return respond({doc:{revision:1,items:req.name==='events'?[plan]:[]}});
       case 'usageRecord':return respond({});
-      case 'planAttendanceRead':return respond({own,present:[],mealPresent:[]});
+      case 'planAttendanceRead':return respond({own,present:[],mealPresent:[],mealGeneration});
       case 'planAttendanceSave':
+       if(resetPending){
+        resetPending=false;
+        mealGeneration++;
+        own.mealStatus='未回答';
+       }
+       if(req.mealStatus&&(req.mealGeneration??0)!==mealGeneration)return respond({ok:false,error:'食事会の出欠が取り直されています。'});
        if(fail){fail=false;return respond({ok:false,error:'模擬通信失敗'})}
        if(req.comment==='遅れて参加します。'){startedSave();await pending}
        for(const field of ['status','mealStatus','comment'])if(req[field]!==undefined)own[field]=req[field];
-       return respond({own,present:[],mealPresent:['模擬会員']});
+       return respond({own,present:[],mealPresent:['模擬会員'],mealGeneration});
       default:throw Error('Unexpected API action: '+req.action);
      }
     });
@@ -81,6 +87,21 @@ async function test(){
     assert.deepEqual(failures,[]);
     await mkdir('test-artifacts',{recursive:true});
     await page.screenshot({path:'test-artifacts/meal-'+device.replaceAll(' ','-')+'.png'});
+    const absent=card.locator('[data-field=mealStatus][value=欠席]');
+    await absent.click();
+    resetPending=true;
+    await save.click();
+    await card.getByText(/取り直されています/).waitFor();
+    assert.equal(await absent.getAttribute('aria-pressed'),'true');
+    assert.equal(own.mealStatus,'未回答');
+    await save.click();
+    await card.getByText(/取り直されています/).waitFor();
+    assert.equal(own.mealStatus,'未回答');
+    await absent.click();
+    await save.click();
+    await card.getByRole('button',{name:'✓ 保存済み'}).waitFor();
+    assert.equal(own.mealStatus,'欠席');
+
    }finally{await context.close()}
   }
  }finally{await browser.close()}
