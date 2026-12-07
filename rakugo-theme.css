@@ -246,3 +246,30 @@ notebook-attendance .rsvp-buttons button[aria-pressed=false]{background:white;co
 notebook-attendance .rsvp-buttons button[value="出席"][aria-pressed=true]{background:#26734d;border-color:#26734d;color:white}
 notebook-attendance .rsvp-buttons button[value="欠席"][aria-pressed=true]{background:#b74646;border-color:#b74646;color:white}
 notebook-attendance .rsvp-buttons button[value="未定"][aria-pressed=true]{background:#a87516;border-color:#a87516;color:#12100b}
+
+/* Compact attendance: keep touch targets and explicit unanswered state. */
+notebook-attendance .quick-attendance{margin-top:6px;padding-top:6px}
+notebook-attendance .attendance-group{margin-bottom:6px}
+notebook-attendance .attendance-group legend{font-size:1.15rem;line-height:1.4;background:#e6edf5;color:#142e50;border-radius:5px;padding:3px 8px;width:100%}
+notebook-attendance .attendance-group:has([data-field="mealStatus"]) legend{background:#f7ead6;color:#79501e}
+notebook-attendance .quick-attendance [data-current]{margin:0 0 3px;line-height:1.35}
+notebook-attendance [data-current][data-state=confirmed]{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+notebook-attendance .quick-attendance>.memo{margin:4px 0;line-height:1.4}
+notebook-attendance .quick-attendance>label{display:block;margin:4px 0;font-size:.9rem}
+notebook-attendance .quick-attendance>label>textarea{min-height:44px;padding:5px 8px;width:100%}
+notebook-attendance [data-submit][data-state=dirty]{background:#a52c3d;border-color:#a52c3d;font-weight:800;position:sticky;bottom:8px;z-index:2;box-shadow:0 2px 8px #102d4f40}
+notebook-attendance [data-submit][data-state=dirty]:disabled{opacity:.65}
+notebook-attendance .attendance-feedback{margin:3px 0;line-height:1.35;font-size:.85rem}
+@media(max-width:650px){
+ main:has(notebook-attendance) .hero{padding:6px 12px;margin-top:6px;gap:8px}
+ main:has(notebook-attendance) .hero-logo{width:36px}
+ main:has(notebook-attendance) .hero h1{font-size:1.35rem;margin:0}
+ main:has(notebook-attendance) .hero p{display:none}
+ main:has(notebook-attendance) .tabs{margin:6px 0;padding:3px}
+ main:has(notebook-attendance) .tabs a{min-height:44px;padding:4px}
+ .member-home:has(notebook-attendance){padding:8px 10px;margin:6px 0 12px}
+ .member-home:has(notebook-attendance) h2,.member-home:has(notebook-attendance) h3{margin:0;line-height:1.4}
+ .member-home:has(notebook-attendance) [data-next-plan]>p{margin:2px 0;line-height:1.4}
+ notebook-attendance .rsvp-buttons button{min-height:44px;padding:5px 4px}
+ notebook-attendance .rsvp-buttons{gap:5px}
+}
