@@ -100,17 +100,30 @@ assert.equal(run("pushRequest_(owner,'session',{action:'pushStatus',endpoint}).e
 console.log('PASS Web Push encryption, VAPID, endpoint validation, pilot access, timing, deduplication, schedule changes and opt-out');
 
 const listeners={};
-let notification, opened, navigated, focused, openPages=[];
-const worker=vm.createContext({URL,self:{
+let notification, opened, navigated, focused, openPages=[], skipped=false, claimed=false, navigationCache;
+const worker=vm.createContext({URL,Response,fetch:async(_request,options)=>{
+ navigationCache=options.cache;return new Response('new shell');
+},self:{
+ skipWaiting:async()=>{skipped=true},
+ location:{origin:'https://notebook.example'},
  addEventListener:(name,callback)=>{listeners[name]=callback},
  registration:{scope:'https://notebook.example/performance-manager/',
   showNotification:async(title,options)=>{notification={title,...options,close(){}}}},
- clients:{matchAll:async()=>openPages,openWindow:async url=>{opened=url}},
+ clients:{claim:async()=>{claimed=true},matchAll:async()=>openPages,openWindow:async url=>{opened=url}},
 }});
 vm.runInContext(read('sw.js'),worker);
 (async()=>{
  let done;
  const waitUntil=promise=>{done=promise};
+ await listeners.install();
+ listeners.activate({waitUntil});
+ await done;
+ assert(skipped&&claimed);
+ listeners.fetch({request:{mode:'navigate',url:'https://notebook.example/performance-manager/'},
+  respondWith:waitUntil});
+ assert.equal(await (await done).text(),'new shell');
+ assert.equal(navigationCache,'no-store');
+ console.log('PASS worker update claims clients and requests a fresh navigation shell');
  listeners.push({data:{json:()=>claim.payload},waitUntil});
  await done;
  assert.equal(notification.tag,'notebook-push-test');

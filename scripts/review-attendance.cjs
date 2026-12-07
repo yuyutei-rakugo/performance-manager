@@ -101,7 +101,7 @@ async function capture(browser,width,role,engine){
  let roleReport=available.request('planAttendanceRead',{},role);
  delete roleReport.meal; // The visual fixture selects the initial meal state for each screenshot.
  let own={status:'未回答',mealStatus:'未回答',comment:''};
- let fail=false;
+ let fail=false,proxyGate,releaseProxy;
  let card;
  const result={target:3,accepted:1,acceptedDevices:1,unregistered:['模擬会員4'],failed:['模擬会員5'],unknown:[],partial:[],skipped:0,at:'2026-12-07T00:00:00Z'};
  const button=(field,value)=>card.locator(`[data-field="${field}"][value="${value}"]`);
@@ -118,6 +118,7 @@ async function capture(browser,width,role,engine){
    case 'usageRecord':return reply(route,{});
    case 'planAttendanceRead':return reply(route,{...roleReport,own});
    case 'planAttendanceSave':
+    if(req.memberId&&proxyGate)await proxyGate;
     if(fail){fail=false;return reply(route,{ok:false,error:'模擬通信エラー'})}
     if(req.memberId)roleReport=available.request(req.action,req,role);
     else for(const key of ['status','mealStatus','comment'])if(req[key]!==undefined)own[key]=req[key];
@@ -185,14 +186,30 @@ async function capture(browser,width,role,engine){
    await shot('11-management');
    const history=manage.locator('summary').getByText('回答変更あり：9人',{exact:true});
    await history.click();
+   await manage.locator('li').first().waitFor();
    await shot('12-history');
    await manage.locator('[data-confirm]').click();
    await manage.getByText('回答変更あり：0人',{exact:true}).waitFor();
    assert(roleReport.people.every(member=>member.changes.every(change=>change.confirmed)));
+
    await manage.locator('select[name=memberId]').selectOption('fixture-2');
    await manage.locator('select[name=status]').selectOption('出席');
+   assert(await page.evaluate(()=>!window.dispatchEvent(new Event('beforeunload',{cancelable:true}))));
+   page.once('dialog',dialog=>dialog.dismiss());
+   assert(await page.evaluate(()=>!window.dispatchEvent(new CustomEvent('attendance-before-logout',{cancelable:true,detail:{}}))));
+   assert.equal(await manage.locator('select[name=status]').inputValue(),'出席');
+
    if(engine==='chromium')await manage.locator('form').screenshot({path:path.join(out,`${width}-13-proxy.png`)});
-   await manage.getByRole('button',{name:'代理回答を保存する'}).click();
+   const proxy=manage.getByRole('button',{name:'代理回答を保存する'});
+   proxyGate=new Promise(resolve=>{releaseProxy=resolve});fail=true;
+   await proxy.click();
+   assert(await manage.locator('select[name=status]').isDisabled());
+   assert(await page.evaluate(()=>!window.dispatchEvent(new Event('beforeunload',{cancelable:true}))));
+   assert(await page.evaluate(()=>!window.dispatchEvent(new CustomEvent('attendance-before-logout',{cancelable:true,detail:{}}))));
+   releaseProxy();proxyGate=null;
+   await card.getByText('模擬通信エラー',{exact:true}).waitFor();
+   assert.equal(await manage.locator('select[name=status]').inputValue(),'出席');
+   await proxy.click();
    await manage.getByText('回答変更あり：1人',{exact:true}).waitFor();
    assert(roleReport.people.find(member=>member.id==='fixture-2').changes.at(-1).proxy);
    await manage.getByText('出欠の回答をお願いする',{exact:true}).click();
@@ -201,6 +218,16 @@ async function capture(browser,width,role,engine){
    await manage.getByRole('button',{name:'通知を送る'}).click();
    await manage.getByText(/受付成功 1人/).waitFor();
    await shot('15-notification-result');
+   if(engine==='chromium-editor'){
+    delete roleReport.meal;
+    for(const state of ['none','considering','cancelled']){
+     await page.unroute(new URL(harnessPath,base).href);
+     card=await harness(page,{state});
+     await card.locator('[data-manage]>summary').click();
+     await card.getByRole('columnheader',{name:/現在の回答対象外/}).waitFor();
+     assert(await card.getByText('過去：出席',{exact:true}).count()>0);
+    }
+   }
   }
   assert.deepEqual(errors,[]);
  }finally{await context.close()}
@@ -208,8 +235,15 @@ async function capture(browser,width,role,engine){
 function median(values){
  return +[...values].sort((a,b)=>a-b)[Math.floor(values.length/2)].toFixed(3);
 }
-async function measure(browser,years){
- const data=fixture(years),backend=mockBackend(data);
+async function measure(browser,years,concentrated=false){
+ const data=fixture(years);
+ if(concentrated){
+  const row=data.attendance[plan.id][members[0].id];
+  const change=row.changes[0];
+  row.changes=Array.from({length:1000},(_,i)=>({...change,id:'concentrated-'+i}));
+  row.comment='長'.repeat(500);
+ }
+ const backend=mockBackend(data);
  const read=[],save=[];
  const request=(action,fields)=>backend.request(action,fields);
  for(let i=0;i<12;i++){
@@ -231,29 +265,38 @@ async function measure(browser,years){
   return reply(route,request(action));
  });
  try{
-  const card=await harness(page,{});
-  const [management,history]=await card.evaluate(async card=>{
-   async function measure(details){
-    const times=[];
-    for(let i=0;i<12;i++){
-     details.open=false;
-     await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+  const initial=[],management=[],history=[];
+  let firstRenderNodes;
+  for(let i=0;i<12;i++){
+   const start=performance.now();
+   const card=await harness(page,{});
+   if(i>=3)initial.push(performance.now()-start);
+   const metrics=await card.evaluate(async card=>{
+    const manage=card.querySelector('[data-manage]');
+    const hiddenHistoryRows=manage.querySelectorAll('li').length;
+    async function open(details){
      const start=performance.now();
-     details.querySelector(':scope > summary').click();
+     await new Promise(resolve=>{
+      details.addEventListener('toggle',resolve,{once:true});
+      details.querySelector(':scope > summary').click();
+     });
      if(!details.open)throw Error('Details did not open');
      void details.offsetHeight;
-     if(i>=3)times.push(performance.now()-start);
+     return performance.now()-start;
     }
-    return times;
-   }
-   const manage=card.querySelector('[data-manage]');
-   return [await measure(manage),await measure(manage.querySelector('div > details'))];
-  });
-  assert.equal(calls.planAttendanceRead,1);
+    const management=await open(manage);
+    const history=await open(manage.querySelector('div > details'));
+    return {management,history,hiddenHistoryRows};
+   });
+   firstRenderNodes=metrics.hiddenHistoryRows;
+   if(i>=3){management.push(metrics.management);history.push(metrics.history)}
+   await page.unroute(new URL(harnessPath,base).href);
+  }
+  assert.equal(calls.planAttendanceRead,12);
   assert.equal(Object.keys(calls).filter(action=>action.startsWith('planAttendance')).length,1);
   assert.deepEqual(errors,[]);
   const json=JSON.stringify(data);
-  return {years,plans:12*years,changes:216*years,characters:json.length,bytes:Buffer.byteLength(json),
+  return {years,concentrated,plans:12*years,changes:216*years+(concentrated?998:0),initialCardMs:median(initial),firstRenderNodes,characters:json.length,bytes:Buffer.byteLength(json),
    adminReadMs:median(read),adminSaveMs:median(save),managementOpenMs:median(management),historyOpenMs:median(history),
    browserRequests:calls,driveReadPerRead:1,driveReadPerSave:1,driveWritePerSave:1};
  }finally{await context.close()}
@@ -288,16 +331,66 @@ async function capacity(browser){
   await status.getByText(/上限に近づいて/).waitFor();
  }finally{await context.close()}
 }
+async function navigation(browser){
+ const data=fixture(1);
+ const event={...plan,id:'event-nav',title:'模擬公演',performers:[],checklist:[],memo:''};
+ data.shared.events={revision:1,items:[event]};
+ data.shared.rehearsals.items.push({...plan,id:'rehearsal-nav',title:'模擬稽古',date:'2099-02-20'});
+ const backend=mockBackend(data);
+ const samples={startup:[],events:[],rehearsals:[],tab:[]},counts={};
+ for(let i=0;i<7;i++){
+  const {context,page,errors}=await mockPage(browser,390);
+  const calls=[];
+  try{
+   await page.route(endpoint,route=>{
+    const {action,...fields}=route.request().postDataJSON();
+    calls.push(action+(fields.name?':'+fields.name:''));
+    if(action==='session')return reply(route,session('viewer'));
+    if(action==='usageRecord')return reply(route,{});
+    if(action==='read'||action==='planAttendanceRead'||action==='roster')return reply(route,backend.request(action,fields,'viewer'));
+    return reply(route,{ok:false,error:'模擬環境では未対応'});
+   });
+   let start=performance.now();
+   await page.goto(base.href,{waitUntil:'domcontentloaded'});
+   if(i>=2)samples.startup.push(performance.now()-start);
+   await page.locator('main .event-card').getByText(event.title,{exact:true}).first().waitFor();
+   if(i>=2)samples.events.push(performance.now()-start);
+   await page.waitForLoadState('networkidle');
+   counts.events=[...calls];calls.length=0;
+   start=performance.now();
+   await page.locator('.tabs a[href*="rehearsals.html"]').click({noWaitAfter:true});
+   await page.locator('#rehearsals').getByText('模擬稽古',{exact:true}).waitFor();
+   if(i>=2)samples.tab.push(performance.now()-start);
+   await page.waitForLoadState('networkidle');
+   counts.tab=[...calls];calls.length=0;
+   await page.evaluate(()=>sessionStorage.clear());
+   start=performance.now();
+   await page.goto(new URL('rehearsals.html',base).href,{waitUntil:'domcontentloaded'});
+   await page.locator('#rehearsals').getByText('模擬稽古',{exact:true}).waitFor();
+   if(i>=2)samples.rehearsals.push(performance.now()-start);
+   await page.waitForLoadState('networkidle');
+   counts.rehearsals=[...calls];
+   assert.deepEqual(errors,[]);
+  }finally{await context.close()}
+ }
+ const result={ms:Object.fromEntries(Object.entries(samples).map(([key,values])=>[key,median(values)])),calls:counts};
+ writeFileSync(path.join(out,'navigation.json'),JSON.stringify(result,null,2)+'\n');
+ console.log(result);
+}
 async function main(){
  const engine=process.env.REVIEW_ENGINE||'chromium';
  const browser=await (engine==='webkit'?webkit:chromium).launch(engine==='webkit'?{}:{executablePath:process.env.CHROMIUM_PATH});
  try{
-  for(const width of [320,390])for(const role of ['viewer','admin'])await capture(browser,width,role,engine);
-  console.log(`PASS ${engine}: 15 attendance states at both 320px and 390px`);
+  if(process.env.AUDIT_NAVIGATION_ONLY){await navigation(browser);return}
+  if(!process.env.AUDIT_MEASURE_ONLY){
+   for(const width of [320,390])for(const role of ['viewer','admin'])await capture(browser,width,role,engine);
+   console.log(`PASS ${engine}: 15 attendance states at both 320px and 390px`);
+  }
   if(engine==='chromium'){
-   await capture(browser,320,'editor','chromium-editor');
+   if(!process.env.AUDIT_MEASURE_ONLY)await capture(browser,320,'editor','chromium-editor');
    const results=[];
    for(const years of [1,3,5])results.push(await measure(browser,years));
+   results.push(await measure(browser,1,true));
    await capacity(browser);
    console.log('PASS editor proxy, exact confirmation, viewer API isolation and 80% capacity threshold');
    writeFileSync(path.join(out,'benchmark.json'),JSON.stringify(results,null,2)+'\n');

@@ -603,3 +603,60 @@ if(process.env.REVIEW_LEGACY_CLIENT&&process.env.REVIEW_LEGACY_BACKEND){
  }
  clientMatrix().catch(error=>{console.error(error);process.exitCode=1});
 }
+
+if(!process.env.REVIEW_CASE){
+ const original=files[properties.DB_FILE_ID],savedProperties={...properties};
+ try{
+  const backup=call('backupCreate',{token});
+  const planReq={...answerRequest,token:usageViewer.token};
+  const before=call('planAttendanceRead',planReq);
+  assert(call('planAttendanceSave',{...planReq,status:'欠席',comment:'復元前の更新'}).ok);
+  expectError(call('backupRestore',{token,id:backup.backups[0].id,expected:backup.expected}),/ほかの会員が更新/);
+  const current=call('backupList',{token});
+  assert(call('backupRestore',{token,id:backup.backups[0].id,expected:current.expected}).ok);
+  const restored=call('planAttendanceRead',planReq);
+  assert.notEqual(restored.mealGeneration,before.mealGeneration);
+  assert.deepEqual(restored.own,before.own);
+  for(const actor of [{token:usageViewer.token},{token:mealEditor.token,memberId}]){
+   expectError(call('planAttendanceSave',{...planReq,...actor,mealGeneration:before.mealGeneration,
+    status:'出席',mealStatus:'欠席',comment:'古い下書き'}),/取り直され/);
+  }
+  assert.deepEqual(call('planAttendanceRead',planReq).own,before.own);
+  assert(call('planAttendanceSave',{...planReq,status:'未定',comment:'復元後'}).ok);
+  assert(call('planAttendanceSave',{...planReq,mealGeneration:restored.mealGeneration,mealStatus:'出席'}).ok);
+  assert.equal(call('planAttendanceRead',planReq).own.comment,'復元後');
+  console.log('PASS restore rejects old self/proxy drafts, preserves atomicity and accepts fresh answers');
+ }finally{files[properties.DB_FILE_ID]=original;properties=savedProperties}
+ try{
+  const db=JSON.parse(original);
+  for(const key of props.getKeys().filter(key=>key.startsWith('PUSH_SUB_')))props.deleteProperty(key);
+  props.deleteProperty(reminderKey);
+  const classifications=['unregistered','failed','unknown','partial'];
+  const expectedNames={};
+  for(const group of classifications){
+   expectedNames[group]=[];
+   for(let i=0;i<6;i++){
+    const id=group+'-'+i,name='長'.repeat(30)+id;
+    db.members.push({id,name,role:'viewer',active:true,epoch:1});
+    expectedNames[group].push(name);
+    if(group==='unregistered')continue;
+    props.setProperty('PUSH_SUB_a_'+id,JSON.stringify({memberId:id,epoch:1,code:group==='failed'?503:group==='unknown'?0:201}));
+    if(group==='partial')props.setProperty('PUSH_SUB_b_'+id,JSON.stringify({memberId:id,epoch:1,code:503}));
+   }
+  }
+  files[properties.DB_FILE_ID]=JSON.stringify(db);
+  sandbox.pushTryDelivery_=device=>device.code;
+  const request={...sendRequest,criteria:['unanswered']};
+  const {ticket}=call('planAttendancePreview',request);
+  const result=call('planAttendanceRemind',{...request,ticket,operation:ticket});
+  assert(result.ok);
+  const status=call('planAttendanceReminderStatus',{...answerRequest,token,operation:ticket}).previous;
+  for(const group of classifications){
+   assert.equal(status[group+'Count'],status[group].length);
+   assert(expectedNames[group].every(name=>status[group].includes(name)));
+  }
+  assert(!('namesParts' in status));
+  assert(props.getKeys().filter(key=>key.startsWith('ATTENDANCE_NAMES_')).every(key=>Buffer.byteLength(props.getProperty(key))<9000));
+  console.log('PASS six or more names per delivery classification, complete follow-up and bounded storage');
+ }finally{files[properties.DB_FILE_ID]=original;properties=savedProperties}
+}
