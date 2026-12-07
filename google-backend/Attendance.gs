@@ -1,0 +1,352 @@
+const attendanceChoices_=['出席','欠席','未定','未回答'];
+const mealStates_=['none','considering','planned','cancelled'];
+
+// Keep the same property across deployments, including the recovery version.
+function attendancePaused_(){
+ return PropertiesService.getScriptProperties().getProperty('ATTENDANCE_PAUSED')==='1';
+}
+function assertAttendanceOpen_(){
+ if(attendancePaused_())throw Error('出欠と関連する更新を一時停止しています。');
+}
+function attendanceCompatibility_(){
+ return PropertiesService.getScriptProperties().getProperty('ATTENDANCE_COMPAT')==='1';
+}
+function setAttendanceCompatibility_(mode){
+ const lock=LockService.getScriptLock();lock.waitLock(20000);
+ try{
+  const props=PropertiesService.getScriptProperties();
+  props.setProperty('ATTENDANCE_PAUSED','1');
+  props.setProperty('ATTENDANCE_COMPAT',mode);
+ }finally{lock.releaseLock()}
+}
+function activateAttendanceCompatibility(){setAttendanceCompatibility_('1')}
+function activateFullAttendance(){setAttendanceCompatibility_('0')}
+function pauseAttendance(){setAttendancePause_('1')}
+function resumeAttendance(){setAttendancePause_('0')}
+function setAttendancePause_(value){
+ const lock=LockService.getScriptLock();
+ lock.waitLock(20000);
+ try{PropertiesService.getScriptProperties().setProperty('ATTENDANCE_PAUSED',value)}
+ finally{lock.releaseLock()}
+}
+
+function attendanceCanManage_(member){
+ return ['admin','editor'].includes(member.role);
+}
+function mealSetting_(value){
+ if(value===undefined)return {state:'none',name:'食事会',details:''};
+ if(!value||!mealStates_.includes(value.state)||typeof value.name!=='string'||!value.name.trim()||
+    value.name.length>80||typeof value.details!=='string'||value.details.length>1000)
+  throw Error('食事会の設定を確認してください。');
+ return {state:value.state,name:value.name.trim(),details:value.details};
+}
+function attendancePlan_(db,type,id){
+ checkId_(id);
+ if(!['event','rehearsal'].includes(type))throw Error('予定の種類を確認してください。');
+ const item=db.shared[type==='event'?'events':'rehearsals']?.items.find(row=>row.id===id);
+ if(!item)throw Error('予定が見つかりません。');
+ return {item,key:type==='event'?'#event:'+id:id,meal:mealSetting_(item.meal)};
+}
+function attendanceMemberRow_(rows,member){
+ return rows[member.id]||Object.entries(rows).find(([key,row])=>key.startsWith('imported-')&&row.stageName===member.name)?.[1];
+}
+function attendanceReport_(db,actor,plan){
+ const rows=db.attendance[plan.key]||{};
+ const manage=attendanceCanManage_(actor);
+ const active=db.members.filter(member=>member.active);
+ const roster=plan.item.attendanceRoster&&plan.item.archivedAt?plan.item.attendanceRoster:active.map(member=>({id:member.id,name:member.name}));
+ const people=roster.map(member=>{
+  const row=attendanceMemberRow_(rows,member);
+  return {id:member.id,name:member.name,status:row?.status||'未回答',mealStatus:row?.mealStatus||'未回答',
+   ...(manage?{comment:row?.comment||'',changes:(row?.changes||[]).map((change,index)=>({...change,id:change.id||member.id+':'+index+':'+change.at}))}:{})};
+ });
+ const own=attendanceMemberRow_(rows,actor);
+ return {own:{status:own?.status||'未回答',mealStatus:own?.mealStatus||'未回答',comment:own?.comment||''},
+  present:people.filter(row=>row.status==='出席').map(row=>row.name),
+  mealPresent:plan.meal.state!=='planned'?[]:people.filter(row=>row.mealStatus==='出席').map(row=>row.name),
+  ...(manage?{people}:{}), meal:plan.meal, mealGeneration:plan.item.mealGeneration||0, archived:!!plan.item.archivedAt, writable:!attendancePaused_()&&attendanceEligible_(plan.item)};
+}
+function attendanceEligible_(item){
+ return !item.archivedAt&&!item.cancelled&&!item.canceled&&item.status!=='中止';
+}
+function attendanceUpdate_(db,actor,req,plan){
+ if(plan.item.archivedAt)throw Error('この予定は記録へ移動済みです。出欠は変更できません。');
+ if(!attendanceEligible_(plan.item))throw Error('この予定の出欠は変更できません。');
+ if(req.mealStatus!==undefined&&(req.mealGeneration??0)!==(plan.item.mealGeneration||0))
+  throw Error('食事会の出欠が取り直されています。最新の出欠を確認し、食事会の回答を選び直してください。');
+ const proxy=req.memberId!==undefined&&req.memberId!==actor.id;
+ if(proxy&&!attendanceCanManage_(actor))throw Error('編集権限が必要です。');
+ const target=proxy?db.members.find(member=>member.active&&member.id===req.memberId):actor;
+ if(!target)throw Error('対象の会員を確認してください。');
+ const rows=db.attendance[plan.key]||{};
+ const previous=attendanceMemberRow_(rows,target)||{};
+ const row={...previous,stageName:target.name,status:previous.status||'未回答'};
+ const at=new Date().toISOString();
+ for(const field of ['status','mealStatus']){
+  if(req[field]===undefined)continue;
+  if(!attendanceChoices_.includes(req[field]))throw Error('出欠を確認してください。');
+  if(field==='mealStatus'&&plan.meal.state!=='planned')throw Error('食事会の回答は受け付けていません。');
+  const before=row[field]||'未回答';
+  if(before!=='未回答'&&before!==req[field]){
+   if(!row.changes)row.changes=[];
+   row.changes.push({id:Utilities.getUuid(),field,before,after:req[field],at,proxy,
+    ...(proxy?{by:actor.name}:{}),confirmed:false});
+  }
+  row[field]=req[field];
+ }
+ if(req.comment!==undefined){
+  if(typeof req.comment!=='string'||req.comment.length>500)throw Error('コメントは500文字までです。');
+  row.comment=req.comment;
+ }
+ row.updatedAt=at;
+ row.delegated=proxy;
+ rows[target.id]=row;
+ db.attendance[plan.key]=rows;
+ return attendanceReport_(db,actor,plan);
+}
+function confirmAttendanceChanges_(db,actor,req,plan){
+ if(!attendanceCanManage_(actor))throw Error('編集権限が必要です。');
+ if(!Array.isArray(req.ids)||!req.ids.every(id=>typeof id==='string'))throw Error('確認対象を指定してください。');
+ const ids=new Set(req.ids);
+ const confirmedAt=new Date().toISOString();
+ for(const [memberId,row] of Object.entries(db.attendance[plan.key]||{}))
+  for(const [index,change] of (row.changes||[]).entries())if(!change.confirmed&&ids.has(change.id||memberId+':'+index+':'+change.at)){
+   change.confirmed=true;change.confirmedBy=actor.id;change.confirmedAt=confirmedAt;
+  }
+ return attendanceReport_(db,actor,plan);
+}
+function prepareMealSettings_(db,collection,items,previous,actor){
+ const prior=new Map((previous?.items||[]).map(item=>[item.id,item]));
+ for(const item of items){
+  const old=prior.get(item.id);
+  if(item.meal===undefined&&old?.meal)item.meal=old.meal;
+  if(item.meal!==undefined)item.meal=mealSetting_(item.meal);
+  if(old?.mealGeneration)item.mealGeneration=old.mealGeneration;
+  else delete item.mealGeneration;
+  if(item.resetMeal!==undefined){
+   if(attendanceCompatibility_())throw Error('互換運用中は食事会の出欠を取り直せません。');
+   if(item.resetMeal!==true||item.meal?.state!=='planned'||old?.meal?.state==='planned'||!old)
+    throw Error('食事会の再開設定を確認してください。');
+   item.mealGeneration=Utilities.getUuid();
+   const key=collection==='events'?'#event:'+item.id:item.id;
+   for(const row of Object.values(db.attendance[key]||{})){
+    if(row.mealStatus&&row.mealStatus!=='未回答'){
+     if(!row.changes)row.changes=[];
+     row.changes.push({id:Utilities.getUuid(),field:'mealStatus',before:row.mealStatus,after:'未回答',
+      at:new Date().toISOString(),proxy:true,by:actor.name,reset:true,confirmed:false});
+    }
+    delete row.mealStatus;
+   }
+  }
+  delete item.resetMeal;
+  if(old?.archivedAt)item.attendanceRoster=old.attendanceRoster;
+  else delete item.attendanceRoster;
+ }
+}
+
+function validateAttendanceBackup_(shared,attendance){
+ for(const collection of ['events','rehearsals'])for(const item of shared[collection]?.items||[]){
+  if(item.attendanceRoster===undefined)continue;
+  const roster=item.attendanceRoster;
+  if(!Array.isArray(roster)||!roster.every(member=>member&&typeof member.id==='string'&&member.id&&
+    typeof member.name==='string'&&member.name)||new Set(roster.map(member=>member.id)).size!==roster.length)
+   throw Error('当時の名簿の形式を確認してください。');
+ }
+ for(const [key,rows] of Object.entries(attendance)){
+  checkId_(key.startsWith('#event:')?key.slice(7):key);
+  if(!isBackupMap_(rows))throw Error('出欠の形式を確認してください。');
+  for(const row of Object.values(rows)){
+   if(!row||typeof row.stageName!=='string'||!attendanceChoices_.includes(row.status)||
+     row.mealStatus!==undefined&&!attendanceChoices_.includes(row.mealStatus)||
+     row.comment!==undefined&&(typeof row.comment!=='string'||row.comment.length>500)||
+     row.changes!==undefined&&(!Array.isArray(row.changes)||!row.changes.every(validAttendanceChange_)))
+    throw Error('出欠の形式を確認してください。');
+  }
+ }
+}
+function validAttendanceChange_(change){
+ return change&&['status','mealStatus'].includes(change.field)&&
+  attendanceChoices_.includes(change.before)&&attendanceChoices_.includes(change.after)&&
+  typeof change.at==='string'&&Number.isFinite(Date.parse(change.at))&&typeof change.proxy==='boolean'&&
+  typeof change.confirmed==='boolean'&&(!change.proxy||typeof change.by==='string')&&
+  (change.id===undefined||typeof change.id==='string'&&!!change.id)&&
+  (change.confirmedAt===undefined||change.confirmed&&typeof change.confirmedBy==='string'&&
+   typeof change.confirmedAt==='string'&&Number.isFinite(Date.parse(change.confirmedAt)));
+}
+
+function attendanceSharedDoc_(doc,collection,actor){
+ if(!doc)return null;
+ if(collection!=='history'&&collection!=='events'&&collection!=='rehearsals')return doc;
+ return {...doc,items:doc.items.map(item=>{
+  const {attendanceRoster,...publicItem}=item;
+  if(collection!=='history'||attendanceCanManage_(actor))return publicItem;
+  const {attendance,...record}=publicItem;
+  if(attendance)record.attendance=Object.fromEntries(Object.entries(attendance).filter(([name,status])=>name===actor.name||status==='出席'));
+  return record;
+ })};
+}
+
+function attendanceReminderMatches_(row,plan){
+ const meal=plan.meal.state==='planned';
+ return {
+  unanswered:(row?.status||'未回答')==='未回答',
+  undecided:row?.status==='未定',
+  mealUnanswered:meal&&(row?.mealStatus||'未回答')==='未回答',
+  mealUndecided:meal&&row?.mealStatus==='未定',
+ };
+}
+function attendanceReminderTargets_(db,plan,criteria){
+ const rows=db.attendance[plan.key]||{};
+ const counts={unanswered:0,undecided:0,mealUnanswered:0,mealUndecided:0};
+ if(!Array.isArray(criteria)||!criteria.length||criteria.some(key=>!Object.hasOwn(counts,key)))throw Error('通知対象を選んでください。');
+ const members=[];
+ for(const member of db.members){
+  if(!member.active)continue;
+  const matches=attendanceReminderMatches_(attendanceMemberRow_(rows,member),plan);
+  for(const [key,matched] of Object.entries(matches))if(matched)counts[key]++;
+  if(criteria.some(key=>matches[key]))members.push(member);
+ }
+ return {counts,members};
+}
+function attendanceReminderPlan_(db,req){
+ const plan=attendancePlan_(db,req.type,req.id);
+ const today=Utilities.formatDate(new Date(),'Asia/Tokyo','yyyy-MM-dd');
+ if(!attendanceEligible_(plan.item)||plan.item.date<today||
+    (plan.item.date===today&&plan.item.endTime&&Date.now()>=Date.parse(today+'T'+plan.item.endTime+'+09:00')))
+  throw Error('終了・中止した予定には送信できません。');
+ return plan;
+}
+const attendanceResultGroups_=['unregistered','failed','unknown','partial'];
+function storeAttendanceResultNames_(props,result,operation){
+ const summary={...result};
+ const parts=[];
+ for(const group of attendanceResultGroups_){
+  const names=summary[group];
+  summary[group+'Count']=names.length;
+  summary[group]=[];
+  for(let i=0;i<names.length;i+=20){
+   const key='ATTENDANCE_NAMES_'+digest_(operation+':'+group+':'+i);
+   props.setProperty(key,JSON.stringify({group,names:names.slice(i,i+20),at:Date.now()}));
+   parts.push(key);
+  }
+ }
+ return {...summary,namesParts:parts};
+}
+function readAttendanceResultNames_(props,record){
+ if(!record)return null;
+ const {namesParts=[],...result}=record;
+ for(const key of namesParts){
+  const part=JSON.parse(props.getProperty(key)||'null');
+  if(part&&attendanceResultGroups_.includes(part.group))result[part.group]=[...result[part.group],...part.names];
+ }
+ return result;
+}
+function maintainAttendanceLedger_(props){
+ let bytes=0;
+ const referenced=new Set();
+ const names=[];
+ for(const key of props.getKeys().filter(key=>/^ATTENDANCE_(PREVIEW|REMINDER|RESULT|NAMES)_/.test(key))){
+  const value=props.getProperty(key);
+  const record=JSON.parse(value||'null');
+  if(key.startsWith('ATTENDANCE_NAMES_')){
+   names.push({key,at:record?.at,size:unescape(encodeURIComponent(key+(value||''))).length});
+   continue;
+  }
+  const pastResult=key.startsWith('ATTENDANCE_REMINDER_')&&record&&!record.pending&&
+   !record.unknownCount&&!record.unknown?.length&&
+   Math.max(Date.parse(record.at),Date.parse(record.planDate+'T23:59:59+09:00'))+30*86400000<=Date.now();
+  if(pastResult||key.startsWith('ATTENDANCE_PREVIEW_')&&(!record||record.expires<=Date.now())||
+     key.startsWith('ATTENDANCE_RESULT_')&&record?.expires<=Date.now()){
+   props.deleteProperty(key);continue;
+  }
+  for(const part of (record?.result||record)?.namesParts||[])referenced.add(part);
+  bytes+=unescape(encodeURIComponent(key+(value||''))).length;
+ }
+ for(const {key,at,size} of names){
+  if(!referenced.has(key)&&at+360000<=Date.now())props.deleteProperty(key);
+  else bytes+=size;
+ }
+ // Leave ample space for sessions, push subscriptions and other Script Properties.
+ if(bytes>96000)throw Error('配信台帳の容量に達しました。過去の配信結果は引き続き確認できます。');
+}
+function attendanceResultKey_(planKey,operation){
+ return 'ATTENDANCE_RESULT_'+digest_(planKey+':'+operation);
+}
+function writeAttendanceReminder_(props,key,record){
+ const value=JSON.stringify(record);
+ // Reserve space for the final summary and fail closed at the per-value quota.
+ if(unescape(encodeURIComponent(value)).length>(record.pending?6500:8500))
+  throw Error('配信台帳の保存上限に達しました。送信を中断しました。前回の配信結果を確認してください。');
+ props.setProperty(key,value);
+}
+function attendanceReminderStatus_(record){
+ if(!record)return null;
+ const {attempts={},...result}=record;
+ if(!result.pending)return result;
+ const codes=Object.values(attempts);
+ return {...result,interrupted:Date.now()-Date.parse(result.at)>=360000,
+  acceptedDevices:codes.filter(code=>code>=200&&code<300).length,
+  unknownDevices:codes.filter(code=>code===0).length,failedDevices:codes.filter(code=>code>=400).length};
+}
+function prepareAttendanceDevice_(req,token,target,key,attempts,checkpoint){
+ const lock=LockService.getScriptLock();
+ lock.waitLock(20000);
+ try{
+  if(attendancePaused_()||attendanceCompatibility_())return null;
+  const db=readDb_();
+  if(!attendanceCanManage_(authorize_(db,token)))throw Error('編集権限が必要です。');
+  let plan;
+  try{plan=attendanceReminderPlan_(db,req)}catch{return null}
+  const current=db.members.find(member=>member.id===target.id&&member.active);
+  if(!current)return null;
+  const own=attendanceMemberRow_(db.attendance[plan.key]||{},current);
+  const matches=attendanceReminderMatches_(own,plan);
+  if(!req.criteria.some(key=>matches[key]))return null;
+  const props=PropertiesService.getScriptProperties();
+  const device=JSON.parse(props.getProperty(key)||'null');
+  if(device?.memberId!==current.id||device.epoch!==current.epoch||!pushAllowed_(current)||pushMode_()!=='members')return null;
+  const attempt=digest_(current.id+':'+key);
+  const code=attempts[attempt];
+  if(code!==undefined&&code<500)return {attempt,code};
+  const payload={kind:'attendance',id:digest_(req.operation+':'+current.id),
+   type:req.type,detail:req.id,title:'出欠の回答をお願いします',
+   body:pushEventLabel_(plan.item)+'\n'+(req.type==='event'?'公演':'稽古')+'：'+(own?.status||'未回答')+
+    (plan.meal.state==='planned'?'\n'+plan.meal.name+'：'+(own?.mealStatus||'未回答'):'')};
+  attempts[attempt]=0;checkpoint();
+  return {attempt,device,payload};
+ }finally{lock.releaseLock()}
+}
+function sendAttendanceReminder_(req,token,initial,attempts,checkpoint){
+ const props=PropertiesService.getScriptProperties();
+ const result={target:initial.length,accepted:0,acceptedDevices:0,unregistered:[],failed:[],unknown:[],partial:[],skipped:0,skippedDevices:0,at:new Date().toISOString()};
+ const registrations=new Map();
+ for(const key of props.getKeys().filter(key=>key.startsWith('PUSH_SUB_'))){
+  const id=JSON.parse(props.getProperty(key)||'null')?.memberId;
+  if(!id)continue;
+  if(!registrations.has(id))registrations.set(id,[]);
+  registrations.get(id).push(key);
+ }
+ for(const target of initial){
+  const keys=registrations.get(target.id)||[];
+  if(!keys.length){result.unregistered.push(target.name);continue}
+  let accepted=0,unknown=0,skipped=0;
+  for(const key of keys){
+   const ready=prepareAttendanceDevice_(req,token,target,key,attempts,checkpoint);
+   if(!ready){skipped++;continue}
+   let code=ready.code;
+   if(ready.device){
+    code=pushTryDelivery_(ready.device,ready.payload,900);
+    attempts[ready.attempt]=code;checkpoint();
+   }
+   if(code>=200&&code<300)accepted++;
+   else if(!code)unknown++;
+  }
+  result.skippedDevices+=skipped;
+  if(skipped)result.skipped++;
+  if(unknown)result.unknown.push(target.name);
+  result.acceptedDevices+=accepted;
+  if(accepted){result.accepted++;if(accepted<keys.length)result.partial.push(target.name)}
+  else if(unknown+skipped<keys.length)result.failed.push(target.name);
+ }
+ return result;
+}

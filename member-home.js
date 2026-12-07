@@ -1,7 +1,8 @@
-import {escapeHtml as esc} from './ui-text.js?v=20261128-reports1';
-import {cloud} from './cloud.js?v=20261128-reports1';
-import {validRehearsal,validAttendance,japanDate,untilJapanMidnight,featuredRehearsal,rehearsalBadge,rehearsalDateTime} from './rehearsal-model.js?v=20261128-reports1';
-import {scheduleChangeBadge,rehearsalTitle,loadLegacyRoster} from './record-transfer.js?v=20261128-reports1';
+import {attendanceSlot} from './meal-attendance.js?v=20261207-attendance6';
+import {escapeHtml as esc} from './ui-text.js?v=20261207-attendance6';
+import {cloud} from './cloud.js?v=20261207-attendance6';
+import {validRehearsal,validAttendance,japanDate,untilJapanMidnight,featuredRehearsal,rehearsalBadge,rehearsalDateTime} from './rehearsal-model.js?v=20261207-attendance6';
+import {scheduleChangeBadge,rehearsalTitle,loadLegacyRoster} from './record-transfer.js?v=20261207-attendance6';
 const label=s=>s==='未回答'||!s?'未登録':s;
 export function mountMemberHome(){
  if(!location.pathname.endsWith('/rehearsals.html'))return;
@@ -18,18 +19,19 @@ export function mountMemberHome(){
   const shared=cloud.state.configured,authorized=!shared||!!cloud.state.role;
   const today=japanDate();
   const p=authorized?featuredRehearsal(practices,today):null,self=person();
-  watchAnswer(shared&&authorized?p?.id:'');
+  const expandedAttendance=shared&&cloud.state.mealAttendance;
+  watchAnswer(shared&&authorized&&!expandedAttendance?p?.id:'');
   if(response.id!==p?.id||response.person!==self)response={id:p?.id,person:self};
   const activeResponse=response;
   const save=p&&shared?cloud.attendanceFeedback?.(p.id):null;
   const confirmed=p&&(!shared||answerState==='ready')?answers[p.id]?.[self]:undefined;
   const canAnswer=!!self&&(shared?authorized:names.includes(self));
   const current=shared&&answerState!=='ready'?(answerState==='error'?'取得できませんでした':'確認中…'):label(confirmed);
-  const key=JSON.stringify([p?.id,self,shared,shared?null:names]);
+  const key=JSON.stringify([p?.id,self,shared,shared?null:names,expandedAttendance,p?.meal]);
   // Keep the actual buttons connected while polling updates the displayed answer.
   if(key!==renderedKey){
    renderedKey=key;renderedPlan=undefined;
-   panel.innerHTML=`<h2>次回の稽古</h2><div data-next-plan></div>${p?`<div class="quick-attendance">${!shared?`<label>自分の名前<select id="quick-person"><option value="">選んでください</option>${names.map(n=>`<option value="${esc(n)}" ${n===self?'selected':''}>${esc(n)}</option>`).join('')}</select></label><p class="muted">名前をこのブラウザに覚えます。共有端末では自分の名前に切り替えてください。現在は端末内保存で、本人認証・端末間の同期は未接続です。</p>`:''}<p>自分の回答${self?'（'+esc(self)+'）':''}：<strong></strong></p><p class="sync-warning" hidden>出欠を更新できませんでした。</p><div class="rsvp-buttons">${['出席','欠席','未定'].map(s=>`<button type="button" class="secondary" data-quick-status="${s}">${s}</button>`).join('')}</div><a data-open-rehearsal="${esc(p.id)}" href="rehearsals.html?v=20261128-reports1&detail=${encodeURIComponent(p.id)}">詳細を見る</a></div>`:''}<p class="save-feedback" role="status"></p>`;
+   panel.innerHTML=`<h2>次回の稽古</h2><div data-next-plan></div>${p&&expandedAttendance?attendanceSlot('rehearsal',p):p?`<div class="quick-attendance">${!shared?`<label>自分の名前<select id="quick-person"><option value="">選んでください</option>${names.map(n=>`<option value="${esc(n)}" ${n===self?'selected':''}>${esc(n)}</option>`).join('')}</select></label><p class="muted">名前をこのブラウザに覚えます。共有端末では自分の名前に切り替えてください。現在は端末内保存で、本人認証・端末間の同期は未接続です。</p>`:''}<p>自分の回答${self?'（'+esc(self)+'）':''}：<strong></strong></p><p class="sync-warning" hidden>出欠を更新できませんでした。</p><div class="rsvp-buttons">${['出席','欠席','未定'].map(s=>`<button type="button" class="secondary" data-quick-status="${s}">${s}</button>`).join('')}</div><a data-open-rehearsal="${esc(p.id)}" href="rehearsals.html?v=20261207-attendance6&detail=${encodeURIComponent(p.id)}">詳細を見る</a></div>`:''}<p class="save-feedback" role="status"></p>`;
   }
   if(featuredId!==p?.id){
    featuredId=p?.id;
@@ -42,7 +44,7 @@ export function mountMemberHome(){
    panel.querySelector('[data-next-plan]').innerHTML=markup;
    renderedPlan=markup;
   }
-  const quick=panel.querySelector('.quick-attendance');
+  const quick=panel.querySelector(':scope > .quick-attendance');
   if(quick){
    quick.querySelector('strong').textContent=current;
    quick.querySelector('.sync-warning').hidden=answerState!=='error';

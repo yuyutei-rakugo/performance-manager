@@ -1,6 +1,6 @@
 const vm=require('vm'),fs=require('fs'),crypto=require('crypto'),assert=require('node:assert/strict'),path=require('path'),root=path.resolve(__dirname,'..');let properties={OWNER_PIN:'2468'},files={},n=0;const trashed=new Set();let failTrash=false;
 const props={getProperty:k=>properties[k]??null,setProperty(k,v){properties[k]=String(v)},deleteProperty(k){delete properties[k]},getProperties:()=>({...properties})};
-const sandbox={Date,Map,JSON,Error,Object,Array,String,PropertiesService:{getScriptProperties:()=>props},LockService:{getScriptLock:()=>({waitLock(){},releaseLock(){}})},Utilities:{newBlob:(text,type)=>({text,type}),getUuid:()=>crypto.randomUUID(),base64EncodeWebSafe:b=>Buffer.from(b).toString('base64url'),computeHmacSha256Signature:(v,k)=>crypto.createHmac('sha256',k).update(v).digest(),formatDate:()=> '2026-11-19'},MimeType:{PLAIN_TEXT:'text/plain'},Drive:{Files:{create(meta,blob){assert.deepEqual(Object.keys(meta).sort(),['mimeType','name']);const id=String(++n);files[id]=blob.text;return {id}},update(meta,id,blob){assert(id in files);if(meta.trashed){if(failTrash)throw Error('cleanup failure');trashed.add(id)}else files[id]=blob.text;return {id}}}},ScriptApp:{getOAuthToken:()=> 'test-token'},UrlFetchApp:{fetch(url,options){assert.match(url,/^https:\/\/www\.googleapis\.com\/drive\/v3\/files\/[^?]+\?alt=media$/);assert.equal(options.headers.Authorization,'Bearer test-token');const id=decodeURIComponent(url.split('/').pop().split('?')[0]);return {getResponseCode:()=>id in files?200:404,getContentText:()=>files[id]}}},ContentService:{MimeType:{JSON:'json'},createTextOutput:text=>({setMimeType:()=>text})}};vm.createContext(sandbox);vm.runInContext(fs.readFileSync(path.join(root,'google-backend/Code.gs'),'utf8'),sandbox);
+const sandbox={Date,Map,JSON,Error,Object,Array,String,PropertiesService:{getScriptProperties:()=>props},LockService:{getScriptLock:()=>({waitLock(){},releaseLock(){}})},Utilities:{newBlob:(text,type)=>({text,type}),getUuid:()=>crypto.randomUUID(),base64EncodeWebSafe:b=>Buffer.from(b).toString('base64url'),computeHmacSha256Signature:(v,k)=>crypto.createHmac('sha256',k).update(v).digest(),formatDate:()=> '2026-11-19'},MimeType:{PLAIN_TEXT:'text/plain'},Drive:{Files:{create(meta,blob){assert.deepEqual(Object.keys(meta).sort(),['mimeType','name']);const id=String(++n);files[id]=blob.text;return {id}},update(meta,id,blob){assert(id in files);if(meta.trashed){if(failTrash)throw Error('cleanup failure');trashed.add(id)}else files[id]=blob.text;return {id}}}},ScriptApp:{getOAuthToken:()=> 'test-token'},UrlFetchApp:{fetch(url,options){assert.match(url,/^https:\/\/www\.googleapis\.com\/drive\/v3\/files\/[^?]+\?alt=media$/);assert.equal(options.headers.Authorization,'Bearer test-token');const id=decodeURIComponent(url.split('/').pop().split('?')[0]);return {getResponseCode:()=>id in files?200:404,getContentText:()=>files[id]}}},ContentService:{MimeType:{JSON:'json'},createTextOutput:text=>({setMimeType:()=>text})}};vm.createContext(sandbox);vm.runInContext(fs.readFileSync(path.join(root,'google-backend/Code.gs'),'utf8'),sandbox);vm.runInContext(fs.readFileSync(path.join(root,'google-backend/Attendance.gs'),'utf8'),sandbox);
 const call=(action,body={})=>JSON.parse(sandbox.doPost({postData:{contents:JSON.stringify({action,...body})}}));const expectError=(r,pattern)=>{assert.equal(r.ok,false);assert.match(r.error,pattern)};
 
 assert.equal(JSON.parse(sandbox.doGet()).backupRecoveryRevision,2);
@@ -17,11 +17,22 @@ assert.deepEqual(call('read',{token,name:'events'}).doc.items[0].preparationTemp
 assert.equal(n,afterFirstBackup,'reads and subsequent same-day saves do not create Drive files');
 const initial=call('backupList',{token});assert.equal(initial.backups.length,1);assert(!JSON.stringify(initial).includes('pinHash'));
 expectError(call('backupList',{token:viewer}),/管理者/);
+const fixtureDb=JSON.parse(files[properties.DB_FILE_ID]);
+fixtureDb.shared.rehearsals={items:[{id:'practice-1',title:'通常稽古',date:'2026-11-21',time:'17:00',venue:'和室',notes:''},{id:'practice-rename',title:'通常稽古',date:'2026-11-22',time:'17:00',venue:'和室',notes:''}],revision:0};
+files[properties.DB_FILE_ID]=JSON.stringify(fixtureDb);
 const manual=call('backupCreate',{token});const savedId=manual.backups[0].id;
 assert(call('attendanceSave',{token:viewer,id:'practice-1',status:'出席'}).ok);
 expectError(call('backupRestore',{token,id:savedId,expected:manual.expected}),/更新/);
 let current=call('backupList',{token});
 expectError(call('backupRestore',{token:viewer,id:savedId,expected:current.expected}),/管理者/);
+const cleanSnapshot=files[savedId];
+const damagedSnapshot=JSON.parse(cleanSnapshot);
+damagedSnapshot.attendance['practice-1']={member:{stageName:'試験',status:'出席',changes:[{}]}};
+files[savedId]=JSON.stringify(damagedSnapshot);
+const unchanged=files[properties.DB_FILE_ID];
+expectError(call('backupRestore',{token,id:savedId,expected:current.expected}),/出欠の形式/);
+assert.equal(files[properties.DB_FILE_ID],unchanged);
+files[savedId]=cleanSnapshot;
 const before=JSON.parse(files[properties.DB_FILE_ID]);
 assert(call('backupRestore',{token,id:savedId,expected:current.expected}).ok);
 const after=JSON.parse(files[properties.DB_FILE_ID]);
