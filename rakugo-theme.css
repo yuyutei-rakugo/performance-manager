@@ -220,7 +220,15 @@ output[data-end-time]{font-size:1.1rem;font-weight:800;color:var(--red)}
 .settings-dialog [data-push-settings] [role=status]:empty{display:none}
 
 notebook-attendance{display:block;grid-column:1/-1;min-width:0}
-notebook-attendance fieldset{min-width:0;margin:8px 0}
+notebook-attendance .attendance-group{border:0;padding:0;min-width:0;margin:0 0 10px}
+notebook-attendance .attendance-group legend{padding:0;font-weight:700;max-width:100%;overflow-wrap:anywhere}
+notebook-attendance [data-current]{font-size:.85rem;margin:2px 0 5px;color:var(--muted);overflow-wrap:anywhere}
+notebook-attendance [data-current][data-state=confirmed]{color:var(--ink)}
+notebook-attendance [data-current][data-state=draft]{color:#754600;font-weight:700}
+notebook-attendance label:has(>textarea){margin-bottom:6px}
+notebook-attendance label>textarea{display:block;min-height:44px;resize:vertical}
+notebook-attendance .attendance-feedback:empty{display:none}
+notebook-attendance .attendance-count>summary{font-size:.85rem}
 notebook-attendance .rsvp-buttons button{min-height:44px;padding-inline:6px}
 notebook-attendance summary{min-height:44px;display:list-item;align-content:center;cursor:pointer;overflow-wrap:anywhere}
 notebook-attendance .memo{white-space:pre-wrap;overflow-wrap:anywhere}
@@ -228,9 +236,13 @@ notebook-attendance [data-answer="出席"]{color:#14532d;background:#dcfce7}
 notebook-attendance [data-answer="欠席"]{color:#7f1d1d;background:#fee2e2}
 notebook-attendance [data-answer="未定"]{color:#78350f;background:#fef3c7}
 notebook-attendance [data-answer="未回答"]{color:#374151;background:#f3f4f6}
-notebook-attendance .rsvp-buttons{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+notebook-attendance .rsvp-buttons{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin:0}
 notebook-attendance .rsvp-buttons button[data-field]{min-width:0;grid-area:auto;overflow-wrap:anywhere}
 notebook-attendance [data-submit]{inline-size:100%;min-block-size:48px;background:var(--navy);color:#fff;opacity:1}
 notebook-attendance [data-submit][data-state=busy]{background:#535d65}
 notebook-attendance .rsvp-buttons button[data-draft]{outline:2px dashed var(--navy);outline-offset:2px}
 notebook-attendance [data-submit][data-state=saved]{background:#d9eddf;color:#214d38}
+notebook-attendance .rsvp-buttons button[aria-pressed=false]{background:white;color:var(--navy)}
+notebook-attendance .rsvp-buttons button[value="出席"][aria-pressed=true]{background:#26734d;border-color:#26734d;color:white}
+notebook-attendance .rsvp-buttons button[value="欠席"][aria-pressed=true]{background:#b74646;border-color:#b74646;color:white}
+notebook-attendance .rsvp-buttons button[value="未定"][aria-pressed=true]{background:#a87516;border-color:#a87516;color:#12100b}

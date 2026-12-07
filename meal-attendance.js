@@ -88,15 +88,15 @@ class NotebookAttendance extends HTMLElement {
   const managing=this.querySelector('[data-manage]')?.open;
   const planned=meal.state==='planned';
   const readOnly=this.dataset.readonly==='true'||report.writable===false||report.archived;
-  const group=(field,label)=>`<fieldset><legend>${esc(label)}</legend><p data-current="${field}"></p><div class="rsvp-buttons">${answers.map(answer=>`<button type="button" class="secondary" data-field="${field}" value="${answer}">${answer}</button>`).join('')}</div></fieldset>`;
+  const group=(field,label)=>`<fieldset class="attendance-group"><legend>${esc(label)}</legend><p data-current="${field}"></p><div class="rsvp-buttons">${answers.map(answer=>`<button type="button" class="secondary" data-field="${field}" value="${answer}">${answer}</button>`).join('')}</div></fieldset>`;
   this.innerHTML=`<section class="quick-attendance">
-   ${readOnly?'<p>保存されている出欠回答（参加実績とは別）</p>'+esc(report.own.status)+(planned?' ／ '+esc(report.own.mealStatus):'') : group('status',this.label)}
-   ${planned&&!readOnly?group('mealStatus',meal.name):meal.state==='none'?'':`<p>${esc(meal.name)}：${states[meal.state]}</p>`}
+   ${readOnly?'<p>保存されている出欠回答（参加実績とは別）</p>'+esc(report.own.status)+(planned?' ／ '+esc(report.own.mealStatus):'') : group('status',this.label+'の出欠')}
+   ${planned&&!readOnly?group('mealStatus',this.label+'後の'+meal.name):meal.state==='none'?'':`<p>${esc(meal.name)}：${states[meal.state]}</p>`}
    ${meal.state!=='none'&&meal.details?`<p class="memo">${esc(meal.details)}</p>`:''}
-   ${readOnly?`<p class="memo">自分のコメント：${esc(report.own.comment||'なし')}</p>`:`<label>共通コメント（任意）<textarea maxlength="500" rows="2"></textarea></label>
+   ${readOnly?`<p class="memo">自分のコメント：${esc(report.own.comment||'なし')}</p>`:`<label>共通コメント（任意）<textarea maxlength="500" rows="1"></textarea></label>
    <button type="button" class="primary" data-submit>回答を保存する</button>`}
-   <p role="status"></p>
-   <details><summary>出席予定：${this.label}${report.present.length}人${planned?' ／ '+esc(meal.name)+report.mealPresent.length+'人':''}</summary><p>${this.label}：${esc(report.present.join('、')||'なし')}</p>${planned?`<p>${esc(meal.name)}：${esc(report.mealPresent.join('、')||'なし')}</p>`:''}</details>
+   <p class="attendance-feedback" role="status"></p>
+   <details class="attendance-count"><summary>出席予定：${this.label}${report.present.length}人${planned?' ／ '+esc(meal.name)+report.mealPresent.length+'人':''}</summary><p>${this.label}：${esc(report.present.join('、')||'なし')}</p>${planned?`<p>${esc(meal.name)}：${esc(report.mealPresent.join('、')||'なし')}</p>`:''}</details>
    ${report.people?`<details data-manage><summary>管理用出欠一覧（回答変更あり：${report.people.filter(row=>row.changes.some(change=>!change.confirmed)).length}人）</summary><div></div></details>`:''}</section>`;
   const comment=this.querySelector('textarea');
   if(comment)comment.value=draft.comment??report.own.comment;
@@ -126,7 +126,9 @@ class NotebookAttendance extends HTMLElement {
   for(const field of ['status','mealStatus']){
    const label=this.querySelector(`[data-current="${field}"]`);
    if(!label)continue;
-   label.textContent='自分の回答：'+report.own[field];
+   const changed=field in draft&&draft[field]!==report.own[field];
+   label.textContent='自分の回答：'+report.own[field]+(changed?' ／ 未保存：'+draft[field]:'');
+   label.dataset.state=changed?'draft':report.own[field]==='未回答'?'unanswered':'confirmed';
    for(const button of this.querySelectorAll(`[data-field="${field}"]`)){
     button.setAttribute('aria-pressed',String(button.value===(draft[field]??report.own[field])));
     button.toggleAttribute('data-draft',button.value===draft[field]&&draft[field]!==report.own[field]);
