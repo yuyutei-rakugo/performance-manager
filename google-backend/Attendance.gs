@@ -88,7 +88,8 @@ function attendanceUpdate_(db,actor,req,plan){
   if(field==='mealStatus'&&plan.meal.state!=='planned')throw Error('食事会の回答は受け付けていません。');
   const before=row[field]||'未回答';
   if(before!=='未回答'&&before!==req[field]){
-   (row.changes||=[]).push({id:Utilities.getUuid(),field,before,after:req[field],at,proxy,
+   if(!row.changes)row.changes=[];
+   row.changes.push({id:Utilities.getUuid(),field,before,after:req[field],at,proxy,
     ...(proxy?{by:actor.name}:{}),confirmed:false});
   }
   row[field]=req[field];
@@ -130,7 +131,8 @@ function prepareMealSettings_(db,collection,items,previous,actor){
    const key=collection==='events'?'#event:'+item.id:item.id;
    for(const row of Object.values(db.attendance[key]||{})){
     if(row.mealStatus&&row.mealStatus!=='未回答'){
-     (row.changes||=[]).push({id:Utilities.getUuid(),field:'mealStatus',before:row.mealStatus,after:'未回答',
+     if(!row.changes)row.changes=[];
+     row.changes.push({id:Utilities.getUuid(),field:'mealStatus',before:row.mealStatus,after:'未回答',
       at:new Date().toISOString(),proxy:true,by:actor.name,reset:true,confirmed:false});
     }
     delete row.mealStatus;
