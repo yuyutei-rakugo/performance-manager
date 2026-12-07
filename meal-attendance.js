@@ -68,15 +68,15 @@ class NotebookAttendance extends HTMLElement {
   if(state.report&&Date.now()-state.loadedAt<15000){this.render();return}
   if(state.loading)return;
   state.loading=true;
+  const generation=state.generation;
   try{
-   const generation=state.generation;
    const report=await run(this,'Read');
    if(state.generation!==generation)return;
    state.report=report;
    state.loadedAt=Date.now();
    for(const el of document.querySelectorAll('notebook-attendance'))if(el.state===state)el.render();
   }catch{
-   if(!this.isConnected)return;
+   if(!this.isConnected||state.generation!==generation)return;
    this.innerHTML='<p role="status">出欠を取得できませんでした。</p><button type="button" class="secondary">再試行</button>';
    this.querySelector('button').onclick=()=>this.load();
   }finally{state.loading=false}
