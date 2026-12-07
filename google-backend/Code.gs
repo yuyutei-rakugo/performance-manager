@@ -170,7 +170,7 @@ function archivePast_(db,req,actor){
    if(Object.keys(actual).length!==Object.keys(snapshot).length||Object.keys(actual).some(name=>actual[name]!==snapshot[name]))throw Error('出欠が更新されました。もう一度お試しください。');
   }
   validCollection_('history',[t.record]);map.set(t.record.id,t.record);
-  if(source.meal||db.attendance[t.type==='event'?'event:'+source.id:source.id])
+  if(source.meal||db.attendance[t.type==='event'?'#event:'+source.id:source.id])
    source.attendanceRoster=db.members.filter(m=>m.active).map(m=>({id:m.id,name:m.name}));
   source.archivedAt=new Date().toISOString();changed[collection]=true;count++;
  }
@@ -246,7 +246,7 @@ function restoreDataBackup_(db,req,actor){
  const snapshot=JSON.parse(response.getContentText('UTF-8'));
  if(!snapshot||snapshot.version!==1||!isBackupMap_(snapshot.shared)||!isBackupMap_(snapshot.attendance))throw Error('バックアップの形式を確認してください。');
  for(const name of Object.keys(snapshot.shared)){checkCollection_(name);validCollection_(name,snapshot.shared[name].items)}
- for(const id of Object.keys(snapshot.attendance)){checkId_(id);if(!isBackupMap_(snapshot.attendance[id]))throw Error('出欠の形式を確認してください。');for(const row of Object.values(snapshot.attendance[id]))if(!row||typeof row.stageName!=='string'||!['出席','欠席','未定','未回答'].includes(row.status))throw Error('出欠の形式を確認してください。')}
+ for(const id of Object.keys(snapshot.attendance)){checkId_(id.startsWith('#event:')?id.slice(7):id);if(!isBackupMap_(snapshot.attendance[id]))throw Error('出欠の形式を確認してください。');for(const row of Object.values(snapshot.attendance[id]))if(!row||typeof row.stageName!=='string'||!['出席','欠席','未定','未回答'].includes(row.status))throw Error('出欠の形式を確認してください。')}
  createDataBackup_(db,true);
  const shared={};
  for(const name of ['events','rehearsals','history']){

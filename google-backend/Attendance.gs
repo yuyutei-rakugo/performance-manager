@@ -16,7 +16,7 @@ function attendancePlan_(db,type,id){
  if(!['event','rehearsal'].includes(type))throw Error('予定の種類を確認してください。');
  const item=db.shared[type==='event'?'events':'rehearsals']?.items.find(row=>row.id===id);
  if(!item)throw Error('予定が見つかりません。');
- return {item,key:type==='event'?'event:'+id:id,meal:mealSetting_(item.meal)};
+ return {item,key:type==='event'?'#event:'+id:id,meal:mealSetting_(item.meal)};
 }
 function attendanceMemberRow_(rows,member){
  return rows[member.id]||Object.entries(rows).find(([key,row])=>key.startsWith('imported-')&&row.stageName===member.name)?.[1];
@@ -87,7 +87,7 @@ function prepareMealSettings_(db,collection,items,previous){
   if(item.resetMeal!==undefined){
    if(item.resetMeal!==true||item.meal?.state!=='planned'||old?.meal?.state==='planned'||!old)
     throw Error('食事会の再開設定を確認してください。');
-   const key=collection==='events'?'event:'+item.id:item.id;
+   const key=collection==='events'?'#event:'+item.id:item.id;
    for(const row of Object.values(db.attendance[key]||{}))delete row.mealStatus;
   }
   delete item.resetMeal;

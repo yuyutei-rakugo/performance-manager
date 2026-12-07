@@ -63,7 +63,7 @@ function respond(action,data){const i=requests.findIndex(r=>r.body.action===acti
  assert.deepEqual(rows.at(-1),both);
  stopAttendance();stopDuplicate();
  const failure=client.respondAttendance('p1','欠席');const r=requests.find(r=>r.body.action==='attendanceSave');requests.splice(requests.indexOf(r),1);r.resolve({ok:false,error:'通信失敗'});await assert.rejects(failure,/通信失敗/);assert.equal(rows.at(-1)[0].status,'出席','failed write must not publish selected answer');
- const docSave=client.save('rehearsals',{items:[{id:'updated'}]},1);respond('save',{revision:2});assert.equal(await docSave,2);assert.equal(c.at(-1).revision,2);assert.equal(c.at(-1).items[0].id,'updated');
+ const docSave=client.save('rehearsals',{items:[{id:'updated',resetMeal:true}]},1);respond('save',{revision:2});assert.equal(await docSave,2);assert.equal(c.at(-1).revision,2);assert.equal(c.at(-1).items[0].id,'updated');assert(!('resetMeal' in c.at(-1).items[0]));
  const afterSave=calls.length;
  timers[1]();
  assert.equal(calls.length,afterSave,'recently confirmed saves avoid the next redundant schedule poll');

@@ -1,5 +1,5 @@
-import {cloud} from './cloud.js?v=20261206-attendance1';
-import {escapeHtml as esc} from './ui-text.js?v=20261206-attendance1';
+import {cloud} from './cloud.js?v=20261207-attendance2';
+import {escapeHtml as esc} from './ui-text.js?v=20261207-attendance2';
 
 const states={none:'開催なし',considering:'開催検討中',planned:'開催予定・出欠確認あり',cancelled:'開催中止'};
 const answers=['出席','欠席','未定'];
@@ -168,7 +168,7 @@ class NotebookAttendance extends HTMLElement {
    finally{send.disabled=false}
   };
   panel.querySelector('[data-line]').onclick=()=>{
-   const url=new URL(this.dataset.type==='event'?'./':'rehearsals.html?v=20261206-attendance1',location.href);
+   const url=new URL(this.dataset.type==='event'?'./':'rehearsals.html?v=20261207-attendance2',location.href);
    url.searchParams.set('attendance',this.dataset.id);
    const day=this.dataset.date?this.dataset.date.replaceAll('-','/')+'の':'';
    const message=day+this.label+(this.meal.state==='planned'?'・'+this.meal.name:'')+'の出欠確認を行っています。\n結友亭の帳面からご回答をお願いします。\n'+url.href;

@@ -1,5 +1,5 @@
-import {searchRegionalPlaces} from './regional-places.js?v=20261206-attendance1';
-import {loadStyles} from './flyer-map.js?v=20261206-attendance1';
+import {searchRegionalPlaces} from './regional-places.js?v=20261207-attendance2';
+import {loadStyles} from './flyer-map.js?v=20261207-attendance2';
 import {map, tileLayer, circleMarker, marker, divIcon, control} from './vendor/leaflet/leaflet-src.esm.js';
 
 const clean=value=>String(value||'').normalize('NFKC').toLowerCase().replace(/\s+/g,'');

@@ -265,6 +265,8 @@ export function createPinClient(endpoint,state,emit){
   async save(name,payload,revision){
    try{
     const result=await call('save',{name,items:payload.items,revision});
+    // The reset instruction belongs to the successful request, not the saved schedule.
+    if(name==='events'||name==='rehearsals')for(const item of payload.items)delete item.resetMeal;
     confirmed('read',{name},{items:payload.items,revision:result.revision});
     return result.revision;
    }catch(error){
