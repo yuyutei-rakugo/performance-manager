@@ -1,14 +1,14 @@
-import {attendanceSlot,mountMealEditor,mealFormValues} from './meal-attendance.js?v=20261207-attendance2';
-import {escapeHtml as esc} from './ui-text.js?v=20261207-attendance2';
-import {performanceCountdown} from './performance-countdown.js?v=20261207-attendance2';
-import {openFlyerVenues} from './flyer-venues.js?v=20261207-attendance2';
-import {startEditor,finishEditor,leaveEditor,guardEditor,editorState,saveRecovery,recoveryScope,recoveredEditState} from './editor-dialog.js?v=20261207-attendance2';
-import {performerPicker,updatePerformerPickers,readPerformer,showPerformerRoster} from './performer-picker.js?v=20261207-attendance2';
-import {applyConfirmedSchedule} from './schedule-bootstrap.js?v=20261207-attendance2';
-import {readCategories,saveCategories,validCategories,categoryOptions,mountCategories,mountCategoryAdder} from './categories.js?v=20261207-attendance2';
-import {mountScheduleImport} from './schedule-import.js?v=20261207-attendance2';
-import {loadLegacyRoster,scheduleChange,scheduleChangeBadge,preparationTemplates,draftTask,duplicateSchedule,copyScheduleInvite,validPerformer,timeline,formatDuration,toRecord,transferRecord,readRecords,mergeRecords,mergedRecords} from './record-transfer.js?v=20261207-attendance2';
-import {cloud,startCloud,mountAccount} from './cloud.js?v=20261207-attendance2';
+import {attendanceSlot,mountMealEditor,mealFormValues} from './meal-attendance.js?v=20261207-attendance3';
+import {escapeHtml as esc} from './ui-text.js?v=20261207-attendance3';
+import {performanceCountdown} from './performance-countdown.js?v=20261207-attendance3';
+import {openFlyerVenues} from './flyer-venues.js?v=20261207-attendance3';
+import {startEditor,finishEditor,leaveEditor,guardEditor,editorState,saveRecovery,recoveryScope,recoveredEditState} from './editor-dialog.js?v=20261207-attendance3';
+import {performerPicker,updatePerformerPickers,readPerformer,showPerformerRoster} from './performer-picker.js?v=20261207-attendance3';
+import {applyConfirmedSchedule} from './schedule-bootstrap.js?v=20261207-attendance3';
+import {readCategories,saveCategories,validCategories,categoryOptions,mountCategories,mountCategoryAdder} from './categories.js?v=20261207-attendance3';
+import {mountScheduleImport} from './schedule-import.js?v=20261207-attendance3';
+import {loadLegacyRoster,scheduleChange,scheduleChangeBadge,preparationTemplates,draftTask,duplicateSchedule,copyScheduleInvite,validPerformer,timeline,formatDuration,toRecord,transferRecord,readRecords,mergeRecords,mergedRecords} from './record-transfer.js?v=20261207-attendance3';
+import {cloud,startCloud,mountAccount} from './cloud.js?v=20261207-attendance3';
 'use strict';
 
 const key = 'yuitei.events.v1';
@@ -420,7 +420,7 @@ $('schedule').onclick = async click => {
 };
 document.getElementById('next-performance')?.addEventListener('click',event=>{const button=event.target.closest('[data-event]');if(button)renderDetails(button.dataset.event)});
 $('list-tab').onclick = () => render();
-$('calendar-tab').onclick = () => {location.href = 'rehearsals.html?v=20261207-attendance2';};
+$('calendar-tab').onclick = () => {location.href = 'rehearsals.html?v=20261207-attendance3';};
 $('new-event').onclick = () => renderForm();
 $('data-open').onclick = () => $('data-dialog').showModal();
 guardEditor(eventDialog);
@@ -497,6 +497,6 @@ reservationsButton.textContent='予約書類を追加';reservationsButton.hidden
 document.querySelector('.workspace')?.append(reservationsButton);
 cloud.onState(state=>{reservationsButton.hidden=state.provider!=='apps-script'||!state.role});
 reservationsButton.onclick=async()=>{
- const {openReservationDocuments}=await import('./reservation-documents.js?v=20261207-attendance2');
+ const {openReservationDocuments}=await import('./reservation-documents.js?v=20261207-attendance3');
  if(cloud.state.role)openReservationDocuments();
 };

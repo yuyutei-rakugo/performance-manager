@@ -16,7 +16,9 @@ async function test(){
     const failures=[];
     page.on('pageerror',error=>failures.push(error.message));
     const own={status:'未回答',mealStatus:'未回答',comment:''};
-    let fail=true;
+    let fail=true, releaseSave, startedSave;
+    const saving=new Promise(resolve=>{startedSave=resolve});
+    const pending=new Promise(resolve=>{releaseSave=resolve});
     await page.addInitScript(()=>localStorage.setItem('yuitei.session','fixture'));
     await page.route('**/cloud-config.json',r=>r.fulfill({json:{enabled:true,provider:'apps-script',endpoint}}));
     await page.route(endpoint,async route=>{
@@ -29,6 +31,7 @@ async function test(){
       case 'planAttendanceRead':return respond({own,present:[],mealPresent:[]});
       case 'planAttendanceSave':
        if(fail){fail=false;return respond({ok:false,error:'模擬通信失敗'})}
+       if(req.comment==='遅れて参加します。'){startedSave();await pending}
        for(const field of ['status','mealStatus','comment'])if(req[field]!==undefined)own[field]=req[field];
        return respond({own,present:[],mealPresent:['模擬会員']});
       default:throw Error('Unexpected API action: '+req.action);
@@ -36,15 +39,31 @@ async function test(){
     });
     await page.goto(new URL('?attendance=meal-event',base).href);
     const card=page.locator('notebook-attendance');
+    const save=card.getByRole('button',{name:'回答を保存する'});
+    await save.waitFor();
+    assert(await save.isDisabled());
+    const comment=card.locator('textarea');
+    await comment.fill('一時入力');
+    assert(await save.isEnabled());
+    await comment.fill('');
+    assert(await save.isDisabled());
     await card.locator('[data-field=mealStatus][value=出席]').click();
     await card.locator('textarea').fill('遅れて参加します。');
-    const save=card.getByRole('button',{name:'回答を保存する'});
     await save.click();
     await card.getByText(/模擬通信失敗/).waitFor();
     assert.equal(await card.locator('textarea').inputValue(),'遅れて参加します。');
     assert.equal(own.mealStatus,'未回答');
     await save.click();
-    await card.getByText('回答を保存しました。').waitFor();
+    await saving;
+    assert(await card.getByRole('button',{name:'保存中…'}).isDisabled());
+    await comment.fill('通信中に追加した入力');
+    releaseSave();
+    await card.getByText('未保存の変更があります。').waitFor();
+    assert.equal(await comment.inputValue(),'通信中に追加した入力');
+    assert.equal(own.comment,'遅れて参加します。');
+    await save.click();
+    await card.getByRole('button',{name:'✓ 保存済み'}).waitFor();
+    assert.equal(own.comment,'通信中に追加した入力');
     assert.equal(own.status,'未回答');
     assert.equal(own.mealStatus,'出席');
     await card.locator('summary').click();

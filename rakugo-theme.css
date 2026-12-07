@@ -228,3 +228,9 @@ notebook-attendance [data-answer="出席"]{color:#14532d;background:#dcfce7}
 notebook-attendance [data-answer="欠席"]{color:#7f1d1d;background:#fee2e2}
 notebook-attendance [data-answer="未定"]{color:#78350f;background:#fef3c7}
 notebook-attendance [data-answer="未回答"]{color:#374151;background:#f3f4f6}
+notebook-attendance .rsvp-buttons{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+notebook-attendance .rsvp-buttons button[data-field]{min-width:0;grid-area:auto;overflow-wrap:anywhere}
+notebook-attendance [data-submit]{inline-size:100%;min-block-size:48px;background:var(--navy);color:#fff;opacity:1}
+notebook-attendance [data-submit][data-state=busy]{background:#535d65}
+notebook-attendance .rsvp-buttons button[data-draft]{outline:2px dashed var(--navy);outline-offset:2px}
+notebook-attendance [data-submit][data-state=saved]{background:#d9eddf;color:#214d38}

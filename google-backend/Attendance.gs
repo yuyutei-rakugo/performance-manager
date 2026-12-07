@@ -29,18 +29,19 @@ function attendanceReport_(db,actor,plan){
  const people=roster.map(member=>{
   const row=attendanceMemberRow_(rows,member);
   return {id:member.id,name:member.name,status:row?.status||'未回答',mealStatus:row?.mealStatus||'未回答',
-   comment:row?.comment||'',changes:row?.changes||[]};
+   comment:row?.comment||'',changes:(row?.changes||[]).map((change,index)=>({...change,id:change.id||member.id+':'+index+':'+change.at}))};
  });
  const own=attendanceMemberRow_(rows,actor);
  return {own:{status:own?.status||'未回答',mealStatus:own?.mealStatus||'未回答',comment:own?.comment||''},
   present:people.filter(row=>row.status==='出席').map(row=>row.name),
-  mealPresent:people.filter(row=>row.mealStatus==='出席').map(row=>row.name),
-  ...(manage?{people}:{}), archived:!!plan.item.archivedAt};
+  mealPresent:plan.meal.state!=='planned'?[]:people.filter(row=>row.mealStatus==='出席').map(row=>row.name),
+  ...(manage?{people}:{}), archived:!!plan.item.archivedAt, writable:attendanceEligible_(plan.item)};
 }
 function attendanceEligible_(item){
  return !item.archivedAt&&!item.cancelled&&!item.canceled&&item.status!=='中止';
 }
 function attendanceUpdate_(db,actor,req,plan){
+ if(plan.item.archivedAt)throw Error('この予定は記録へ移動済みです。出欠は変更できません。');
  if(!attendanceEligible_(plan.item))throw Error('この予定の出欠は変更できません。');
  const proxy=req.memberId!==undefined&&req.memberId!==actor.id;
  if(proxy&&!attendanceCanManage_(actor))throw Error('編集権限が必要です。');
@@ -56,7 +57,7 @@ function attendanceUpdate_(db,actor,req,plan){
   if(field==='mealStatus'&&plan.meal.state!=='planned')throw Error('食事会の回答は受け付けていません。');
   const before=row[field]||'未回答';
   if(before!=='未回答'&&before!==req[field]){
-   (row.changes||=[]).push({field,before,after:req[field],at,proxy,
+   (row.changes||=[]).push({id:Utilities.getUuid(),field,before,after:req[field],at,proxy,
     ...(proxy?{by:actor.name}:{}),confirmed:false});
   }
   row[field]=req[field];
@@ -73,12 +74,16 @@ function attendanceUpdate_(db,actor,req,plan){
 }
 function confirmAttendanceChanges_(db,actor,req,plan){
  if(!attendanceCanManage_(actor))throw Error('編集権限が必要です。');
- if(typeof req.through!=='string'||!Number.isFinite(Date.parse(req.through)))throw Error('確認日時を指定してください。');
- for(const row of Object.values(db.attendance[plan.key]||{}))
-  for(const change of row.changes||[])if(change.at<=req.through)change.confirmed=true;
+ if(!Array.isArray(req.ids)||!req.ids.every(id=>typeof id==='string'))throw Error('確認対象を指定してください。');
+ const ids=new Set(req.ids);
+ const confirmedAt=new Date().toISOString();
+ for(const [memberId,row] of Object.entries(db.attendance[plan.key]||{}))
+  for(const [index,change] of (row.changes||[]).entries())if(!change.confirmed&&ids.has(change.id||memberId+':'+index+':'+change.at)){
+   change.confirmed=true;change.confirmedBy=actor.id;change.confirmedAt=confirmedAt;
+  }
  return attendanceReport_(db,actor,plan);
 }
-function prepareMealSettings_(db,collection,items,previous){
+function prepareMealSettings_(db,collection,items,previous,actor){
  const prior=new Map((previous?.items||[]).map(item=>[item.id,item]));
  for(const item of items){
   const old=prior.get(item.id);
@@ -88,12 +93,48 @@ function prepareMealSettings_(db,collection,items,previous){
    if(item.resetMeal!==true||item.meal?.state!=='planned'||old?.meal?.state==='planned'||!old)
     throw Error('食事会の再開設定を確認してください。');
    const key=collection==='events'?'#event:'+item.id:item.id;
-   for(const row of Object.values(db.attendance[key]||{}))delete row.mealStatus;
+   for(const row of Object.values(db.attendance[key]||{})){
+    if(row.mealStatus&&row.mealStatus!=='未回答'){
+     (row.changes||=[]).push({id:Utilities.getUuid(),field:'mealStatus',before:row.mealStatus,after:'未回答',
+      at:new Date().toISOString(),proxy:true,by:actor.name,reset:true,confirmed:false});
+    }
+    delete row.mealStatus;
+   }
   }
   delete item.resetMeal;
   if(old?.archivedAt)item.attendanceRoster=old.attendanceRoster;
   else delete item.attendanceRoster;
  }
+}
+
+function validateAttendanceBackup_(shared,attendance){
+ for(const collection of ['events','rehearsals'])for(const item of shared[collection]?.items||[]){
+  if(item.attendanceRoster===undefined)continue;
+  const roster=item.attendanceRoster;
+  if(!Array.isArray(roster)||!roster.every(member=>member&&typeof member.id==='string'&&member.id&&
+    typeof member.name==='string'&&member.name)||new Set(roster.map(member=>member.id)).size!==roster.length)
+   throw Error('当時の名簿の形式を確認してください。');
+ }
+ for(const [key,rows] of Object.entries(attendance)){
+  checkId_(key.startsWith('#event:')?key.slice(7):key);
+  if(!isBackupMap_(rows))throw Error('出欠の形式を確認してください。');
+  for(const row of Object.values(rows)){
+   if(!row||typeof row.stageName!=='string'||!attendanceChoices_.includes(row.status)||
+     row.mealStatus!==undefined&&!attendanceChoices_.includes(row.mealStatus)||
+     row.comment!==undefined&&(typeof row.comment!=='string'||row.comment.length>500)||
+     row.changes!==undefined&&(!Array.isArray(row.changes)||!row.changes.every(validAttendanceChange_)))
+    throw Error('出欠の形式を確認してください。');
+  }
+ }
+}
+function validAttendanceChange_(change){
+ return change&&['status','mealStatus'].includes(change.field)&&
+  attendanceChoices_.includes(change.before)&&attendanceChoices_.includes(change.after)&&
+  typeof change.at==='string'&&Number.isFinite(Date.parse(change.at))&&typeof change.proxy==='boolean'&&
+  typeof change.confirmed==='boolean'&&(!change.proxy||typeof change.by==='string')&&
+  (change.id===undefined||typeof change.id==='string'&&!!change.id)&&
+  (change.confirmedAt===undefined||change.confirmed&&typeof change.confirmedBy==='string'&&
+   typeof change.confirmedAt==='string'&&Number.isFinite(Date.parse(change.confirmedAt)));
 }
 
 function attendanceSharedDoc_(doc,collection,actor){
@@ -133,7 +174,7 @@ function attendanceReminderPlan_(db,req){
 }
 function sendAttendanceReminder_(req,token,initial){
  const props=PropertiesService.getScriptProperties();
- const result={target:initial.length,accepted:0,acceptedDevices:0,unregistered:[],failed:[],partial:[],skipped:0,at:new Date().toISOString()};
+ const result={target:initial.length,accepted:0,acceptedDevices:0,unregistered:[],failed:[],unknown:[],partial:[],skipped:0,at:new Date().toISOString()};
  for(const target of initial){
   const db=readDb_();const actor=authorize_(db,token);
   if(!attendanceCanManage_(actor))throw Error('編集権限が必要です。');
@@ -150,14 +191,16 @@ function sendAttendanceReminder_(req,token,initial){
    type:req.type,detail:req.id,title:'出欠の回答をお願いします',
    body:pushEventLabel_(plan.item)+'\n'+(req.type==='event'?'公演':'稽古')+'：'+own.status+
     (plan.meal.state==='planned'?'\n'+plan.meal.name+'：'+own.mealStatus:'')};
-  let accepted=0;
+  let accepted=0,unknown=0;
   for(const device of devices){
    const code=pushTryDelivery_(device,payload,900);
    if(code>=200&&code<300)accepted++;
+   else if(!code)unknown++;
   }
+  if(unknown)result.unknown.push(target.name);
   result.acceptedDevices+=accepted;
   if(accepted){result.accepted++;if(accepted<devices.length)result.partial.push(target.name)}
-  else result.failed.push(target.name);
+  else if(unknown<devices.length)result.failed.push(target.name);
  }
  return result;
 }

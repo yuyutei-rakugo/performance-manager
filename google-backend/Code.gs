@@ -44,7 +44,7 @@ function doPost(event){
  }
  case 'session':if(req.remember===true){const props=PropertiesService.getScriptProperties(),key='SESSION_'+digest_(req.token),session=JSON.parse(props.getProperty(key));session.expires=Date.now()+30*24*60*60*1000;props.setProperty(key,JSON.stringify(session))}data={member:publicMember_(member)};break;
  case 'read':checkCollection_(req.name);data={doc:attendanceSharedDoc_(db.shared[req.name],req.name,member)};break;
- case 'save':if(!['admin','editor'].includes(member.role))throw Error('編集権限が必要です。');checkCollection_(req.name);validCollection_(req.name,req.items);if(!Array.isArray(req.items)||req.items.length>500)throw Error('データの形式を確認してください。');const current=db.shared[req.name];if(['events','rehearsals'].includes(req.name)){const old=new Map((current?current.items:[]).map(r=>[r.id,r]));for(const r of req.items){if((r.archivedAt||null)!==(old.get(r.id)?.archivedAt||null))throw Error('記録への移動は管理者ページから行ってください。')}for(const r of old.values())if(r.archivedAt&&!req.items.some(n=>n.id===r.id))throw Error('転記済みの予定は保持してください。')}if((current?current.revision:0)!==req.revision)throw Error('ほかの端末で更新されています。再読み込みしてください。');if(['events','rehearsals'].includes(req.name))prepareMealSettings_(db,req.name,req.items,current);db.shared[req.name]={items:req.items,revision:req.revision+1,updatedBy:member.id,updatedAt:new Date().toISOString()};if(req.name==='events'&&db.flyers?.facilities)seedFlyerFacilities_(db.flyers,req.items);writeDb_(db);data={revision:req.revision+1};break;
+ case 'save':if(!['admin','editor'].includes(member.role))throw Error('編集権限が必要です。');checkCollection_(req.name);validCollection_(req.name,req.items);if(!Array.isArray(req.items)||req.items.length>500)throw Error('データの形式を確認してください。');const current=db.shared[req.name];if(['events','rehearsals'].includes(req.name)){const old=new Map((current?current.items:[]).map(r=>[r.id,r]));for(const r of req.items){if((r.archivedAt||null)!==(old.get(r.id)?.archivedAt||null))throw Error('記録への移動は管理者ページから行ってください。')}for(const r of old.values())if(r.archivedAt&&!req.items.some(n=>n.id===r.id))throw Error('転記済みの予定は保持してください。')}if((current?current.revision:0)!==req.revision)throw Error('ほかの端末で更新されています。再読み込みしてください。');if(['events','rehearsals'].includes(req.name))prepareMealSettings_(db,req.name,req.items,current,member);db.shared[req.name]={items:req.items,revision:req.revision+1,updatedBy:member.id,updatedAt:new Date().toISOString()};if(req.name==='events'&&db.flyers?.facilities)seedFlyerFacilities_(db.flyers,req.items);writeDb_(db);data={revision:req.revision+1};break;
  case 'planAttendancePreview':case 'planAttendanceRemind':{
   if(!attendanceCanManage_(member))throw Error('編集権限が必要です。');
   const plan=attendanceReminderPlan_(db,req);
@@ -52,12 +52,22 @@ function doPost(event){
   const props=PropertiesService.getScriptProperties();
   const key='ATTENDANCE_REMINDER_'+digest_(req.type+':'+req.id);
   const previous=JSON.parse(props.getProperty(key)||'null');
-  if(req.action==='planAttendancePreview'){data={counts:targets.counts,target:targets.members.length,previous};break}
+  const previewKey='ATTENDANCE_PREVIEW_'+digest_(member.id+':'+key);
+  const selection=JSON.stringify([...new Set(req.criteria)].sort());
+  const ids=targets.members.map(target=>target.id).sort();
+  if(req.action==='planAttendancePreview'){
+   const ticket=Utilities.getUuid();
+   props.setProperty(previewKey,JSON.stringify({ticket,selection,ids,expires:Date.now()+300000}));
+   data={counts:targets.counts,target:ids.length,previous,ticket};break;
+  }
   if(pushMode_()!=='members')throw Error('会員向け通知が有効ではありません。');
   if(typeof req.operation!=='string'||!/^[a-f0-9-]{36}$/i.test(req.operation))throw Error('送信識別子を確認してください。');
-  if(previous?.operation===req.operation||previous&&Date.now()-Date.parse(previous.at)<60000)
+  if(previous?.operation===req.operation||previous&&Date.now()-Date.parse(previous.at)<(previous.pending?360000:60000))
    throw Error('送信済みか送信中です。少し待ってから配信結果を確認してください。');
-  if(!Number.isInteger(req.confirmedCount)||targets.members.length>req.confirmedCount)throw Error('通知対象が増えました。人数を再確認してください。');
+  const preview=JSON.parse(props.getProperty(previewKey)||'null');
+  if(!preview||preview.ticket!==req.ticket||req.operation!==req.ticket||preview.expires<Date.now()||preview.selection!==selection||
+     ids.some(id=>!preview.ids.includes(id)))throw Error('通知対象が変わりました。人数を再確認してください。');
+  props.deleteProperty(previewKey);
   const at=new Date().toISOString();
   props.setProperty(key,JSON.stringify({operation:req.operation,at,pending:true}));
   lock.releaseLock();locked=false;
@@ -81,23 +91,26 @@ function doPost(event){
     stageName:row.stageName,status:row.status,...(allowed||id===member.id?{updatedAt:row.updatedAt,...(row.delegated?{delegated:true}:{})}:{})
    }))};break;
  }
- case 'attendanceSave':checkId_(req.id);if(db.shared.rehearsals?.items.some(r=>r.id===req.id&&r.archivedAt))throw Error('この稽古は記録へ移動済みです。');if(typeof req.id!=='string'||!['出席','欠席','未定','未回答'].includes(req.status))throw Error('出欠を確認してください。');db.attendance[req.id]=db.attendance[req.id]||{};db.attendance[req.id][member.id]={...db.attendance[req.id][member.id],stageName:member.name,status:req.status,updatedAt:new Date().toISOString(),delegated:false};writeDb_(db);data={};break;
+ case 'attendanceSave':{
+  const plan=attendancePlan_(db,'rehearsal',req.id);
+  if(!attendanceChoices_.includes(req.status))throw Error('出欠を確認してください。');
+  attendanceUpdate_(db,member,{status:req.status},plan);
+  writeDb_(db);data={};break;
+ }
  case 'attendanceProxy':{
   admin_(member);
-  checkId_(req.id);
+  const plan=attendancePlan_(db,'rehearsal',req.id);
+  if(!attendanceEligible_(plan.item))throw Error('有効な稽古予定を確認してください。');
   if(!['出席','欠席','未定'].includes(req.status))throw Error('出欠を確認してください。');
-  if(!db.shared.rehearsals?.items.some(r=>r.id===req.id&&!r.archivedAt))throw Error('有効な稽古予定を確認してください。');
   const target=db.members.find(m=>m.active&&m.name===req.name);
   if(!target||target.id===member.id)throw Error('未登録の会員を選択してください。');
-  const rows=db.attendance[req.id]||{};
-  const current=rows[target.id]||Object.values(rows).find(r=>r.stageName===target.name&&r.status!=='未回答');
+  const current=attendanceMemberRow_(db.attendance[plan.key]||{},target);
   if(current&&current.status!=='未回答'){data={applied:false};break}
-  rows[target.id]={...rows[target.id],stageName:target.name,status:req.status,delegated:true,updatedAt:new Date().toISOString()};
-  db.attendance[req.id]=rows;
+  attendanceUpdate_(db,member,{memberId:target.id,status:req.status},plan);
   writeDb_(db);data={applied:true};break;
  }
- case 'backupList':admin_(member);data={backups:backupIndex_(),expected:digest_(JSON.stringify({shared:db.shared,attendance:db.attendance}))};break;
- case 'backupCreate':admin_(member);createDataBackup_(db,true);data={backups:backupIndex_(),expected:digest_(JSON.stringify({shared:db.shared,attendance:db.attendance}))};break;
+ case 'backupList':admin_(member);data={backups:backupIndex_(),capacity:{used:previousBackupText_.length,limit:1500000},expected:digest_(JSON.stringify({shared:db.shared,attendance:db.attendance}))};break;
+ case 'backupCreate':admin_(member);createDataBackup_(db,true);data={backups:backupIndex_(),capacity:{used:previousBackupText_.length,limit:1500000},expected:digest_(JSON.stringify({shared:db.shared,attendance:db.attendance}))};break;
  case 'backupRestore':admin_(member);data=restoreDataBackup_(db,req,member);break;
  case 'members':admin_(member);data={members:db.members.map(publicMember_)};break;
  case 'memberSave':admin_(member);data={member:saveMember_(db,member,req.member)};writeDb_(db);break;
@@ -199,7 +212,7 @@ function importLocal_(db,req,actor){
  return {imported:true};
 }
 function validCollection_(name,items){
- if(!Array.isArray(items)||items.length>500)throw Error('保存するデータを確認してください。');const ids=new Set();for(const r of items){if(!r||typeof r.id!=='string'||!r.id||ids.has(r.id)||typeof r.date!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(r.date))throw Error('日付・IDを確認してください。');ids.add(r.id);if(name==='history'){if(!['kind','occasion','note'].every(k=>typeof r[k]==='string')||!r.pieces||typeof r.pieces!=='object'||Array.isArray(r.pieces)||!Object.values(r.pieces).every(v=>typeof v==='string'))throw Error('記録の形式を確認してください。')}else{if(!['title','time','venue',name==='events'?'memo':'notes'].every(k=>typeof r[k]==='string')||!r.title.trim()||!r.venue.trim()||!(name==='events'&&r.time==='')&&!/^([01]\d|2[0-3]):[0-5]\d$/.test(r.time))throw Error('予定の形式を確認してください。');if(name==='events'&&(!Array.isArray(r.performers)||!Array.isArray(r.checklist)||!r.checklist.length||r.checklist.length>200||!r.checklist.every(t=>t&&typeof t.label==='string'&&t.label.trim()&&typeof t.done==='boolean'&&(t.excluded===undefined||typeof t.excluded==='boolean'&&!(t.excluded&&t.done)))))throw Error('出演者・準備項目を確認してください。')}}
+ if(!Array.isArray(items)||items.length>500)throw Error('保存するデータを確認してください。');const ids=new Set();for(const r of items){if(!r||typeof r.id!=='string'||!r.id||ids.has(r.id)||typeof r.date!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(r.date))throw Error('日付・IDを確認してください。');ids.add(r.id);if(name==='history'){if(!['kind','occasion','note'].every(k=>typeof r[k]==='string')||!r.pieces||typeof r.pieces!=='object'||Array.isArray(r.pieces)||!Object.values(r.pieces).every(v=>typeof v==='string'))throw Error('記録の形式を確認してください。')}else{if(!['title','time','venue',name==='events'?'memo':'notes'].every(k=>typeof r[k]==='string')||!r.title.trim()||!r.venue.trim()||!(name==='events'&&r.time==='')&&!/^([01]\d|2[0-3]):[0-5]\d$/.test(r.time))throw Error('予定の形式を確認してください。');if(r.meal!==undefined)mealSetting_(r.meal);if(name==='events'&&(!Array.isArray(r.performers)||!Array.isArray(r.checklist)||!r.checklist.length||r.checklist.length>200||!r.checklist.every(t=>t&&typeof t.label==='string'&&t.label.trim()&&typeof t.done==='boolean'&&(t.excluded===undefined||typeof t.excluded==='boolean'&&!(t.excluded&&t.done)))))throw Error('出演者・準備項目を確認してください。')}}
 }
 
 // Private Drive snapshots. The first changed save each JST day preserves the pre-change data.
@@ -246,7 +259,7 @@ function restoreDataBackup_(db,req,actor){
  const snapshot=JSON.parse(response.getContentText('UTF-8'));
  if(!snapshot||snapshot.version!==1||!isBackupMap_(snapshot.shared)||!isBackupMap_(snapshot.attendance))throw Error('バックアップの形式を確認してください。');
  for(const name of Object.keys(snapshot.shared)){checkCollection_(name);validCollection_(name,snapshot.shared[name].items)}
- for(const id of Object.keys(snapshot.attendance)){checkId_(id.startsWith('#event:')?id.slice(7):id);if(!isBackupMap_(snapshot.attendance[id]))throw Error('出欠の形式を確認してください。');for(const row of Object.values(snapshot.attendance[id]))if(!row||typeof row.stageName!=='string'||!['出席','欠席','未定','未回答'].includes(row.status))throw Error('出欠の形式を確認してください。')}
+ validateAttendanceBackup_(snapshot.shared,snapshot.attendance);
  createDataBackup_(db,true);
  const shared={};
  for(const name of ['events','rehearsals','history']){
