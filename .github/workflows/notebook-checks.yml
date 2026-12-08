@@ -9,6 +9,8 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
@@ -35,7 +37,11 @@ jobs:
           node tests/browser/save-navigation.cjs
           node tests/browser/attendance-race.cjs
           node tests/browser/meal-attendance.cjs
+          node tests/browser/attendance-overview.cjs
           node tests/browser/attendance-quality.cjs
+          node tests/browser/attendance-reminder-admin.cjs
+          node tests/browser/attendance-link.cjs
+          node tests/browser/attendance-worker.cjs
           AUDIT_UI_ONLY=1 node scripts/review-attendance.cjs
       - name: Save mobile UI review images
         if: always()

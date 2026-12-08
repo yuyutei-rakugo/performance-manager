@@ -28,8 +28,8 @@ async function test(){
       case 'session':return respond({member:{id:'fixture',name:'模擬会員',role:'viewer',mealAttendance:true,mealAttendanceRevision:2}});
       case 'read':return respond({doc:{revision:1,items:req.name==='events'?[plan]:[]}});
       case 'usageRecord':return respond({});
-      case 'planAttendanceRead':return respond({checkedAttendanceSave:1,own,present:[],mealPresent:[],mealGeneration});
-      case 'planAttendanceSaveChecked':
+      case 'planAttendanceRead':return respond({access:{state:'open'},checkedAttendanceSave:1,own,present:[],mealPresent:[],mealGeneration});
+      case 'planAttendanceSaveFromLink':case 'planAttendanceSaveChecked':
        if(resetPending){
         resetPending=false;
         mealGeneration++;
@@ -44,7 +44,7 @@ async function test(){
      }
     });
     await page.goto(new URL('?attendance=meal-event',base).href);
-    const card=page.locator('notebook-attendance');
+    const card=page.locator('.attendance-destination notebook-attendance');
     const save=card.getByRole('button',{name:'回答を保存する'});
     await save.waitFor();
     assert(await save.isDisabled());

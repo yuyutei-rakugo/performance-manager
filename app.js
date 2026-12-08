@@ -1,14 +1,15 @@
-import {attendanceSlot,mountMealEditor,mealFormValues} from './meal-attendance.js?v=20261207-pr80final';
+import {mountAttendanceLink} from './attendance-link.js?v=20261208-adoption3';
+import {attendanceEdits,attendanceLinkForm,attendanceSlot,mountMealEditor,mealFormValues} from './meal-attendance.js?v=20261208-adoption3';
 import {escapeHtml as esc} from './ui-text.js?v=20261207-attendance6';
 import {performanceCountdown} from './performance-countdown.js?v=20261207-attendance6';
 import {openFlyerVenues} from './flyer-venues.js?v=20261207-pr80final';
-import {startEditor,finishEditor,leaveEditor,guardEditor,editorState,saveRecovery,recoveryScope,recoveredEditState} from './editor-dialog.js?v=20261207-attendance6';
+import {startEditor,finishEditor,hasEditorDraft,leaveEditor,guardEditor,editorState,saveRecovery,recoveryScope,recoveredEditState} from './editor-dialog.js?v=20261207-attendance6';
 import {performerPicker,updatePerformerPickers,readPerformer,showPerformerRoster} from './performer-picker.js?v=20261207-attendance6';
 import {applyConfirmedSchedule} from './schedule-bootstrap.js?v=20261207-attendance6';
 import {readCategories,saveCategories,validCategories,categoryOptions,mountCategories,mountCategoryAdder} from './categories.js?v=20261207-attendance6';
 import {mountScheduleImport} from './schedule-import.js?v=20261207-attendance6';
 import {loadLegacyRoster,scheduleChange,scheduleChangeBadge,preparationTemplates,draftTask,duplicateSchedule,copyScheduleInvite,validPerformer,timeline,formatDuration,toRecord,transferRecord,readRecords,mergeRecords,mergedRecords} from './record-transfer.js?v=20261207-pr80final';
-import {cloud,startCloud,mountAccount} from './cloud.js?v=20261207-pr80final';
+import {cloud,startCloud,mountAccount} from './cloud.js?v=20261208-adoption2';
 'use strict';
 
 const key = 'yuitei.events.v1';
@@ -130,8 +131,14 @@ function card(event,featured=false,countdownText='') {
   const [year, mon, day] = event.date.split('-');
   return `<article class="event-card${featured?' featured-performance':''}"><div class="date-badge" aria-hidden="true"><small>${Number(mon)}月</small><strong>${Number(day)}</strong></div><div>${featured?'<h2 class="next-event-label">次回の公演</h2>':''}<h3>${esc(event.title)}</h3>${scheduleChangeBadge(event,esc)}<div class="meta"><span>${featured?esc(dateLabel(event.date)):year+'/'+mon+'/'+day} ${esc(event.time||'時間未定')}</span><span>＠ ${esc(event.venue)}</span></div></div>${featured?`<p class="performance-countdown" role="status">${esc(countdownText)}</p>`:''}${cloud.state.mealAttendance?attendanceSlot('event',event):''}${progressMarkup(event)}<div class="event-actions"><button class="secondary" data-event="${esc(event.id)}" aria-label="${esc(event.title)}の詳細">詳細を見る</button></div></article>`;
 }
+const updateAttendanceLink=mountAttendanceLink('event',{
+ state:()=>cloud.state,items:()=>events,loaded:()=>cloudLoaded,failed:()=>cloudLoadError,
+ title:item=>item.title,createForm:item=>attendanceLinkForm('event',item),
+ keepPage:()=>attendanceEdits()!=='clean'||hasEditorDraft(eventDialog),
+});
 let requestedEvent=new URLSearchParams(location.search).get('detail');
 function render() {
+  updateAttendanceLink();
   if(requestedEvent&&cloud.state.ready!==false&&(!cloud.state.configured||cloudLoaded)){
     const id=requestedEvent;requestedEvent='';
     if(events.some(item=>item.id===id&&!item.archivedAt))queueMicrotask(()=>renderDetails(id));
@@ -481,7 +488,7 @@ mountAccount();
 cloud.onState(state=>{
  eventRecovery.render();
  const identity=state.configured?`${state.user?.uid||''}:${state.role||''}`:'local';
- if(identity===cloudIdentity){if(state.ready!==false&&requestedEvent)render();return;}cloudIdentity=identity;performerNames=[];stopCloud?.();cloudLoaded=false;cloudLoadError='';
+ if(identity===cloudIdentity){if(state.ready!==false&&requestedEvent)render();else updateAttendanceLink();return;}cloudIdentity=identity;performerNames=[];stopCloud?.();cloudLoaded=false;cloudLoadError='';
  if(state.configured){events=[];eventDialog.close();if($('data-dialog').open)$('data-dialog').close();render();if(state.role){stopCloud=cloud.watch('events',doc=>{if(doc&&(!Array.isArray(doc.items)||!doc.items.every(validEvent))){notify('共通データの形式を確認してください。');return}const detailId=eventDialog.open&&!$('event-form')?eventDialog.dataset.eventId:'';
  const previous=detailId&&events.find(item=>item.id===detailId);
  events=doc?.items||[];cloudRevision=doc?.revision||0;cloudLoaded=true;cloudLoadError='';render();

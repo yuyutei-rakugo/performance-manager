@@ -97,11 +97,13 @@ function attendanceUpdate_(db,actor,req,plan){
  const proxy=req.memberId!==undefined&&req.memberId!==actor.id;
  if(proxy&&!attendanceCanManage_(actor))throw Error('編集権限が必要です。');
  const target=proxy?db.members.find(member=>member.active&&member.id===req.memberId):actor;
- if(!target)throw Error('対象の会員を確認してください。');
+ if(!target||attendanceExcluded_(db,target,plan))throw Error('対象の会員を確認してください。');
+ if(attendanceExplicitlyClosed_(db,plan)||(req.deepLink===true||req.action==='planAttendanceSaveFromLink')&&attendanceGuidancePlanReason_(db,plan,Date.now()))
+  throw Error('この予定の出欠受付は終了しています。');
  const rows=db.attendance[plan.key]||{};
  const previous=attendanceMemberRow_(rows,target)||{};
  const fields=['status','mealStatus','comment'].filter(field=>req[field]!==undefined&&!(mealSkipped&&field==='mealStatus'));
- if(req.action==='planAttendanceSaveChecked'||req.expected!==undefined){
+ if(['planAttendanceSaveChecked','planAttendanceSaveFromLink'].includes(req.action)||req.expected!==undefined){
   if(!req.expected||typeof req.expected!=='object'||fields.some(field=>typeof req.expected[field]!=='string'))
    throw Error('回答の確認情報を取得できませんでした。帳面を再読み込みしてください。');
   if(fields.some(field=>req.expected[field]!==attendanceValue_(previous,field)&&req[field]!==attendanceValue_(previous,field)))
@@ -256,23 +258,24 @@ function attendanceSharedDoc_(doc,collection,actor,db){
  })};
 }
 
-function attendanceReminderMatches_(row,plan){
- const meal=plan.meal.state==='planned';
+function attendanceReminderMatches_(db,member,plan,now){
+ const result=attendanceGuidance_(db,member,plan,now);
+ if(result.reason||result.fields.some(field=>field.state==='unknown'))return {};
+ const row=attendanceMemberRow_(db.attendance[plan.key]||{},member);
+ // Preserve the legacy manual-only option to follow up on an explicit "未定".
  return {
-  unanswered:plan.type==='rehearsal'&&(row?.status||'未回答')==='未回答',
+  unanswered:result.fields.some(field=>field.kind==='practice'&&field.state==='unanswered'),
   undecided:plan.type==='rehearsal'&&row?.status==='未定',
-  mealUnanswered:meal&&(row?.mealStatus||'未回答')==='未回答',
-  mealUndecided:meal&&row?.mealStatus==='未定',
+  mealUnanswered:result.fields.some(field=>field.kind==='meal'&&field.state==='unanswered'),
+  mealUndecided:plan.meal.state==='planned'&&row?.mealStatus==='未定',
  };
 }
 function attendanceReminderTargets_(db,plan,criteria){
- const rows=db.attendance[plan.key]||{};
  const counts={...(plan.type==='rehearsal'?{unanswered:0,undecided:0}:{}),...(plan.meal.state==='planned'?{mealUnanswered:0,mealUndecided:0}:{})};
  if(!Array.isArray(criteria)||!criteria.length||criteria.some(key=>!Object.hasOwn(counts,key)))throw Error('通知対象を選んでください。');
- const members=[];
+ const members=[],now=Date.now();
  for(const member of db.members){
-  if(!member.active)continue;
-  const matches=attendanceReminderMatches_(attendanceMemberRow_(rows,member),plan);
+  const matches=attendanceReminderMatches_(db,member,plan,now);
   for(const [key,matched] of Object.entries(matches))if(matched)counts[key]++;
   if(criteria.some(key=>matches[key]))members.push(member);
  }
@@ -280,9 +283,7 @@ function attendanceReminderTargets_(db,plan,criteria){
 }
 function attendanceReminderPlan_(db,req){
  const plan=attendancePlan_(db,req.type,req.id);
- const today=Utilities.formatDate(new Date(),'Asia/Tokyo','yyyy-MM-dd');
- if(!attendanceEligible_(plan.item)||plan.item.date<today||
-    (plan.item.date===today&&plan.item.endTime&&Date.now()>=Date.parse(today+'T'+plan.item.endTime+'+09:00')))
+ if(attendanceGuidancePlanReason_(db,plan,Date.now()))
   throw Error('終了・中止した予定には送信できません。');
  return plan;
 }
@@ -373,7 +374,7 @@ function prepareAttendanceDevice_(req,token,target,key,attempts,checkpoint){
   const current=db.members.find(member=>member.id===target.id&&member.active);
   if(!current)return null;
   const own=attendanceMemberRow_(db.attendance[plan.key]||{},current);
-  const matches=attendanceReminderMatches_(own,plan);
+  const matches=attendanceReminderMatches_(db,current,plan,Date.now());
   if(!req.criteria.some(key=>matches[key]))return null;
   const props=PropertiesService.getScriptProperties();
   const device=JSON.parse(props.getProperty(key)||'null');
@@ -422,4 +423,84 @@ function sendAttendanceReminder_(req,token,initial,attempts,checkpoint){
   else if(unknown+skipped<keys.length)result.failed.push(target.name);
  }
  return result;
+}
+
+function attendancePolicy_(db,plan){
+ const policies=db.attendancePolicies;
+ return policies&&Object.hasOwn(policies,plan.key)?policies[plan.key]:null;
+}
+function attendanceExcluded_(db,member,plan){
+ const policy=attendancePolicy_(db,plan);
+ return !member.active||Array.isArray(policy?.excludedMemberIds)&&policy.excludedMemberIds.includes(member.id);
+}
+function attendanceExplicitlyClosed_(db,plan){
+ return plan.item.attendanceClosed===true||attendancePolicy_(db,plan)?.closed===true;
+}
+function attendanceGuidanceContext_(now){
+ return {closed:attendancePaused_()||attendanceCompatibility_(),
+  today:Utilities.formatDate(new Date(now),'Asia/Tokyo','yyyy-MM-dd')};
+}
+function attendanceGuidancePlanReason_(db,plan,now,context=attendanceGuidanceContext_(now)){
+ if(context.closed||!attendanceEligible_(plan.item)||attendanceExplicitlyClosed_(db,plan))
+  return 'closed';
+ const policy=attendancePolicy_(db,plan);
+ if(policy&&(typeof policy!=='object'||Array.isArray(policy)||
+    Object.hasOwn(policy,'closed')&&typeof policy.closed!=='boolean'||
+    Object.hasOwn(policy,'excludedMemberIds')&&(!Array.isArray(policy.excludedMemberIds)||policy.excludedMemberIds.some(id=>typeof id!=='string'))))
+  return 'unknown';
+ const {date,endTime}=plan.item;
+ const {today}=context;
+ const midnight=Date.parse(date+'T00:00:00Z');
+ if(!/^\d{4}-\d{2}-\d{2}$/.test(date||'')||!Number.isFinite(midnight)||
+    new Date(midnight).toISOString().slice(0,10)!==date||endTime&&!/^([01]\d|2[0-3]):[0-5]\d$/.test(endTime))
+  return 'unknown';
+ if(date<today||date===today&&endTime&&now>=Date.parse(date+'T'+endTime+'+09:00')||
+    plan.type==='event'&&plan.meal.state!=='planned')return 'closed';
+ return null;
+}
+function attendanceGuidance_(db,member,plan,now,context){
+ if(attendanceExcluded_(db,member,plan))return {reason:'ineligible',fields:[]};
+ const reason=attendanceGuidancePlanReason_(db,plan,now,context);
+ if(reason)return {reason,fields:[]};
+ const attendance=db.attendance;
+ if(!attendance||typeof attendance!=='object'||Array.isArray(attendance))return {reason:'unknown',fields:[]};
+ const rows=Object.hasOwn(attendance,plan.key)?attendance[plan.key]:{};
+ if(!rows||typeof rows!=='object'||Array.isArray(rows))return {reason:'unknown',fields:[]};
+ const imported=Object.entries(rows).filter(([key,row])=>key.startsWith('imported-')&&row?.stageName===member.name);
+ const hasOwnRow=Object.hasOwn(rows,member.id);
+ const own=hasOwnRow?rows[member.id]:imported[0]?.[1];
+ const corrupt=(hasOwnRow||imported.length>0)&&(!own||typeof own!=='object'||Array.isArray(own));
+ const ambiguous=!Object.hasOwn(rows,member.id)&&imported.length>0&&
+  (imported.length>1||db.members.filter(person=>person.active&&person.name===member.name).length!==1);
+ const fields=[];
+ function add(kind,label,field){
+  const value=own&&Object.hasOwn(own,field)?own[field]:'未回答';
+  const state=ambiguous||corrupt?'unknown':value==='未回答'?'unanswered':
+   ['出席','欠席','未定'].includes(value)?'answered':'unknown';
+  fields.push({kind,label,state});
+ }
+ if(plan.type==='rehearsal')add('practice','稽古','status');
+ if(plan.meal.state==='planned')add('meal',plan.meal.name,'mealStatus');
+ return {reason:fields.length?null:'closed',fields};
+}
+function attendanceOverview_(db,member,now){
+ const context=attendanceGuidanceContext_(now);
+ const items=[];
+ let uncertain=false;
+ for(const [type,collection] of [['rehearsal','rehearsals'],['event','events']]){
+  const planned=db.shared[collection]?.items;
+  if(planned&&!Array.isArray(planned)){uncertain=true;continue}
+  for(const item of planned||[]){
+   let result;
+   try{
+    checkId_(item.id);
+    result=attendanceGuidance_(db,member,{item,type,key:type==='event'?'#event:'+item.id:item.id,meal:mealSetting_(item.meal)},now,context);
+   }catch{uncertain=true;continue}
+   if(result.reason==='unknown'||result.fields.some(field=>field.state==='unknown'))uncertain=true;
+   if(!result.fields.some(field=>field.state==='unanswered'))continue;
+   items.push({type,id:item.id,title:item.title||(type==='rehearsal'?'稽古':'公演'),date:item.date,time:typeof item.time==='string'?item.time:'',fields:result.fields});
+  }
+ }
+ items.sort((a,b)=>a.date.localeCompare(b.date)||a.time.localeCompare(b.time)||a.id.localeCompare(b.id)||a.type.localeCompare(b.type));
+ return {asOf:now,items,uncertain};
 }

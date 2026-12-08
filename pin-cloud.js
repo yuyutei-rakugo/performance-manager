@@ -42,6 +42,15 @@ export function createPinClient(endpoint,state,emit){
   }catch{}
  }
  const streams=new Map(),pending=new Map(),attendanceWrites=new Set();
+ const overviewVisible=!!document.getElementById?.('attendance-overview');
+ const overviewWrites=new Set(['attendanceSave','attendanceProxy','planAttendanceSave','planAttendanceSaveChecked','planAttendanceSaveFromLink',
+  'archivePast','backupRestore','memberSave']);
+ let overviewRequest=0,latestOverviewRequest=0,latestOverviewTime=0,completedOverviewWrite=0;
+ function publishOverview(overview,error=false){
+  if(overview)state.attendanceOverview=overview;
+  state.attendanceOverviewError=error;
+  window.dispatchEvent(new Event('attendance-overview-change'));
+ }
  async function call(action,body={},fresh=false){
   const protectedAttendance=/^(attendance|planAttendance)/.test(action)||
    ['archivePast','importLocal','backupRestore'].includes(action)||
@@ -52,10 +61,15 @@ export function createPinClient(endpoint,state,emit){
   const version=epoch;
   const read=!fresh&&['session','read','roster','members'].includes(action),key=JSON.stringify([epoch,action,body]);
   if(read&&pending.has(key))return pending.get(key);
+  const schedule=['events','rehearsals'].includes(body.name);
+  const overviewRead=overviewVisible&&action==='read'&&schedule;
+  const overviewWrite=overviewVisible&&(action==='save'&&schedule||overviewWrites.has(action));
+  const requestId=overviewRead||overviewWrite?++overviewRequest:0;
+  const previousWrite=completedOverviewWrite;
   const request=(async()=>{
    const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),30000);
    try{
-    const response=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action,token,...body}),redirect:'follow',signal:controller.signal});
+    const response=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action,token,...body,...(requestId?{attendanceOverview:true}:{})}),redirect:'follow',signal:controller.signal});
     if(!response.ok)throw Error('共通保存に接続できません。');
     const result=await response.json();
     if(version!==epoch&&action!=='logout')throw Error('ログイン状態が変わりました。');
@@ -65,8 +79,22 @@ export function createPinClient(endpoint,state,emit){
      if(version===epoch&&token&&error.sessionInvalid)signOut();
      throw error;
     }
+    if(requestId){
+     const overview=result.attendanceOverview;
+     const timestamp=overview?.asOf;
+     if(overviewWrite)completedOverviewWrite++;
+     // No response that started before a confirmed answer can replace that answer.
+     if(Number.isFinite(timestamp)&&Array.isArray(overview.items)&&
+        (overviewWrite||previousWrite===completedOverviewWrite)&&
+        (timestamp>latestOverviewTime||timestamp===latestOverviewTime&&requestId>latestOverviewRequest)){
+      latestOverviewTime=timestamp;latestOverviewRequest=requestId;
+      publishOverview(overview);
+     }else if(result.attendanceOverviewUnavailable&&requestId>latestOverviewRequest)publishOverview(undefined,true);
+    }
     return result;
    }catch(error){
+    if(overviewRead&&version===epoch&&requestId>latestOverviewRequest&&previousWrite===completedOverviewWrite)
+     publishOverview(undefined,true);
     if(error.name==='AbortError')throw Error('接続に時間がかかっています。接続を確認して再度お試しください。');
     throw error;
    }finally{clearTimeout(timeout)}
@@ -85,8 +113,8 @@ export function createPinClient(endpoint,state,emit){
  function rememberMember(member){
   try{sessionStorage.setItem(identityKey,JSON.stringify({token,endpoint,member,checkedAt:Date.now()}))}catch{}
  }
- function clear(){try{sessionStorage.removeItem(identityKey);sessionStorage.removeItem(viewKey)}catch{}views.clear();epoch++;rosterRequest=null;for(const entry of streams.values()){stopTimer(entry);entry.closed=true}streams.clear();pending.clear();attendanceWrites.clear()}
- function identity(member){state.connectionIssue=null;state.user=member?{uid:member.id,email:member.name}:null;state.stageName=member?.name||null;state.role=member?.role||null;state.owner=!!member?.owner;state.attendanceProxy=member?.attendanceProxy===true;state.mealAttendanceRevision=member?.mealAttendanceRevision;state.mealAttendance=member?.mealAttendance===true&&member.mealAttendanceRevision===2;state.ready=true;state.message=member?'共通保存：'+member.name+'（'+({admin:'管理者',editor:'編集可',viewer:'会員'}[member.role])+'）':'登録名と4桁の暗証番号でログインしてください。';emit()}
+ function clear(){state.attendanceOverview=null;state.attendanceOverviewError=false;latestOverviewTime=0;latestOverviewRequest=0;completedOverviewWrite=0;try{sessionStorage.removeItem(identityKey);sessionStorage.removeItem(viewKey)}catch{}views.clear();epoch++;rosterRequest=null;for(const entry of streams.values()){stopTimer(entry);entry.closed=true}streams.clear();pending.clear();attendanceWrites.clear()}
+ function identity(member){state.connectionIssue=null;state.user=member?{uid:member.id,email:member.name}:null;state.stageName=member?.name||null;state.role=member?.role||null;state.owner=!!member?.owner;state.attendanceProxy=member?.attendanceProxy===true;state.attendanceReminderRevision=member?.attendanceReminderRevision;state.mealAttendanceRevision=member?.mealAttendanceRevision;state.mealAttendance=member?.mealAttendance===true&&member.mealAttendanceRevision===2;state.ready=true;state.message=member?'共通保存：'+member.name+'（'+({admin:'管理者',editor:'編集可',viewer:'会員'}[member.role])+'）':'登録名と4桁の暗証番号でログインしてください。';emit()}
  function signOut(){
   if(readStorage(localStorage)===token)removeStorage(localStorage);
   if(readStorage(sessionStorage)===token)removeStorage(sessionStorage);
@@ -155,7 +183,7 @@ export function createPinClient(endpoint,state,emit){
   }
   if(action==='attendanceRead'){
    if(entry.inFlight){entry.version++;entry.again=true}else load(entry);
-  }else if(action==='read'&&reloadViews.delete(args.name))load(entry);
+  }else if(action==='read'&&(reloadViews.delete(args.name)||overviewVisible&&!overviewRequest&&['events','rehearsals'].includes(args.name)))load(entry);
   else refreshIfStale(entry,now);
   return()=>{entry.subscribers.delete(subscriber);if(!entry.subscribers.size)stopTimer(entry)};
  }
