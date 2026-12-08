@@ -119,7 +119,7 @@ export function mountAccount(){
  <div class="settings-actions">
   <button type="button" class="secondary" data-install>ホーム画面に追加</button>
   <button type="button" class="secondary" data-share>LINEで共有</button>
-  <a class="secondary" id="settings-admin" href="./admin.html?v=20261208-attendance-review" hidden>管理者ページ</a>
+  <a class="secondary" id="settings-admin" href="./admin.html?v=20261208-work-followup" hidden>管理者ページ</a>
   <button type="button" class="secondary" id="cloud-logout" hidden>ログアウト</button>
  </div>
  <section data-push-settings hidden><h3>公演の通知を受け取る</h3><p>下のボタンを押し、確認画面で「許可」を選んでください。登録後にテスト通知を送ります。通知を押して開いた日時と高座名は、設定確認のため管理者に表示されます。</p><button type="button" class="secondary" data-push-toggle>通知を受け取る</button> <button type="button" class="secondary" data-push-test hidden>テスト通知を送る</button><p role="status"></p></section>
@@ -215,14 +215,24 @@ export function mountAccount(){
    reportLine(devices,'p','端末への到達は端末の通知欄で確認してください。');
    if(!result.devices?.length)return;
    const details=document.createElement('details');
-   reportLine(details,'summary','会員ごとの登録・テスト結果');
+   reportLine(details,'summary','会員・端末別の登録とテスト結果');
    const list=document.createElement('ul');
    list.className='settings-report-list';
+   const totals=new Map(),numbers=new Map();
    for(const device of result.devices){
+    if(device.registered)totals.set(device.name,(totals.get(device.name)||0)+1);
+   }
+   for(const device of result.devices){
+    let name=device.name;
+    if(device.registered&&totals.get(name)>1){
+     const number=(numbers.get(name)||0)+1;
+     numbers.set(name,number);
+     name+=`（端末 ${number}）`;
+    }
     const row=document.createElement('li');
-    reportLine(row,'strong',device.name+' ・ '+(device.registered?'登録済み':'未登録'));
+    reportLine(row,'strong',name+' ・ '+(device.registered?'登録済み':'未登録'));
     reportLine(row,'span',device.testAt?(device.accepted?'テスト受付済み':'テスト受付未確認')+' '+reportTime(device.testAt):'テスト未実施');
-    reportLine(row,'span',device.openedAt?'開封 '+reportTime(device.openedAt):'開封未確認');
+    reportLine(row,'span','テスト通知の開封 '+(device.openedAt?reportTime(device.openedAt):'未確認'));
     list.append(row);
    }
    details.append(list);

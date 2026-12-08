@@ -1,5 +1,5 @@
-import {cloud} from './cloud.js?v=20261208-attendance-review';
-import {attendanceLink} from './attendance-link.js?v=20261208-adoption3';
+import {cloud} from './cloud.js?v=20261208-work-followup';
+import {attendanceLink} from './attendance-link.js?v=20261208-work-followup';
 
 const panel=document.getElementById('attendance-overview');
 if(panel){
@@ -25,18 +25,38 @@ if(panel){
  panel.append(details,notice);
 
  const labels={unanswered:'未回答',tentative:'未定'};
- let lastView='',lastMember;
+ const expansionKey='yuitei.attendance-overview.expanded:'+new URL('.',location.href).pathname;
+ let lastView='',lastMember,wantsExpanded=false;
+ summary.addEventListener('click',()=>{
+  if(!lastMember)return;
+  wantsExpanded=!details.open;
+  try{
+   if(wantsExpanded)sessionStorage.setItem(expansionKey,lastMember);
+   else sessionStorage.removeItem(expansionKey);
+  }catch{}
+ });
  function render(){
   const state=cloud.state;
-  const {items=[],tentativeItems=[],uncertain=false}=state.attendanceOverview||{};
+  const {items=[],tentativeItems,uncertain=false}=state.attendanceOverview||{};
+  const hasTentativeCount=Array.isArray(tentativeItems);
   const error=state.attendanceOverviewError&&(state.attendanceOverview||state.mealAttendance);
-  const key=JSON.stringify([state.user?.uid,state.role,items,tentativeItems,uncertain,!!error]);
+  const signedOut=state.ready&&!state.user&&!state.connectionIssue;
+  const key=JSON.stringify([state.user?.uid,state.role,signedOut,items,tentativeItems,uncertain,!!error]);
   if(key===lastView)return;
   lastView=key;
-  if(lastMember!==state.user?.uid||!state.role)details.open=false;
-  lastMember=state.user?.uid;
+  const member=state.role?state.user?.uid:undefined;
+  if(member!==lastMember||signedOut){
+   lastMember=member;
+   wantsExpanded=false;
+   try{
+    const stored=sessionStorage.getItem(expansionKey);
+    wantsExpanded=!!member&&stored===member;
+    if(stored&&(member||signedOut)&&!wantsExpanded)
+     sessionStorage.removeItem(expansionKey);
+   }catch{}
+  }
 
-  const plans=[...items,...tentativeItems].sort((a,b)=>a.date.localeCompare(b.date)||
+  const plans=[...items,...(hasTentativeCount?tentativeItems:[])].sort((a,b)=>a.date.localeCompare(b.date)||
    (a.time||'').localeCompare(b.time||'')||a.id.localeCompare(b.id)||a.type.localeCompare(b.type));
   const counts={unanswered:0,tentative:0};
   const rows=[];
@@ -65,12 +85,13 @@ if(panel){
    rows.push(row);
   }
   details.hidden=!rows.length;
-  if(details.hidden)details.open=false;
+  details.open=!!member&&!details.hidden&&wantsExpanded;
   notice.hidden=!error&&!uncertain;
   panel.hidden=!state.role||(details.hidden&&notice.hidden);
   summary.textContent='出欠の確認';
   const total=element('span','');
-  total.append(element('span',`未回答 ${counts.unanswered}件`),element('span',`未定 ${counts.tentative}件`));
+  total.append(element('span',`未回答 ${counts.unanswered}件`));
+  if(hasTentativeCount)total.append(element('span',`未定 ${counts.tentative}件`));
   summary.append(total);
   list.replaceChildren(...rows);
   if(activeLink&&!panel.hidden&&!details.hidden)(replacement||summary).focus({preventScroll:true});

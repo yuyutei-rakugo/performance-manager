@@ -24,13 +24,24 @@ async function main(){
     await page.addInitScript(()=>localStorage.setItem('yuitei.session','overview-fixture'));
     await page.route('**/cloud-config.json',route=>route.fulfill({json:{enabled:true,provider:'apps-script',endpoint}}));
     let lastStamp=0,failSave=true,delayRead,releaseRead,oldReadStarted;
-    const own={mealStatus:'未回答',comment:''};
-    const overview=()=>({asOf:++lastStamp,items:[
-     {...practice,type:'rehearsal',fields:[field('practice','稽古','answered'),field('meal','食事会')]},
-     ...(own.mealStatus==='未回答'?[{...event,type:'event',fields:[field('meal','打ち上げ')]}]:[])
-    ],tentativeItems:own.mealStatus==='未定'?[{...event,type:'event',fields:[field('meal','打ち上げ','tentative')]}]:[]});
+    let legacy=false;
+    const answers={
+     [event.id]:{mealStatus:'未回答',comment:''},
+     [practice.id]:{status:'出席',mealStatus:'未回答',comment:''},
+    };
+    const plans=[
+     {...practice,type:'rehearsal',label:'食事会'},
+     {...event,type:'event',label:'打ち上げ'},
+    ];
+    const overview=()=>{
+     const matching=(value,state)=>plans.filter(plan=>answers[plan.id].mealStatus===value)
+      .map(plan=>({...plan,fields:[field('meal',plan.label,state)]}));
+     return {asOf:++lastStamp,items:matching('未回答','unanswered'),
+      ...(legacy?{}:{tentativeItems:matching('未定','tentative')})};
+    };
     await page.route(endpoint,async route=>{
      const req=route.request().postDataJSON();
+     const own=answers[req.id];
      const send=data=>route.fulfill({headers:{'access-control-allow-origin':'*'},json:{ok:true,...data}});
      switch(req.action){
       case 'session':return send({member:{id:'fixture',name:'模擬会員',role:'viewer',mealAttendance:true,mealAttendanceRevision:2}});
@@ -97,6 +108,38 @@ async function main(){
      await summary.getByText('未回答 1件').waitFor();
      assert.equal(await panel.getByRole('link',{name:/打ち上げ/}).count(),0);
      assert.equal(await panel.locator('details').evaluate(node=>node.open),true);
+     answers[event.id].mealStatus='未定';
+     legacy=true;
+     await page.reload();
+     await summary.getByText('未回答 1件').waitFor();
+     assert.equal(await summary.getByText(/未定/).count(),0);
+     assert(await panel.getByRole('link',{name:/食事会 未回答/}).isVisible());
+     await page.screenshot({path:'test-artifacts/legacy-overview-320.png'});
+
+     answers[event.id].mealStatus='未回答';
+     legacy=false;
+     await page.reload();
+     await summary.getByText('未定 0件').waitFor();
+     await panel.getByRole('link',{name:/食事会 未回答/}).click();
+     await page.waitForURL('**/rehearsals.html?attendance=practice-meal');
+     await form.locator('[data-field=mealStatus][value=未定]').click();
+     await save.click();
+     await page.locator('.attendance-destination [data-back]').click();
+     assert(await panel.getByRole('link',{name:/食事会 未定/}).isVisible());
+     assert(await summary.evaluate(node=>node===document.activeElement));
+     await panel.getByRole('link',{name:/打ち上げ 未回答/}).click();
+     await page.waitForURL('**/?attendance=event-meal');
+     await form.locator('[data-field=mealStatus][value=欠席]').click();
+     await save.click();
+     await page.locator('.attendance-destination [data-back]').click();
+     assert(await panel.getByRole('link',{name:/食事会 未定/}).isVisible());
+     assert(await summary.evaluate(node=>node===document.activeElement));
+     await summary.getByText('未回答 0件').waitFor();
+     await page.screenshot({path:'test-artifacts/cross-page-overview-320.png'});
+     await summary.click();
+     await page.reload();
+     await summary.getByText('未定 1件').waitFor();
+     assert.equal(await panel.locator('details').getAttribute('open'),null);
     }
     assert.deepEqual(errors,[]);
    }finally{await context.close()}
