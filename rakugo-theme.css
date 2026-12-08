@@ -104,7 +104,7 @@ dialog:has(.editor-bar) .dialog-head{position:static}
 #practice-section[data-editing]~section,#rehearsal-dialog:has(#practice-section[data-editing]) #attendance{display:none}
 .save-recovery:not([hidden]){margin-block:16px;padding:16px;border:1px solid var(--line);background:var(--white);border-radius:10px}
 .save-recovery p{margin:0 0 8px;font-weight:700;overflow-wrap:anywhere}.save-recovery button{margin:0 8px 8px 0;min-height:44px}
-.program-scroll{overflow:auto;margin-top:12px}.program-table{border-collapse:collapse;width:100%;table-layout:fixed;font-size:1rem;line-height:1.6}
+.program-scroll{overflow:auto;margin-top:12px;max-width:100%;min-width:0}.program-table{border-collapse:collapse;width:100%;table-layout:fixed;font-size:1rem;line-height:1.6}
 .program-table th,.program-table td{padding:10px;border:1px solid var(--line);white-space:normal;overflow-wrap:anywhere;text-align:left;vertical-align:top}
 .program-table th{background:var(--navy);color:white}
 .program-order{width:9%}.program-performer{width:24%}.program-duration{width:21%}.program-end{width:20%}
@@ -378,6 +378,20 @@ aside[aria-label="通知からの移動"]:not([hidden]) {
   min-height:44px; margin:0;
 }
 .assignee-options input { width:auto; margin:0; }
+.assignee-options label { overflow-wrap:anywhere; }
+@media screen {
+  .event-program-table { min-width:30em; }
+  .event-program-table .duration-value,.event-program-table :is(th,td):last-child { white-space:nowrap; overflow-wrap:normal; }
+}
+@media screen and (max-width:650px) {
+  dialog .editor-bar:not(.flyer-save-footer) .form-actions { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:6px; }
+  dialog .editor-bar:not(.flyer-save-footer) .form-actions>button { min-width:0; padding:6px; white-space:normal; overflow-wrap:anywhere; }
+  dialog .editor-bar:not(.flyer-save-footer) { padding-block:4px 6px; margin-bottom:10px; }
+}
+@media screen and (max-height:480px) {
+  dialog .editor-bar:not(.flyer-save-footer) { position:static; }
+  dialog:has(.editor-bar) { scroll-padding-block-start:0; }
+}
 .task-options { align-items:center; }
 .task-tools summary { min-height:44px; align-content:center; cursor:pointer; }
 @media(max-height:480px) {
