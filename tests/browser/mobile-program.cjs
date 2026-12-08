@@ -19,7 +19,7 @@ const event={id:'late-event',title,date:'2099-12-21',time:'23:50',venue:'模擬�
 const practice={id:'practice',title:'通常稽古',date:'2099-12-20',time:'14:00',venue:'模擬会場',notes:'',practices:[]};
 const views=baseline?[[320,345,200]]:[
  ...[320,360,390,430].flatMap(w=>[100,200].map(z=>[w,740,z])),
- [740,390,100],[740,390,200],[320,345,100],[320,345,200],
+ [900,740,100],[740,390,100],[740,390,200],[320,345,100],[320,345,200],
 ];
 const dir='test-artifacts/mobile-program';
 async function run(browser,[width,height,zoom]){
@@ -27,6 +27,7 @@ async function run(browser,[width,height,zoom]){
  const context=await browser.newContext({viewport:{width,height},serviceWorkers:'block'});
  try{
   const page=await context.newPage();
+  const cancelLabel=width<=650||height<=480?'取消':'キャンセル';
   page.setDefaultTimeout(6500);
   await page.addInitScript(()=>localStorage.setItem('yuitei.session','fixture'));
   await page.route('**/*',r=>r.request().url().startsWith(root.href)||r.request().url()===endpoint?r.fallback():r.abort());
@@ -123,7 +124,9 @@ async function run(browser,[width,height,zoom]){
    assert.equal(items.events[0].performers[0].minutes,10.5);
    await edit.click();
    await form.locator('[name=venue]').fill('破棄する変更');
-   await form.getByRole('button',{name:'キャンセル'}).click();
+   const cancel=form.getByRole('button',{name:cancelLabel,exact:true});
+   assert.equal(await cancel.innerText(),cancelLabel);
+   await cancel.click();
    await page.getByRole('button',{name:'編集を続ける'}).click();
    assert.equal(await form.locator('[name=venue]').inputValue(),'破棄する変更');
    await detail.getByRole('button',{name:'閉じる',exact:true}).click();
@@ -140,6 +143,8 @@ async function run(browser,[width,height,zoom]){
   await shot('rehearsal-editor');
   if(!baseline){
    await fit(rehearsal);
+   const cancel=rehearsalForm.getByRole('button',{name:cancelLabel,exact:true});
+   assert.equal(await cancel.innerText(),cancelLabel);
    assert((await rehearsalSave.boundingBox()).height<120);
    const venue=rehearsalForm.locator('[name=venue]');
    await venue.click();

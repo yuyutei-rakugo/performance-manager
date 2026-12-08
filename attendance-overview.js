@@ -1,4 +1,4 @@
-import {cloud} from './cloud.js?v=20261208-mobile-program';
+import {cloud} from './cloud.js?v=20261208-cancel-label';
 import {attendanceLink} from './attendance-link.js?v=20261208-adoption3';
 
 const panel=document.getElementById('attendance-overview');

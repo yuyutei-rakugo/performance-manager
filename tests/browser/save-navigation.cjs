@@ -209,14 +209,14 @@ async function main(){
     const savedRehearsal=JSON.stringify(docs.rehearsals);
     await page.locator('#edit-rehearsal-inside').click();
     await rehearsal.locator('[name=venue]').fill('保存しない会場');
-    await rehearsal.getByRole('button',{name:'キャンセル'}).click();
+    await rehearsal.getByRole('button',{name:'取消',exact:true}).click();
     await page.getByRole('button',{name:'編集を続ける'}).click();
     assert.equal(await rehearsal.locator('[name=venue]').inputValue(),'保存しない会場');
-    await rehearsal.getByRole('button',{name:'キャンセル'}).click();
+    await rehearsal.getByRole('button',{name:'取消',exact:true}).click();
     await page.getByRole('button',{name:'変更を破棄する'}).click();
     await page.locator('#rehearsal-dialog #attendance').waitFor();
     await page.locator('#edit-rehearsal-inside').click();
-    await rehearsal.getByRole('button',{name:'キャンセル'}).click();
+    await rehearsal.getByRole('button',{name:'取消',exact:true}).click();
     assert.equal(await page.locator('.discard-dialog[open]').count(),0);
     assert.equal(await page.locator('#rehearsal-form').count(),0);
     assert(!await page.locator('#rehearsal-dialog').getByText('保存しない会場').count());
