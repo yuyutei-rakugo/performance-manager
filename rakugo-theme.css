@@ -314,3 +314,32 @@ aside[aria-label="通知からの移動"]:not([hidden]) {
   background: #fff5d4;
   color: #071d42;
 }
+
+/* Shared form alignment: preserve inline choice controls and semantic colors. */
+.admin-panel label:has(>select),
+.settings-dialog label:has(>select),
+.settings-dialog label:has(>input:not([type=checkbox]):not([type=radio])),
+.dialog-body form label:has(>select):not(.duration-fields label):not(.attendance-list label),
+.admin-panel label:has(>input:not([type=checkbox]):not([type=radio])) {
+  display:grid; gap:8px; min-width:0; margin-block:12px;
+}
+.admin-panel label>select,
+.settings-dialog label>select,
+.settings-dialog label>input:not([type=checkbox]):not([type=radio]),
+.dialog-body form label>select,
+.admin-panel label>input:not([type=checkbox]):not([type=radio]) {
+  display:block; width:100%; min-width:0; max-width:100%; box-sizing:border-box; margin:0;
+}
+.admin-panel .form-actions,.settings-dialog .form-actions,.dialog-body .form-actions {
+  align-items:stretch; gap:10px;
+}
+.admin-panel .form-actions>button,.settings-dialog .form-actions>button {
+  min-height:48px; max-width:100%; white-space:normal; overflow-wrap:anywhere;
+}
+#backup-panel .form-actions>button { flex:1 1 140px; }
+#backup-restore { min-height:48px; max-width:100%; }
+@media(max-width:650px) {
+  .record-filters label:has(>select) {display:grid;gap:8px;min-width:0;}
+  .record-filters label>select {width:100%;min-width:0;max-width:100%;margin:0;}
+  #backup-restore {width:100%;}
+}
