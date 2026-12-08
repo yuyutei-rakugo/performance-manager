@@ -67,19 +67,40 @@ const cloud={state:{role:'viewer',provider:'apps-script'},push:async action=>{ca
  assert.deepEqual(calls.map(c=>c.action),['pushReport']);
  await toggle(report,false);
  await toggle(report,true);
- calls[1].resolve({mode:'members',registered:2,limit:50});
+ calls[1].resolve({mode:'members',registered:3,limit:50,devices:[
+  {name:'模擬会員A',registered:true,testAt:Date.UTC(2026,11,8),accepted:true,openedAt:Date.UTC(2026,11,8)},
+  {name:'模擬会員A',registered:true},
+  {name:'模擬会員B',registered:true},
+  {name:'模擬会員C',registered:false},
+ ]});
  await tick();
  calls[0].resolve({mode:'members',registered:1,limit:50});
  await tick();
- assert.match(report.textContent,/登録端末 2／50台/);
+ assert.match(report.textContent,/登録端末 3／50台/);
+ const details=report.querySelector('[data-push-devices] details');
+ assert.equal(details.querySelector('summary').textContent,'会員・端末別の登録とテスト結果');
+ assert.deepEqual([...details.querySelectorAll('strong')].map(node=>node.textContent),[
+  '模擬会員A（端末 1） ・ 登録済み','模擬会員A（端末 2） ・ 登録済み','模擬会員B ・ 登録済み','模擬会員C ・ 未登録',
+ ]);
+ assert.match(details.textContent,/テスト通知の開封 2026/);
+ assert.match(details.textContent,/テスト通知の開封 未確認/);
  await toggle(usage,true);
  assert.equal(calls[2].action,'usageReport');
- calls[2].resolve({used7:1,used30:1,total:2,rows:[]});
+ calls[2].resolve({used7:1,used30:1,total:2,rows:[{name:'模擬会員A',count7:1,count30:2,days30:2,last:Date.UTC(2026,11,8)}]});
  await tick();
  assert.match(usage.textContent,/50％/);
- vm.runInContext('state.role="viewer";emit()',ctx);
- assert(report.hidden&&usage.hidden);
- assert.equal(usage.querySelector('[role=status]').textContent,'');
+ const usageDetails=usage.querySelector('[data-usage-rows] details');
+ assert(!usageDetails.open);
+ assert.match(usageDetails.textContent,/模擬会員A/);
+ assert.equal(usage.querySelectorAll('[role=status] strong').length,2);
+ for(const role of ['editor','viewer']){
+  vm.runInContext(`state.role="${role}";emit()`,ctx);
+  assert(report.hidden&&usage.hidden);
+  assert.equal(usage.querySelector('[role=status]').textContent,'');
+  await toggle(report,true);
+  assert.equal(calls.length,3);
+  await toggle(report,false);
+ }
  window.close();
  console.log('PASS administrator reports load on opening, refresh, and ignore stale responses');
 })().catch(e=>{console.error(e);process.exitCode=1});

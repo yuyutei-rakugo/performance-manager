@@ -458,7 +458,7 @@ function attendanceGuidancePlanReason_(db,plan,now,context=attendanceGuidanceCon
     plan.type==='event'&&plan.meal.state!=='planned')return 'closed';
  return null;
 }
-function attendanceGuidance_(db,member,plan,now,context){
+function attendanceGuidance_(db,member,plan,now,context,includeTentative=false){
  if(attendanceExcluded_(db,member,plan))return {reason:'ineligible',fields:[]};
  const reason=attendanceGuidancePlanReason_(db,plan,now,context);
  if(reason)return {reason,fields:[]};
@@ -476,7 +476,7 @@ function attendanceGuidance_(db,member,plan,now,context){
  function add(kind,label,field){
   const value=own&&Object.hasOwn(own,field)?own[field]:'未回答';
   const state=ambiguous||corrupt?'unknown':value==='未回答'?'unanswered':
-   ['出席','欠席','未定'].includes(value)?'answered':'unknown';
+   includeTentative&&value==='未定'?'tentative':['出席','欠席','未定'].includes(value)?'answered':'unknown';
   fields.push({kind,label,state});
  }
  if(plan.type==='rehearsal')add('practice','稽古','status');
@@ -486,7 +486,7 @@ function attendanceGuidance_(db,member,plan,now,context){
 function attendanceOverview_(db,member,now){
  const context=attendanceGuidanceContext_(now);
  const lastDate=new Date(Date.parse(context.today+'T00:00:00Z')+14*86400000).toISOString().slice(0,10);
- const items=[];
+ const items=[],tentativeItems=[];
  let uncertain=false;
  for(const [type,collection] of [['rehearsal','rehearsals'],['event','events']]){
   const planned=db.shared[collection]?.items;
@@ -495,13 +495,17 @@ function attendanceOverview_(db,member,now){
    let result;
    try{
     checkId_(item.id);
-    result=attendanceGuidance_(db,member,{item,type,key:type==='event'?'#event:'+item.id:item.id,meal:mealSetting_(item.meal)},now,context);
+    result=attendanceGuidance_(db,member,{item,type,key:type==='event'?'#event:'+item.id:item.id,meal:mealSetting_(item.meal)},now,context,true);
    }catch{uncertain=true;continue}
    if(result.reason==='unknown'||result.fields.some(field=>field.state==='unknown'))uncertain=true;
-   if(item.date>lastDate||!result.fields.some(field=>field.state==='unanswered'))continue;
-   items.push({type,id:item.id,title:item.title||(type==='rehearsal'?'稽古':'公演'),date:item.date,time:typeof item.time==='string'?item.time:'',fields:result.fields});
+   if(item.date>lastDate)continue;
+   const target=result.fields.some(field=>field.state==='unanswered')?items:
+    result.fields.some(field=>field.state==='tentative')?tentativeItems:null;
+   if(!target)continue;
+   target.push({type,id:item.id,title:item.title||(type==='rehearsal'?'稽古':'公演'),date:item.date,time:typeof item.time==='string'?item.time:'',fields:result.fields});
   }
  }
- items.sort((a,b)=>a.date.localeCompare(b.date)||a.time.localeCompare(b.time)||a.id.localeCompare(b.id)||a.type.localeCompare(b.type));
- return {asOf:now,items,uncertain};
+ const bySchedule=(a,b)=>a.date.localeCompare(b.date)||a.time.localeCompare(b.time)||a.id.localeCompare(b.id)||a.type.localeCompare(b.type);
+ // Keep tentative-only plans out of the legacy list so earlier clients still render it correctly.
+ return {asOf:now,items:items.sort(bySchedule),tentativeItems:tentativeItems.sort(bySchedule),uncertain};
 }

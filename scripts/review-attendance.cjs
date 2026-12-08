@@ -199,7 +199,19 @@ async function capture(browser,width,role,engine){
    assert(await page.evaluate(()=>!window.dispatchEvent(new CustomEvent('attendance-before-logout',{cancelable:true,detail:{}}))));
    assert.equal(await manage.locator('select[name=status]').inputValue(),'出席');
 
+   const aligned=()=>manage.locator('form select').evaluateAll(fields=>{
+    const [first,...rest]=fields.map(field=>field.getBoundingClientRect());
+    return rest.every(field=>Math.abs(field.left-first.left)<1&&Math.abs(field.width-first.width)<1);
+   });
+   assert(await aligned(),'Proxy fields should have the same left edge and width');
    if(engine==='chromium')await manage.locator('form').screenshot({path:path.join(out,`${width}-13-proxy.png`)});
+   if(width===320){
+    const enlarged=await page.addStyleTag({content:'html { font-size: 200% !important; }'});
+    assert(await aligned(),'Enlarged proxy fields should stay aligned');
+    assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+    if(engine==='chromium')await manage.locator('form').screenshot({path:path.join(out,'320-13-proxy-200pct.png')});
+    await enlarged.evaluate(node=>node.remove());
+   }
    const proxy=manage.getByRole('button',{name:'代理回答を保存する'});
    proxyGate=new Promise(resolve=>{releaseProxy=resolve});fail=true;
    await proxy.click();

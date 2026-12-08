@@ -1,5 +1,5 @@
 const assert=require('node:assert/strict');
-const {mkdir}=require('node:fs/promises');
+const {mkdir,writeFile}=require('node:fs/promises');
 const {chromium,devices}=require('playwright');
 const base=new URL(process.env.AUDIT_URL||'http://127.0.0.1:8151/');
 assert.equal(base.hostname,'127.0.0.1');
@@ -14,6 +14,7 @@ async function main(){
  const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH});
  try{
   await mkdir('test-artifacts',{recursive:true});
+  const heights=[];
   for(const width of [320,360,390]){
    const context=await browser.newContext({...devices['Pixel 7'],viewport:{width,height:740},serviceWorkers:'block'});
    try{
@@ -23,13 +24,24 @@ async function main(){
     await page.addInitScript(()=>localStorage.setItem('yuitei.session','overview-fixture'));
     await page.route('**/cloud-config.json',route=>route.fulfill({json:{enabled:true,provider:'apps-script',endpoint}}));
     let lastStamp=0,failSave=true,delayRead,releaseRead,oldReadStarted;
-    const own={mealStatus:'未回答',comment:''};
-    const overview=()=>({asOf:++lastStamp,items:[
-     {...practice,type:'rehearsal',fields:[field('practice','稽古','answered'),field('meal','食事会')]},
-     ...(own.mealStatus==='未回答'?[{...event,type:'event',fields:[field('meal','打ち上げ')]}]:[])
-    ]});
+    let legacy=false;
+    const answers={
+     [event.id]:{mealStatus:'未回答',comment:''},
+     [practice.id]:{status:'出席',mealStatus:'未回答',comment:''},
+    };
+    const plans=[
+     {...practice,type:'rehearsal',label:'食事会'},
+     {...event,type:'event',label:'打ち上げ'},
+    ];
+    const overview=()=>{
+     const matching=(value,state)=>plans.filter(plan=>answers[plan.id].mealStatus===value)
+      .map(plan=>({...plan,fields:[field('meal',plan.label,state)]}));
+     return {asOf:++lastStamp,items:matching('未回答','unanswered'),
+      ...(legacy?{}:{tentativeItems:matching('未定','tentative')})};
+    };
     await page.route(endpoint,async route=>{
      const req=route.request().postDataJSON();
+     const own=answers[req.id];
      const send=data=>route.fulfill({headers:{'access-control-allow-origin':'*'},json:{ok:true,...data}});
      switch(req.action){
       case 'session':return send({member:{id:'fixture',name:'模擬会員',role:'viewer',mealAttendance:true,mealAttendanceRevision:2}});
@@ -53,7 +65,8 @@ async function main(){
     await page.goto(base.href);
     const panel=page.locator('#attendance-overview');
     const summary=panel.locator('summary');
-    await summary.getByText('出欠の未回答 2件').waitFor();
+    await summary.getByText('未回答 2件').waitFor();
+    const collapsed=(await panel.boundingBox()).height;
     assert.equal(await panel.locator('details').getAttribute('open'),null);
     assert(await page.locator('main .tabs').isVisible());
     await page.screenshot({path:`test-artifacts/attendance-overview-collapsed-${width}.png`});
@@ -62,35 +75,82 @@ async function main(){
     assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
     await page.screenshot({path:`test-artifacts/attendance-overview-200pct-${width}.png`});
     await page.addStyleTag({content:'html { font-size: 100% !important; }'});
-    assert.equal(await panel.locator('h3').first().textContent(),'12月15日　師匠稽古');
-    assert.equal(await panel.getByRole('link',{name:'食事会の回答を開く'}).getAttribute('href'),new URL('rehearsals.html?attendance=practice-meal',base).href);
+    heights.push({width,collapsed,expanded:(await panel.boundingBox()).height});
+    assert.equal(await panel.locator('strong').first().textContent(),'12/15　師匠稽古');
+    assert.equal(await panel.getByRole('link',{name:'師匠稽古 食事会 未回答'}).getAttribute('href'),new URL('rehearsals.html?attendance=practice-meal',base).href);
     assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
     await page.screenshot({path:`test-artifacts/attendance-overview-${width}.png`});
     if(width===320){
-     await panel.getByRole('link',{name:'打ち上げの回答を開く'}).click();
+     await panel.getByRole('link',{name:'第六回 結友亭落語会 打ち上げ 未回答'}).click();
      const form=page.locator('.attendance-destination notebook-attendance');
      await form.getByRole('button',{name:'回答を保存する'}).waitFor();
      await page.screenshot({path:'test-artifacts/attendance-destination-320.png'});
-     await form.locator('[data-field=mealStatus][value=出席]').click();
+     if(!await panel.locator('details').evaluate(node=>node.open))await summary.click();
+     await form.locator('[data-field=mealStatus][value=未定]').click();
      const save=form.getByRole('button',{name:'回答を保存する'});
      await save.click();
      await form.getByText(/模擬通信失敗/).waitFor();
-     assert(await panel.getByText('出欠の未回答 2件').isVisible());
-     assert.equal(await form.locator('[data-field=mealStatus][value=出席]').getAttribute('aria-pressed'),'true');
+     assert(await summary.getByText('未回答 2件').isVisible());
+     assert.equal(await form.locator('[data-field=mealStatus][value=未定]').getAttribute('aria-pressed'),'true');
+     await save.click();
+     await summary.getByText('未定 1件').waitFor();
+     assert(await panel.getByRole('link',{name:/打ち上げ 未定/}).isVisible());
+     await form.locator('[data-field=mealStatus][value=出席]').click();
      const oldRead=new Promise(resolve=>{oldReadStarted=resolve;delayRead=true});
      await page.clock.fastForward(61000);
      await oldRead;
      await save.click();
-     await panel.getByRole('link',{name:'食事会の回答を開く'}).waitFor();
+     await panel.getByRole('link',{name:'師匠稽古 食事会 未回答'}).waitFor();
      const oldResponse=page.waitForResponse(response=>response.url()===endpoint&&response.request().postDataJSON().action==='read');
      releaseRead();
      await oldResponse;
      await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
-     assert.equal(await panel.getByRole('link',{name:'打ち上げの回答を開く'}).count(),0);
+     await summary.getByText('未回答 1件').waitFor();
+     assert.equal(await panel.getByRole('link',{name:/打ち上げ/}).count(),0);
+     assert.equal(await panel.locator('details').evaluate(node=>node.open),true);
+     answers[event.id].mealStatus='未定';
+     legacy=true;
+     await page.reload();
+     await summary.getByText('未回答 1件').waitFor();
+     assert.equal(await summary.getByText(/未定/).count(),0);
+     assert(await panel.getByRole('link',{name:/食事会 未回答/}).isVisible());
+     await page.screenshot({path:'test-artifacts/legacy-overview-320.png'});
+
+     answers[event.id].mealStatus='未回答';
+     legacy=false;
+     await page.reload();
+     await summary.getByText('未定 0件').waitFor();
+     await panel.getByRole('link',{name:/食事会 未回答/}).click();
+     await page.waitForURL('**/rehearsals.html?attendance=practice-meal');
+     await form.locator('[data-field=mealStatus][value=未定]').click();
+     await save.click();
+     await page.locator('.attendance-destination [data-back]').click();
+     assert(await panel.getByRole('link',{name:/食事会 未定/}).isVisible());
+     assert(await summary.evaluate(node=>node===document.activeElement));
+     await panel.getByRole('link',{name:/打ち上げ 未回答/}).click();
+     await page.waitForURL('**/?attendance=event-meal');
+     await form.locator('[data-field=mealStatus][value=欠席]').click();
+     await save.click();
+     await page.locator('.attendance-destination [data-back]').click();
+     assert(await panel.getByRole('link',{name:/食事会 未定/}).isVisible());
+     assert(await summary.evaluate(node=>node===document.activeElement));
+     await summary.getByText('未回答 0件').waitFor();
+     await page.screenshot({path:'test-artifacts/cross-page-overview-320.png'});
+     await summary.click();
+     await page.reload();
+     const direct=panel.getByRole('link',{name:/食事会 未定/});
+     await direct.waitFor();
+     assert.equal(await summary.isVisible(),false);
+     assert((await direct.boundingBox()).height>=44);
+     await page.screenshot({path:'test-artifacts/single-attendance-overview-320.png'});
+     await direct.click();
+     await page.waitForURL('**/rehearsals.html?attendance=practice-meal');
+     await form.locator('[data-submit]').waitFor();
     }
     assert.deepEqual(errors,[]);
    }finally{await context.close()}
   }
+  await writeFile('test-artifacts/attendance-overview-heights.json',JSON.stringify(heights,null,2)+'\n');
  }finally{await browser.close()}
  console.log('PASS attendance overview, save failure, stale response and mobile 320/360/390px');
 }

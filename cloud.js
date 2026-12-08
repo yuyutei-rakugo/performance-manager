@@ -119,12 +119,12 @@ export function mountAccount(){
  <div class="settings-actions">
   <button type="button" class="secondary" data-install>ホーム画面に追加</button>
   <button type="button" class="secondary" data-share>LINEで共有</button>
-  <a class="secondary" id="settings-admin" href="./admin.html?v=20261207-pr80final" hidden>管理者ページ</a>
+  <a class="secondary" id="settings-admin" href="./admin.html?v=20261208-integrated-review" hidden>管理者ページ</a>
   <button type="button" class="secondary" id="cloud-logout" hidden>ログアウト</button>
  </div>
  <section data-push-settings hidden><h3>公演の通知を受け取る</h3><p>下のボタンを押し、確認画面で「許可」を選んでください。登録後にテスト通知を送ります。通知を押して開いた日時と高座名は、設定確認のため管理者に表示されます。</p><button type="button" class="secondary" data-push-toggle>通知を受け取る</button> <button type="button" class="secondary" data-push-test hidden>テスト通知を送る</button><p role="status"></p></section>
  <details id="push-report" hidden><summary>通知の配信状況</summary><p role="status"></p><div data-push-devices></div></details>
- <details id="usage-report" hidden><summary>利用状況</summary><p role="status"></p><div data-usage-rows></div></details>
+ <details id="usage-report" hidden><summary>利用状況</summary><p class="usage-report-summary" role="status"></p><div data-usage-rows></div></details>
  <details class="quick-help"><summary>帳面の使い方</summary>
  <h3>予定を見る・出欠を答える</h3><p>「公演一覧」「稽古出欠」「稽古・公演記録」で切り替えます。稽古は「出欠・詳細」から自分の回答を選び、登録できた表示を確認してください。</p>
  <h3>編集と保存</h3><p>編集担当・管理者は「編集する」を押し、「変更を保存する」で確定します。「キャンセル」は変更を保存しません。保存できなかった場合は入力を残して再試行できます。</p>
@@ -195,33 +195,72 @@ export function mountAccount(){
    panel.hidden=!account;
   };
  }
+ const reportLine=(parent,tag,text)=>{
+  const line=document.createElement(tag);
+  line.textContent=text;
+  parent.append(line);
+  return line;
+ };
+ const reportTime=value=>new Date(value).toLocaleString('ja-JP',{timeZone:'Asia/Tokyo'});
  const showReport=mountReport('#push-report','pushReport','[data-push-devices]',
   '確認できませんでした。閉じてから開き直してください。',(result,reportStatus,devices)=>{
    const mode={off:'停止',pilot:'管理者テスト',members:'会員向け'}[result.mode];
-   const time=value=>new Date(value).toLocaleString('ja-JP',{timeZone:'Asia/Tokyo'});
    const run=result.lastRun, test=result.lastTest;
-   reportStatus.textContent=[
-    mode+'。登録端末 '+result.registered+'／'+result.limit+'台。',
-    run?'定期配信 '+time(run.at)+'。受付 '+run.accepted+'件、再試行予定 '+run.retry+'件、失敗 '+run.failed+'件、失効 '+run.expired+'件。':'定期配信の記録はまだありません。',
-    test?'テスト '+time(test.at)+'。'+(test.accepted?'通知サービスが受付。':'通知サービスの受付を確認できませんでした。'):'',
-    '端末に届いたかは、端末の通知欄で確認してください。',
-   ].filter(Boolean).join(' ');
-   for(const device of result.devices||[]){
-    const row=document.createElement('p');
-    row.textContent=device.name+'：'+(device.registered?'登録済み':'未登録')+'／'+(device.testAt?(device.accepted?'テスト受付済み':'テスト受付未確認')+' '+time(device.testAt):'テスト未実施')+'／'+(device.openedAt?'通知を開いた日時 '+time(device.openedAt):'開封未確認');
-    devices.append(row);
+   reportStatus.textContent=mode+' ・ 登録端末 '+result.registered+'／'+result.limit+'台';
+   if(run){
+    reportLine(devices,'p','定期配信　'+reportTime(run.at));
+    reportLine(devices,'p',`通知サービス受付 ${run.accepted}件 ／ 再試行予定 ${run.retry}件 ／ 失敗 ${run.failed}件 ／ 失効 ${run.expired}件`);
+   }else reportLine(devices,'p','定期配信の記録はまだありません。');
+   if(test)reportLine(devices,'p','最終テスト　'+reportTime(test.at)+' ・ '+(test.accepted?'通知サービス受付済み':'通知サービス受付未確認'));
+   reportLine(devices,'p','端末への到達は端末の通知欄で確認してください。');
+   if(!result.devices?.length)return;
+   const details=document.createElement('details');
+   reportLine(details,'summary','会員・端末別の登録とテスト結果');
+   const list=document.createElement('ul');
+   list.className='settings-report-list';
+   const totals=new Map(),numbers=new Map();
+   for(const device of result.devices){
+    if(device.registered)totals.set(device.name,(totals.get(device.name)||0)+1);
    }
+   for(const device of result.devices){
+    let name=device.name;
+    if(device.registered&&totals.get(name)>1){
+     const number=(numbers.get(name)||0)+1;
+     numbers.set(name,number);
+     name+=`（端末 ${number}）`;
+    }
+    const row=document.createElement('li');
+    reportLine(row,'strong',name+' ・ '+(device.registered?'登録済み':'未登録'));
+    reportLine(row,'span',device.testAt?(device.accepted?'テスト受付済み':'テスト受付未確認')+' '+reportTime(device.testAt):'テスト未実施');
+    reportLine(row,'span','テスト通知の開封 '+(device.openedAt?reportTime(device.openedAt):'未確認'));
+    list.append(row);
+   }
+   details.append(list);
+   devices.append(details);
  });
  const showUsage=mountReport('#usage-report','usageReport','[data-usage-rows]',
   '利用状況を取得できませんでした。閉じてから開き直してください。',(result,usageStatus,usageRows)=>{
    const rate=count=>result.total?Math.round(count/result.total*100)+'％':'—';
-   usageStatus.textContent='過去7日 '+result.used7+'／'+result.total+'人（'+rate(result.used7)+'）・過去30日 '+result.used30+'／'+result.total+'人（'+rate(result.used30)+'）';
-   for(const row of result.rows){
-    const item=document.createElement('p');
-    const last=row.last?new Date(row.last).toLocaleString('ja-JP',{timeZone:'Asia/Tokyo'}):'記録なし';
-    item.textContent=row.name+'　7日間 '+row.count7+'回／30日間 '+row.count30+'回（'+row.days30+'日利用）　最終利用 '+last;
-    usageRows.append(item);
+   usageStatus.replaceChildren();
+   for(const [period,count] of [['過去7日',result.used7],['過去30日',result.used30]]){
+    const group=reportLine(usageStatus,'span','');
+    reportLine(group,'span',period);
+    reportLine(group,'strong',count+'／'+result.total+'人（'+rate(count)+'）');
    }
+   if(!result.rows.length)return;
+   const details=document.createElement('details');
+   reportLine(details,'summary','会員別の利用回数・最終利用');
+   const list=document.createElement('ul');
+   list.className='settings-report-list';
+   for(const row of result.rows){
+    const item=document.createElement('li');
+    reportLine(item,'strong',row.name);
+    reportLine(item,'span',`7日 ${row.count7}回 ／ 30日 ${row.count30}回（${row.days30}日利用）`);
+    reportLine(item,'span',row.last?'最終利用 '+reportTime(row.last):'利用記録なし');
+    list.append(item);
+   }
+   details.append(list);
+   usageRows.append(details);
  });
  cloud.onState(s=>{
   const administrator=s.role==='admin';
