@@ -57,8 +57,12 @@ const cloud={state:{role:'viewer',provider:'apps-script'},push:async action=>{ca
  const d=window.document;
  d.querySelector('#settings-open').click();
  const report=d.querySelector('#push-report'),usage=d.querySelector('#usage-report');
- const tick=()=>new Promise(r=>setTimeout(r,15));
- const toggle=async(panel,open)=>{panel.open=open;await tick()};
+ const tick=()=>new Promise(resolve=>setImmediate(resolve));
+ const toggle=(panel,open)=>new Promise((resolve,reject)=>{
+  const timeout=setTimeout(()=>reject(Error("Expected details toggle")),2000);
+  panel.addEventListener("toggle",()=>{clearTimeout(timeout);resolve()},{once:true});
+  panel.open=open;
+ });
  assert.equal(calls.length,0);
  assert.equal(report.querySelector('button'),null);
  assert.equal(usage.querySelector('button'),null);
@@ -74,9 +78,11 @@ const cloud={state:{role:'viewer',provider:'apps-script'},push:async action=>{ca
  assert.match(report.textContent,/登録端末 2／50台/);
  await toggle(usage,true);
  assert.equal(calls[2].action,'usageReport');
- calls[2].resolve({used7:1,used30:1,total:2,rows:[]});
+ calls[2].resolve({used7:1,used30:1,total:2,rows:[{name:"模擬会員",count7:1,count30:2,days30:2}]});
  await tick();
  assert.match(usage.textContent,/50％/);
+ assert.equal(usage.querySelector("details").open,false);
+ assert.match(usage.querySelector("details").textContent,/模擬会員/);
  vm.runInContext('state.role="viewer";emit()',ctx);
  assert(report.hidden&&usage.hidden);
  assert.equal(usage.querySelector('[role=status]').textContent,'');

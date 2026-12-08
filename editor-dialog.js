@@ -19,7 +19,10 @@ export function startEditor(dialog,form){
  if(status&&!status.textContent){status.hidden=false;status.dataset.savePhase='ready';status.textContent='編集中'}
  const actions=form.querySelector('.editor-bar .form-actions');
  if(actions){for(const button of actions.querySelectorAll('button')){
-  if(button.type==='submit'){button.textContent=button.dataset.saveLabel||'変更を保存する';button.classList.add('primary')}
+  if(button.type==='submit'){
+   (button.querySelector('.editor-action-label')||button).textContent=button.dataset.saveLabel||'変更を保存する';
+   button.classList.add('primary');
+  }
   else if(button.textContent.trim()==='キャンセル')button.classList.add('secondary');
  }}
  return editor;
@@ -37,7 +40,12 @@ export function editorState(form,message,pending=false){
  const feedback=form.querySelector('[data-save-feedback]');
  if(feedback)feedback.textContent=message;
  const status=form.querySelector('[data-editor-status]');
- if(status){status.textContent=message;status.hidden=!message;status.dataset.savePhase=pending?'pending':/できません|失敗|確認してください|更新されています/.test(message)?'error':/保存しました/.test(message)?'saved':'ready'}
+ if(status){
+  status.textContent=message;status.hidden=!message;
+  status.dataset.savePhase=pending?'pending':/できません|失敗|確認してください|更新されています/.test(message)?'error':/保存しました/.test(message)?'saved':'ready';
+  if(status.dataset.savePhase==='error'&&form.classList.contains('schedule-editor')&&window.matchMedia?.('(max-width:650px), (max-height:480px)').matches)
+   status.scrollIntoView({block:'start'});
+ }
 }
 
 export function finishEditor(dialog){

@@ -275,40 +275,71 @@ notebook-attendance .attendance-feedback{margin:3px 0;line-height:1.35;font-size
  notebook-attendance .rsvp-buttons{gap:5px}
 }
 
+.hero-title-word { white-space: nowrap; }
+
 .attendance-overview {
-  margin-block: 0.75rem;
-  padding: 0.9rem;
-  border: 1px solid #cbb674;
+  margin-block: 0.5rem;
+  padding-inline: 0.65rem;
+  border: 1px solid #c9d3e0;
   border-radius: 0.75rem;
-  background: #fff5d4;
+  background: #f6f8fb;
   color: #071d42;
   overflow-wrap: anywhere;
 }
-.attendance-overview h2 { margin: 0 0 0.45rem; font-size: 1.2rem; }
-.attendance-overview h3 { margin: 0 0 0.35rem; font-size: 1.05rem; }
-.attendance-overview p { margin: 0.25rem 0; }
-.attendance-overview ul { list-style: none; padding: 0; margin: 0; }
-.attendance-overview li { border-top: 1px solid #d9c78f; padding-top: 0.65rem; margin-top: 0.65rem; }
-.attendance-overview .secondary {
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-  max-width: 100%;
-  margin-top: 0.4rem;
-  white-space: normal;
-}
 .attendance-overview summary {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0 0.45em;
   min-height: 44px;
-  align-content: center;
+  padding-block: 0.2em;
   font-weight: 700;
   cursor: pointer;
 }
-.attendance-overview ul > li:first-child {
-  border-top: 0;
-  margin-top: 0;
-  padding-top: 0;
+.attendance-overview summary::before { content: "▾"; }
+.attendance-overview details[open] > summary::before { content: "▴"; }
+.attendance-overview summary > span,
+.attendance-overview-statuses {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0 0.55em;
+  font-size: 0.9em;
+  font-weight: 400;
 }
-.attendance-overview details[open] > ul { margin-top: 0.5rem; }
+.attendance-overview ul { list-style: none; padding: 0; margin: 0; }
+.attendance-overview > ul li { border-top: 0; }
+.usage-report-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55em;
+}
+.usage-report-summary > span {
+  display: grid;
+  flex: 1 1 9em;
+  gap: 0.2em;
+  min-width: 0;
+  padding: 0.55em 0.65em;
+  border: 1px solid var(--line);
+  border-radius: 0.55rem;
+  overflow-wrap: anywhere;
+}
+.attendance-overview li { border-top: 1px solid #dbe2eb; }
+.attendance-overview li > a {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0.35em 0.2em;
+  line-height: 1.35;
+  color: inherit;
+  text-decoration: none;
+}
+.attendance-overview li > a strong { text-decoration: underline; text-underline-offset: 0.16em; }
+.attendance-overview-statuses { color: #455365; }
+.attendance-overview-statuses [data-response-state="tentative"] { color: #754b13; }
+.attendance-overview-notice { padding-block: 0.4rem; }
+.attendance-overview-notice p { margin: 0; }
+.attendance-overview-notice button { min-height: 44px; }
 aside[aria-label="通知からの移動"]:not([hidden]) {
   padding: 0.75rem;
   margin-block: 0.5rem;
@@ -336,6 +367,12 @@ aside[aria-label="通知からの移動"]:not([hidden]) {
 }
 .admin-panel .form-actions>button,.settings-dialog .form-actions>button {
   min-height:48px; max-width:100%; white-space:normal; overflow-wrap:anywhere;
+}
+#backup-panel > summary, #migration-panel > summary {
+  min-height: 44px;
+  align-content: center;
+  cursor: pointer;
+  font-weight: 700;
 }
 #backup-panel .form-actions>button { flex:1 1 140px; }
 #backup-restore { min-height:48px; max-width:100%; }
@@ -388,4 +425,43 @@ aside[aria-label="通知からの移動"]:not([hidden]) {
 .task-tools summary { min-height:44px; align-content:center; cursor:pointer; }
 @media(max-height:480px) {
   dialog .editor-bar { padding-block:4px 6px; margin-bottom:10px; }
+}
+
+.editor-short-label,.program-mobile-label{display:none}
+@media screen and (max-width:650px), screen and (max-height:480px) {
+  :is(#event-dialog,#rehearsal-dialog) .dialog-head{position:static}
+  dialog:has(.schedule-editor){scroll-padding-block-start:calc(1.5rem + 20px)}
+  .schedule-editor .editor-bar{display:contents}
+  .schedule-editor .editor-bar .form-actions{
+    position:sticky;top:0;z-index:2;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));
+    gap:8px;padding:4px 0 6px;background:var(--white);border-bottom:1px solid var(--line);
+  }
+  .schedule-editor .editor-bar .form-actions button{padding:4px 6px;min-width:0}
+  .schedule-editor .editor-action-label{display:none}
+  .schedule-editor .editor-short-label{display:inline}
+  .schedule-editor [data-editor-status]{margin-block:8px 12px}
+}
+@media screen {
+  .event-program-layout{container: event-program / inline-size}
+  @container event-program (max-width:31rem) {
+    .event-program-table,.event-program-table tbody{display:block}
+    .event-program-table colgroup{display:none}
+    .event-program-table thead{
+      position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);
+    }
+    .event-program-table tbody tr{
+      display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.35em .75em;
+      margin-block-end:.75em;padding:.7em;border:1px solid var(--line);border-radius:10px;
+    }
+    .event-program-table tbody td{min-width:0;border:0;padding:0;text-align:left;word-break:normal}
+    .event-program-table tbody td:nth-child(-n+3){grid-column:1 / -1}
+    .event-program-table tbody td:first-child{font-weight:700;color:var(--navy)}
+    .event-program-table tbody td:first-child::before{content:"出演順 "}
+    .event-program-table tbody td:nth-child(2){font-weight:700;color:var(--navy)}
+    .event-program-table tbody td:nth-child(n+4){border-top:1px solid var(--line);padding-top:.4em;text-align:left}
+    .program-mobile-label{display:block;color:var(--muted);font-size:.9em;font-weight:600}
+  }
+  @container event-program (max-width:14rem) {
+    .event-program-table tbody td{grid-column:1 / -1}
+  }
 }

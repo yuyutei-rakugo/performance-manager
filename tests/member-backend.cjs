@@ -888,7 +888,7 @@ if(!process.env.REVIEW_CASE){
  const before=read();
  assert.equal(before.uncertain,true);
  assert.deepEqual(before.items.map(row=>row.id),['guidance-practice','guidance-meal']);
- assert.deepEqual(before.items[0].fields.map(row=>row.state),['answered','unanswered']);
+ assert.deepEqual(before.items[0].fields.map(row=>row.state),['tentative','unanswered']);
  assert.deepEqual(before.items[1].fields.map(row=>row.kind),['meal']);
  assert(!JSON.stringify(before).includes(actor.name));
  const link=id=>call('planAttendanceRead',{token:usageViewer.token,type:'rehearsal',id,deepLink:true});
@@ -904,6 +904,11 @@ if(!process.env.REVIEW_CASE){
   expected:{mealStatus:'未回答'},mealStatus:'欠席',attendanceOverview:true});
  assert(save.ok,save.error);
  assert.deepEqual(save.attendanceOverview.items.map(row=>row.id),['guidance-meal']);
+ assert.deepEqual(save.attendanceOverview.tentativeItems.map(row=>row.id),['guidance-practice']);
+ const resolved=call('planAttendanceSaveChecked',{token:usageViewer.token,type:'rehearsal',id:'guidance-practice',
+  expected:{status:'未定'},status:'出席',attendanceOverview:true});
+ assert(resolved.ok,resolved.error);
+ assert.deepEqual(resolved.attendanceOverview.tentativeItems,[]);
  const rejected=call('planAttendanceSaveChecked',{token:usageViewer.token,type:'rehearsal',id:'guidance-practice',
   expected:{mealStatus:'未回答'},mealStatus:'出席',attendanceOverview:true});
  assert(!rejected.ok);
@@ -911,4 +916,27 @@ if(!process.env.REVIEW_CASE){
  assert.deepEqual(read().items.map(row=>row.id),['guidance-meal']);
  files[properties.DB_FILE_ID]=prior;
  console.log('PASS shared attendance guidance, proxy/undecided, legacy matching, access and committed-only refresh');
+}
+
+{
+ const formatDate=sandbox.Utilities.formatDate;
+ sandbox.Utilities.formatDate=date=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Tokyo'}).format(date);
+ try{
+  const member={id:'boundary',name:'境界試験',active:true};
+  const meal={state:'planned',name:'打ち上げ',details:''};
+  const plan=(id,date,endTime)=>({id,date,endTime,meal});
+  const db={members:[member],shared:{
+   rehearsals:{items:[plan('same-day','2026-12-20','09:00'),plan('day14','2027-01-03')]},
+   events:{items:[plan('day15','2027-01-04')]},
+  },attendance:{'#event:day15':{[member.id]:{mealStatus:'未定'}}}};
+  const overview=iso=>JSON.parse(JSON.stringify(sandbox.attendanceOverview_(db,member,Date.parse(iso))));
+  const beforeMidnight=overview('2026-12-20T14:59:59Z');
+  assert.deepEqual(beforeMidnight.items.map(row=>row.id),['day14']);
+  assert.deepEqual(beforeMidnight.tentativeItems,[]);
+  assert.deepEqual(overview('2026-12-20T15:00:00Z').tentativeItems.map(row=>row.id),['day15']);
+  assert.deepEqual(overview('2026-12-19T23:59:59Z').items.map(row=>row.id),['same-day','day14']);
+  assert.deepEqual(overview('2026-12-20T00:00:00Z').items.map(row=>row.id),['day14']);
+  assert.deepEqual(overview('2026-12-19T14:59:59Z').items.map(row=>row.id),['same-day']);
+ }finally{sandbox.Utilities.formatDate=formatDate}
+ console.log('PASS JST midnight, year boundary, day 14/15 and end-time cutoff');
 }

@@ -311,6 +311,7 @@ async function capacity(browser){
   const {action}=route.request().postDataJSON();
   if(action==='session')return reply(route,session('admin'));
   if(action==='usageRecord')return reply(route,{});
+  if(action==='usageReport')return reply(route,{total:9,used7:4,used30:7,rows:members.map(row=>({name:row.name,count7:2,count30:4,days30:2,last:null}))});
   if(action==='backupList'){
    data.shared.history.items[0].note='a'.repeat(chars-original);
    const response=mockBackend(data).request(action);
@@ -322,6 +323,11 @@ async function capacity(browser){
  });
  try{
   await page.goto(new URL('admin.html',base).href);
+  const backup=page.locator('#backup-panel');
+  await backup.waitFor();
+  assert.equal(await backup.locator('#backup-list').isVisible(),false);
+  await page.screenshot({path:path.join(out,'admin-data-390.png')});
+  await backup.getByText('バックアップ・復元',{exact:true}).click();
   await page.locator('#backup-list').click();
   const status=page.locator('#backup-status');
   await status.getByText(/1,199,999/).waitFor();
@@ -329,6 +335,14 @@ async function capacity(browser){
   chars=1200000;
   await page.locator('#backup-list').click();
   await status.getByText(/上限に近づいて/).waitFor();
+  await page.getByRole('button',{name:'管理者設定',exact:true}).click();
+  const report=page.locator('#usage-report');
+  await report.getByText('利用状況',{exact:true}).click();
+  await report.getByText('44％',{exact:false}).waitFor();
+  assert.equal(await report.getByText(members[0].name,{exact:true}).isVisible(),false);
+  await page.locator('dialog[open]').screenshot({path:path.join(out,'admin-usage-390.png')});
+  await report.getByText('会員別の利用回数・最終利用',{exact:true}).click();
+  await report.getByText(members[0].name,{exact:true}).waitFor();
  }finally{await context.close()}
 }
 async function navigation(browser){
@@ -388,12 +402,13 @@ async function main(){
   }
   if(engine==='chromium'){
    if(!process.env.AUDIT_MEASURE_ONLY)await capture(browser,320,'editor','chromium-editor');
+   await capacity(browser);
+   console.log('PASS administrator summary, member details and 80% backup capacity threshold');
    if(process.env.AUDIT_UI_ONLY)return;
    const results=[];
    for(const years of [1,3,5])results.push(await measure(browser,years));
    results.push(await measure(browser,1,true));
-   await capacity(browser);
-   console.log('PASS editor proxy, exact confirmation, viewer API isolation and 80% capacity threshold');
+   console.log('PASS editor proxy, exact confirmation and viewer API isolation');
    writeFileSync(path.join(out,'benchmark.json'),JSON.stringify(results,null,2)+'\n');
    console.table(results.map(({browserRequests,...row})=>row));
   }

@@ -1,4 +1,6 @@
-# 結友亭 共通保存の設定
+# 旧Firebase構成の記録
+
+現行の Apps Script と Drive の手順は [運用状況](STATUS.md) と [GAS手順](google-backend/README.md) を参照してください。以下は旧構成を確認するための履歴です。
 
 現在は cloud-config.json の enabled=false。既存の端末内公演データと、公開済み過去記録を維持する。
 

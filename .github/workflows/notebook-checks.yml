@@ -42,6 +42,8 @@ jobs:
           node tests/browser/attendance-reminder-admin.cjs
           node tests/browser/attendance-link.cjs
           node tests/browser/attendance-worker.cjs
+          node tests/browser/pwa-roundtrip.cjs
+          node tests/browser/mobile-program.cjs
           AUDIT_UI_ONLY=1 node scripts/review-attendance.cjs
       - name: Save mobile UI review images
         if: always()
