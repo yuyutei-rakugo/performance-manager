@@ -1,6 +1,7 @@
 const assert=require('node:assert/strict');
 const {chromium}=require('playwright');
 const {execFileSync}=require('node:child_process');
+const {readFileSync}=require('node:fs');
 
 const base=new URL(process.env.AUDIT_URL||'http://127.0.0.1:8151/');
 assert.equal(base.hostname,'127.0.0.1');
@@ -102,8 +103,10 @@ async function main(){
   await destination.getByText(/回答の受付状態を確認できません/).waitFor();
   assert.equal(await destination.locator('[data-submit]').count(),0);
   await page.locator('.event-card notebook-attendance [data-submit]').first().waitFor();
+  const currentModule=readFileSync(require.resolve('../../meal-attendance.js'),'utf8');
   const oldModule=execFileSync('git',['show','db325697440b7a02ec3f7859ab145477b0319a13:meal-attendance.js'],{encoding:'utf8'})
-   .replaceAll('20261208-adoption1','20261208-adoption2');
+   .replace(/(attendance-link|cloud)\.js\?v=[\w-]+/g,(_,name)=>
+    currentModule.match(new RegExp(name+'[.]js[?]v=[\\w-]+'))[0]);
   const oldFrontend=route=>route.fulfill({contentType:'text/javascript',body:oldModule});
   await page.route('**/meal-attendance.js?*',oldFrontend);
   await page.reload();

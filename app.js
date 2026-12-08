@@ -1,15 +1,15 @@
 import {mountAttendanceLink} from './attendance-link.js?v=20261208-adoption3';
-import {attendanceEdits,attendanceLinkForm,attendanceSlot,mountMealEditor,mealFormValues} from './meal-attendance.js?v=20261208-adoption3';
+import {attendanceEdits,attendanceLinkForm,attendanceSlot,mountMealEditor,mealFormValues} from './meal-attendance.js?v=20261208-layout-audit';
 import {escapeHtml as esc} from './ui-text.js?v=20261207-attendance6';
 import {performanceCountdown} from './performance-countdown.js?v=20261207-attendance6';
-import {openFlyerVenues} from './flyer-venues.js?v=20261207-pr80final';
+import {openFlyerVenues} from './flyer-venues.js?v=20261208-layout-audit';
 import {startEditor,finishEditor,hasEditorDraft,leaveEditor,guardEditor,editorState,saveRecovery,recoveryScope,recoveredEditState} from './editor-dialog.js?v=20261207-attendance6';
 import {performerPicker,updatePerformerPickers,readPerformer,showPerformerRoster} from './performer-picker.js?v=20261207-attendance6';
 import {applyConfirmedSchedule} from './schedule-bootstrap.js?v=20261207-attendance6';
 import {readCategories,saveCategories,validCategories,categoryOptions,mountCategories,mountCategoryAdder} from './categories.js?v=20261207-attendance6';
 import {mountScheduleImport} from './schedule-import.js?v=20261207-attendance6';
-import {loadLegacyRoster,scheduleChange,scheduleChangeBadge,preparationTemplates,draftTask,duplicateSchedule,copyScheduleInvite,validPerformer,timeline,formatDuration,toRecord,transferRecord,readRecords,mergeRecords,mergedRecords} from './record-transfer.js?v=20261207-pr80final';
-import {cloud,startCloud,mountAccount} from './cloud.js?v=20261208-adoption2';
+import {loadLegacyRoster,scheduleChange,scheduleChangeBadge,preparationTemplates,draftTask,duplicateSchedule,copyScheduleInvite,validPerformer,timeline,formatDuration,toRecord,transferRecord,readRecords,mergeRecords,mergedRecords} from './record-transfer.js?v=20261208-layout-audit';
+import {cloud,startCloud,mountAccount} from './cloud.js?v=20261208-layout-audit';
 'use strict';
 
 const key = 'yuitei.events.v1';
@@ -25,7 +25,16 @@ let cloudLoadError='';
 let memberNames=[],cloudRevision=0,cloudLoaded=false,stopCloud,cloudIdentity='',saving=false;
 
 const editable=()=>!cloud.state.configured||(['admin','editor'].includes(cloud.state.role)&&cloudLoaded);
-function assigneePicker(item,i){const choices=cloud.state.configured&&cloud.state.provider==='apps-script'?performerNames:memberNames;return `<fieldset class="assignee-picker"><legend>担当者（任意・複数選択可）</legend>${[...new Set([...choices,...(item.assignees||[])])].map(n=>`<label><input type="checkbox" data-owner="${i}" value="${esc(n)}" ${(item.assignees||[]).includes(n)?'checked':''}>${esc(n)}</label>`).join('')}</fieldset>`}
+function assigneeNames(assigned){
+  const roster=cloud.state.configured&&cloud.state.provider==='apps-script'?performerNames:memberNames;
+  return [...new Set([...roster,...assigned])];
+}
+function assigneePicker(item){
+  const assigned=item.assignees||[];
+  const options=assigneeNames(assigned).map(name=>
+    `<label><input type="checkbox" data-owner value="${esc(name)}" ${assigned.includes(name)?'checked':''}>${esc(name)}</label>`).join('');
+  return `<fieldset class="assignee-picker"><legend>担当者（任意・複数選択可）</legend><div class="assignee-options">${options}</div></fieldset>`;
+}
 function progress(event){
  const applicable=event.checklist.filter(item=>!item.excluded);
  return {done:applicable.filter(item=>item.done).length,total:applicable.length,excluded:event.checklist.length-applicable.length};
@@ -179,7 +188,7 @@ function renderDetails(id,message='') {
   if (!event) {eventDialog.close();return}
   eventDialog.dataset.eventId=id;
   const rows=timeline(event.time,event.performers);
-  const program=rows.length?`<div class="program-scroll"><table class="program-table event-program-table"><colgroup><col class="program-order"><col class="program-performer"><col><col class="program-duration"><col class="program-end"></colgroup><thead><tr><th>順</th><th>演者・仲入り</th><th>ネタ・演し物</th><th class="duration-value">持ち時間</th><th>終了予定</th></tr></thead><tbody>${rows.map((p,i)=>`<tr><td>${i+1}</td><td>${esc(p.type==='break'?'仲入り':p.stageName)}</td><td>${esc(p.piece)}</td><td class="duration-value">${formatDuration(Number.isFinite(p.minutes)?p.minutes*60:null)}</td><td>${p.end}</td></tr>`).join('')}</tbody></table></div>`:'<p class="muted">出演者は未登録です。</p>';
+  const program=rows.length?`<div class="program-scroll"><table class="program-table event-program-table"><colgroup><col class="program-order"><col class="program-performer"><col><col class="program-duration"><col class="program-end"></colgroup><thead><tr><th>順</th><th>演者・仲入り</th><th>ネタ・演し物</th><th class="duration-value">持ち<wbr>時間</th><th>終了<wbr>予定</th></tr></thead><tbody>${rows.map((p,i)=>`<tr><td>${i+1}</td><td>${esc(p.type==='break'?'仲入り':p.stageName)}</td><td>${esc(p.piece)}</td><td class="duration-value">${formatDuration(Number.isFinite(p.minutes)?p.minutes*60:null).replace('分','分<wbr>')}</td><td>${p.end}</td></tr>`).join('')}</tbody></table></div>`:'<p class="muted">出演者は未登録です。</p>';
 
   eventDialog.innerHTML = `<div class="dialog-body"><div class="dialog-head"><h2 id="event-heading">${esc(event.title)}</h2><button type="button" data-close="event-dialog" aria-label="閉じる">×</button></div>
     ${scheduleChangeBadge(event,esc)}<p>${dateLabel(event.date)} ${esc(event.time||'時間未定')}<br>会場　${esc(event.venue)}<br>区分　${esc(event.kind||'その他公演')}</p>${editable()?'<div class="form-actions"><button class="primary" data-edit>編集する</button><button type="button" class="secondary" data-duplicate>予定を複製</button></div>':''}<p class="save-feedback" role="status">${esc(message)}</p>
@@ -214,8 +223,11 @@ async function deleteEvent(id) {
 let performerNames=[];
 function updateFormRoster(form){
   for(const fieldset of form.querySelectorAll('.assignee-picker')){
-    const assignees=[...fieldset.querySelectorAll('[data-owner]:checked')].map(input=>input.value);
-    fieldset.outerHTML=assigneePicker({assignees},0);
+    const inputs=[...fieldset.querySelectorAll('[data-owner]')];
+    const assignees=inputs.filter(input=>input.checked).map(input=>input.value);
+    const names=assigneeNames(assignees);
+    if(names.length===inputs.length&&names.every((name,index)=>name===inputs[index].value))continue;
+    fieldset.outerHTML=assigneePicker({assignees});
   }
   updatePerformerPickers(form,performerNames);
 }
@@ -268,7 +280,7 @@ function renderForm(existing,recovery) {
   eventDialog.onchange = null;
   eventDialog.innerHTML = `<div class="dialog-body"><div class="dialog-head"><h2 id="event-heading">${existing ? '公演を編集' : '公演を登録'}</h2><button type="button" data-close="event-dialog" aria-label="閉じる">×</button></div>
     <form id="event-form"><div class="editor-bar"><div class="form-actions"><button class="primary" type="submit">変更を保存する</button><button class="secondary" type="button" id="cancel-edit">キャンセル</button></div><p id="form-feedback" role="status" data-editor-status hidden></p></div><div class="fields"><label class="wide">公演名<input name="title" value="${esc(event.title)}" required></label><label>区分<select name="kind">${categoryOptions(event.kind||'その他公演',events.map(e=>e.kind))}</select></label><label>開催日<input name="date" type="date" value="${event.date}" required></label><label>開始時刻（空欄は時間未定）<input name="time" type="time" value="${esc(event.time)}"></label><label class="wide">会場<input name="venue" value="${esc(event.venue)}" required></label><label>部屋（任意）<input name="reservationRoom" maxlength="100" value="${esc(event.room||'')}"></label><label>利用終了時刻（任意）<input type="time" name="reservationEnd" value="${esc(event.endTime||'')}"></label></div>
-    <section class="block"><h3>出演順・演目</h3><p class="muted">会員を選ぶか、「ゲスト演者を入力」から高座名を入力できます。終了予定は開演時刻と持ち時間から計算します。</p><p class="muted" role="status" data-roster-status></p><button type="button" class="secondary" data-roster-retry hidden>名簿を更新</button><div id="performers"></div><button type="button" class="secondary" id="add-performer">＋ 出演者を追加</button> <button type="button" class="secondary" id="add-break">＋ 仲入りを追加</button></section>
+    <section class="block"><h3>出演順・演目</h3><p class="muted">会員を選ぶか、「ゲスト演者を入力」から高座名を入力できます。終了予定は開演時刻と持ち時間から計算します。</p><p class="muted" role="status" data-roster-status></p><button type="button" class="secondary" data-roster-retry hidden>名簿を更新</button><div id="performers"></div><div class="entry-actions"><button type="button" class="secondary" id="add-performer">＋ 出演者を追加</button> <button type="button" class="secondary" id="add-break">＋ 仲入りを追加</button></div></section>
     <section class="block"><h3>準備チェックリスト</h3>${!existing?'<p class="muted">最新のリストの項目をコピーしました。完了・対象外・担当者・完了予定日はリセットしています。</p>':''}<div id="task-rows"></div><button type="button" class="secondary" id="add-task">＋ 末尾に項目を追加</button></section>
     <section class="block"><label>公演メモ<textarea name="memo" rows="4"></textarea></label></section>${existing?'<section class="delete-zone"><button type="button" class="secondary" id="show-delete" aria-expanded="false" aria-controls="delete-confirmation">この公演を削除する…</button><div id="delete-confirmation" hidden><p>削除すると、この公演の出演者・準備リスト・メモも削除されます。</p><label><input type="checkbox" id="confirm-delete">この公演を削除することを確認しました</label><button type="button" class="danger" id="delete-event" disabled>公演を削除する</button></div></section>':''}</form></div>`;
   mountCategoryAdder($('event-form').elements.kind,()=>events.map(e=>e.kind));
@@ -300,7 +312,7 @@ function renderForm(existing,recovery) {
   };
   function addTask(item,before=null) {
     const row=document.createElement('div');row.className='check-row task-edit-row';
-    row.innerHTML=`<label class="task-toggle"><input type="checkbox" data-done ${item.done?'checked':''}><span data-task-title>${esc(item.label||'新しい準備項目')}</span></label><span class="task-edit-status" data-task-status></span><label class="task-toggle"><input type="checkbox" data-excluded ${item.excluded?'checked':''}>今回は対象外</label><label>作業名を変更<input name="label" value="${esc(item.label)}" required></label>${assigneePicker(item,0)}<label>完了予定日（任意）<input type="date" data-due value="${esc(item.dueDate||'')}"></label><div class="task-row-actions"><button type="button" class="secondary" data-insert-before>＋ 前に挿入</button><button type="button" class="secondary" data-insert-after>＋ 後に挿入</button><button type="button" class="secondary" data-remove-task>項目を外す</button></div>`;
+    row.innerHTML=`<div class="task-fields"><label>作業名<input name="label" value="${esc(item.label)}" required></label><label>完了予定日（任意）<input type="date" data-due value="${esc(item.dueDate||'')}"></label></div><div class="task-options"><label class="task-toggle"><input type="checkbox" data-done ${item.done?'checked':''}><span data-task-title>完了</span></label><label class="task-toggle"><input type="checkbox" data-excluded ${item.excluded?'checked':''}>今回は対象外</label><span class="task-edit-status" data-task-status></span></div>${assigneePicker(item)}<details class="task-tools"><summary>項目の挿入・削除</summary><div class="task-row-actions"><button type="button" class="secondary" data-insert-before>＋ 前に挿入</button><button type="button" class="secondary" data-insert-after>＋ 後に挿入</button><button type="button" class="secondary" data-remove-task>項目を外す</button></div></details>`;
     const done=row.querySelector('[data-done]'),excluded=row.querySelector('[data-excluded]');
     const showStatus=()=>{
       row.querySelector('[data-task-status]').textContent=excluded.checked?'対象外':done.checked?'完了':'未完了';
@@ -308,7 +320,6 @@ function renderForm(existing,recovery) {
     };
     done.onchange=()=>{if(done.checked)excluded.checked=false;showStatus()};
     excluded.onchange=()=>{if(excluded.checked)done.checked=false;showStatus()};
-    row.querySelector('[name=label]').oninput=event=>row.querySelector('[data-task-title]').textContent=event.target.value||'新しい準備項目';
     showStatus();
     taskRows.insertBefore(row,before);return row;
   }
@@ -427,7 +438,7 @@ $('schedule').onclick = async click => {
 };
 document.getElementById('next-performance')?.addEventListener('click',event=>{const button=event.target.closest('[data-event]');if(button)renderDetails(button.dataset.event)});
 $('list-tab').onclick = () => render();
-$('calendar-tab').onclick = () => {location.href = 'rehearsals.html?v=20261207-pr80final';};
+$('calendar-tab').onclick = () => {location.href = 'rehearsals.html?v=20261208-layout-audit';};
 $('new-event').onclick = () => renderForm();
 $('data-open').onclick = () => $('data-dialog').showModal();
 guardEditor(eventDialog);
@@ -504,6 +515,6 @@ reservationsButton.textContent='予約書類を追加';reservationsButton.hidden
 document.querySelector('.workspace')?.append(reservationsButton);
 cloud.onState(state=>{reservationsButton.hidden=state.provider!=='apps-script'||!state.role});
 reservationsButton.onclick=async()=>{
- const {openReservationDocuments}=await import('./reservation-documents.js?v=20261207-pr80final');
+ const {openReservationDocuments}=await import('./reservation-documents.js?v=20261208-layout-audit');
  if(cloud.state.role)openReservationDocuments();
 };

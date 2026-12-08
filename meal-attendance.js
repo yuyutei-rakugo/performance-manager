@@ -1,5 +1,5 @@
 import {attendanceLink,attendanceShareText,copyAttendanceText} from './attendance-link.js?v=20261208-adoption3';
-import {cloud} from './cloud.js?v=20261208-adoption2';
+import {cloud} from './cloud.js?v=20261208-layout-audit';
 import {escapeHtml as esc} from './ui-text.js?v=20261207-attendance6';
 
 const states={none:'開催なし',considering:'開催検討中',planned:'開催予定・出欠確認あり',cancelled:'開催中止'};
@@ -8,6 +8,7 @@ const defaultMeal={state:'none',name:'食事会',details:''};
 
 export function mountMealEditor(form,meal=defaultMeal){
  const field=document.createElement('fieldset');
+ field.className='meal-settings';
  field.innerHTML=`<legend>食事会</legend><label>開催設定<select name="mealState">${Object.entries(states).map(([key,label])=>`<option value="${key}">${label}</option>`).join('')}</select></label><div><label>名称<input name="mealName" maxlength="80" value="${esc(meal.name)}"></label><label>詳細（任意）<textarea name="mealDetails" maxlength="1000" placeholder="17:30頃から・会費2,000円程度">${esc(meal.details)}</textarea></label><label data-reopen>回答の再開方法<select name="mealRestart"><option value="keep">以前の回答を引き継ぐ</option><option value="reset">改めて出欠を確認する</option></select></label></div>`;
  form.querySelector('.fields').after(field);
  const select=form.elements.mealState;

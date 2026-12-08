@@ -32,7 +32,7 @@ label{font-size:1rem;line-height:1.6}
 .tabs{grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;margin:20px 0 26px;padding:5px;border:1px solid var(--line);border-radius:13px;background:#e5ebef}
 .tabs a,.tabs button{min-height:58px;font-size:1.05rem;border-radius:9px;border:1px solid transparent;background:transparent;color:var(--ink);line-height:1.5;word-break:normal;overflow-wrap:anywhere}
 .tabs a[aria-current=page],.tabs button[aria-pressed=true]{color:#fff;background:var(--navy);border-color:var(--navy);box-shadow:0 2px 5px #102d4f15}
-.tabs a{flex-wrap:wrap;align-content:center}.tabs .tab-part{white-space:nowrap}
+.tabs a{flex-wrap:wrap;align-content:center}.tabs .tab-part{min-width:0;max-width:100%;overflow-wrap:anywhere}
 .tabs a:hover,.tabs button:hover{border-color:var(--navy)}
 .section-head{min-height:56px;margin-bottom:16px;gap:16px}
 .section-head h2{font-size:1.4rem;font-weight:800}
@@ -99,16 +99,17 @@ body.member-view #data-open,body.member-view #new-event,body.member-view #add,bo
 .rehearsal-date,.rehearsal-time{max-width:100%;overflow-wrap:anywhere}.rehearsal-year{font-size:.85em;font-weight:600}
 .editor-bar{position:sticky;top:0;z-index:2;padding:10px 0 14px;margin-bottom:18px;background:var(--white);border-bottom:1px solid var(--line)}
 .editor-bar .form-actions{margin:0}.editor-bar [data-editor-status]{margin:8px 0 0;overflow-wrap:anywhere}
-dialog:has(.editor-bar) input,dialog:has(.editor-bar) textarea,dialog:has(.editor-bar) select{scroll-margin-top:125px}
+dialog:has(.editor-bar){scroll-padding-block-start:8rem}
 dialog:has(.editor-bar) .dialog-head{position:static}
 #practice-section[data-editing]~section,#rehearsal-dialog:has(#practice-section[data-editing]) #attendance{display:none}
 .save-recovery:not([hidden]){margin-block:16px;padding:16px;border:1px solid var(--line);background:var(--white);border-radius:10px}
 .save-recovery p{margin:0 0 8px;font-weight:700;overflow-wrap:anywhere}.save-recovery button{margin:0 8px 8px 0;min-height:44px}
-.program-scroll{overflow:auto;margin-top:12px}.program-table{border-collapse:collapse;width:100%;table-layout:fixed;font-size:1rem;line-height:1.6}
+.program-scroll{overflow:auto;margin-top:12px;max-width:100%;min-width:0}.program-table{border-collapse:collapse;width:100%;table-layout:fixed;font-size:1rem;line-height:1.6}
 .program-table th,.program-table td{padding:10px;border:1px solid var(--line);white-space:normal;overflow-wrap:anywhere;text-align:left;vertical-align:top}
 .program-table th{background:var(--navy);color:white}
-.program-order{width:9%}.program-performer{width:26%}.program-duration{width:19%}.program-end{width:20%}
+.program-order{width:9%}.program-performer{width:24%}.program-duration{width:21%}.program-end{width:20%}
 .practice-table .program-performer{width:30%}.practice-table .program-duration{width:23%}
+.program-table .duration-value,.event-program-table :is(th,td):last-child{word-break:keep-all;padding-inline:4px}
 .practice-row{padding:16px;border:1px solid var(--line);border-radius:10px;margin:12px 0;background:var(--white)}
 .practice-row select{width:100%}.practice-row>button{margin-top:10px}
 .performance-fields{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:start;gap:12px}
@@ -342,4 +343,49 @@ aside[aria-label="通知からの移動"]:not([hidden]) {
   .record-filters label:has(>select) {display:grid;gap:8px;min-width:0;}
   .record-filters label>select {width:100%;min-width:0;max-width:100%;margin:0;}
   #backup-restore {width:100%;}
+}
+
+/* Related controls wrap together on narrow screens. */
+.entry-actions,.file-actions,.record-order-action,.task-options {
+  display:flex; flex-wrap:wrap; align-items:end; gap:10px; min-width:0;
+}
+.entry-actions,.file-actions { margin-block:10px; }
+[data-roster-retry]:not([hidden]) { margin-block-end:10px; }
+.file-actions input,.file-field { flex:1 1 12rem; min-width:0; }
+.file-field { display:grid; gap:8px; }
+.file-field input { width:100%; }
+.file-actions button,.record-order-action button { min-height:48px; }
+.history-page .record-order-action > label { align-self:stretch; }
+.history-page .record-order-action > label > select { min-height:48px; }
+.history-page .record-filters #query { min-width:0; max-width:100%; }
+.pin-login-dialog form > label:not(.remember-login),.task-fields label,.meal-settings label {
+  display:grid; gap:8px; min-width:0;
+}
+.pin-login-dialog form > label:not(.remember-login) input,.task-fields input,
+.meal-settings :is(input,select,textarea) { width:100%; margin:0; }
+.pin-login-dialog [role=alert]:empty { display:none; }
+.meal-settings,.assignee-picker {
+  min-width:0; margin:0; padding:12px; border:1px solid var(--line); border-radius:10px;
+}
+.meal-settings { margin-block:16px; }
+.meal-settings label + label,.meal-settings > div { margin-top:12px; }
+.meal-settings legend,.assignee-picker legend { padding-inline:4px; }
+.assignee-options,.task-fields {
+  display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,10rem),1fr)); gap:8px 12px;
+}
+.assignee-options label {
+  display:grid; grid-template-columns:auto minmax(0,1fr); gap:8px; align-items:center;
+  min-height:44px; margin:0;
+}
+.assignee-options input { width:auto; margin:0; }
+.assignee-options label { overflow-wrap:anywhere; }
+@media screen and (max-width:650px) {
+  dialog .editor-bar:not(.flyer-save-footer) .form-actions { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:6px; }
+  dialog .editor-bar:not(.flyer-save-footer) .form-actions>button { min-width:0; padding:6px; white-space:normal; overflow-wrap:anywhere; }
+  dialog .editor-bar:not(.flyer-save-footer) { padding-block:4px 6px; margin-bottom:10px; }
+}
+.task-options { align-items:center; }
+.task-tools summary { min-height:44px; align-content:center; cursor:pointer; }
+@media(max-height:480px) {
+  dialog .editor-bar { padding-block:4px 6px; margin-bottom:10px; }
 }
