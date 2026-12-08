@@ -485,6 +485,7 @@ function attendanceGuidance_(db,member,plan,now,context){
 }
 function attendanceOverview_(db,member,now){
  const context=attendanceGuidanceContext_(now);
+ const lastDate=new Date(Date.parse(context.today+'T00:00:00Z')+14*86400000).toISOString().slice(0,10);
  const items=[];
  let uncertain=false;
  for(const [type,collection] of [['rehearsal','rehearsals'],['event','events']]){
@@ -497,7 +498,7 @@ function attendanceOverview_(db,member,now){
     result=attendanceGuidance_(db,member,{item,type,key:type==='event'?'#event:'+item.id:item.id,meal:mealSetting_(item.meal)},now,context);
    }catch{uncertain=true;continue}
    if(result.reason==='unknown'||result.fields.some(field=>field.state==='unknown'))uncertain=true;
-   if(!result.fields.some(field=>field.state==='unanswered'))continue;
+   if(item.date>lastDate||!result.fields.some(field=>field.state==='unanswered'))continue;
    items.push({type,id:item.id,title:item.title||(type==='rehearsal'?'稽古':'公演'),date:item.date,time:typeof item.time==='string'?item.time:'',fields:result.fields});
   }
  }
