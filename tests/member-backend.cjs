@@ -9,15 +9,15 @@ expectError(call('attendanceSave',{token:member.token,id:'missing-practice',stat
 const fixtureDb=JSON.parse(files[properties.DB_FILE_ID]);
 fixtureDb.shared.rehearsals={items:[{id:'practice-1',title:'通常稽古',date:'2026-11-21',time:'17:00',venue:'和室'}],revision:0};
 files[properties.DB_FILE_ID]=JSON.stringify(fixtureDb);
-assert(call('attendanceSave',{token:member.token,id:'practice-1',status:'出席'}).ok);const response=call('attendanceRead',{token,id:'practice-1'});assert.equal(response.rows[0].stageName,'ぐう');
+assert(checkedSave({token:member.token,id:'practice-1',type:'rehearsal',status:'出席'}).ok);const response=call('attendanceRead',{token,id:'practice-1'});assert.equal(response.rows[0].stageName,'ぐう');
 assert(call('memberSave',{token,member:{name:'初期番号の会員',role:'viewer',active:true,pin:''}}).ok);const initial=call('login',{name:'初期番号の会員',pin:'1111'});assert(initial.ok);assert(call('changePin',{token:initial.token,pin:'1111'}).ok);assert(call('login',{name:'初期番号の会員',pin:'1111'}).ok);
 assert(call('memberSave',{token,member:{name:'他の管理者',role:'admin',active:true,pin:'5678'}}).ok);const other=call('login',{name:'他の管理者',pin:'5678'});expectError(call('memberSave',{token:other.token,member:{name:'増員',role:'admin',active:true,pin:'9876'}}),/勇水のみ/);
 assert(call('roster',{token:member.token}).members.some(m=>m.name==='勇水'));
 assert(call('roster',{token:member.token}).members.some(m=>m.name==='他の管理者'));
 assert(call('attendanceSave',{token,id:'practice-1',status:'未定'}).ok);
-assert(call('attendanceSave',{token:member.token,id:'practice-1',status:'欠席'}).ok);
+assert(checkedSave({token:member.token,id:'practice-1',type:'rehearsal',status:'欠席'}).ok);
 assert.deepEqual(call('attendanceRead',{token,id:'practice-1'}).rows.map(({stageName,status})=>[stageName,status]).sort(),[['ぐう','欠席'],['勇水','未定']].sort());
-assert(call('attendanceSave',{token:member.token,id:'practice-1',status:'出席'}).ok);
+assert(checkedSave({token:member.token,id:'practice-1',type:'rehearsal',status:'出席'}).ok);
 const rehearsal={id:'shared-rsvp',date:'2026-11-21',title:'通常稽古',time:'14:00',venue:'会場',notes:'',practices:[{stageName:'勇水',piece:'寿限無',durationSeconds:null}]};
 assert(call('save',{token,name:'rehearsals',items:[rehearsal],revision:0}).ok);
 assert(call('attendanceSave',{token:member.token,id:rehearsal.id,status:'出席'}).ok);
@@ -40,7 +40,7 @@ assert.equal(call('attendanceProxy',{...proxy,name:'初期番号の会員',statu
 const targetRow=()=>call('attendanceRead',{token,id:rehearsal.id}).rows.find(r=>r.stageName==='初期番号の会員');
 assert.equal(targetRow().delegated,true);
 const target=call('login',{name:'初期番号の会員',pin:'1111'});
-assert(call('attendanceSave',{token:target.token,id:rehearsal.id,status:'未定',name:'ぐう'}).ok);
+assert(checkedSave({token:target.token,id:rehearsal.id,type:'rehearsal',status:'未定',name:'ぐう'}).ok);
 assert.equal(targetRow().status,'未定');
 assert.equal(targetRow().delegated,undefined);
 assert.equal(call('attendanceRead',{token,id:rehearsal.id}).rows.find(r=>r.stageName==='ぐう').status,'出席');
@@ -279,7 +279,14 @@ const mealPlan={...rehearsal,id:'meal-practice',date:'2099-01-01',meal:{state:'p
 const rehearsalDoc=call('read',{token,name:'rehearsals'}).doc;
 assert(call('save',{token,name:'rehearsals',revision:rehearsalDoc.revision,items:[...rehearsalDoc.items,mealPlan]}).ok);
 const mealRequest={type:'rehearsal',id:mealPlan.id};
-const mealCall=(action,session,fields={})=>call('planAttendance'+action,{...mealRequest,token:session,...fields});
+function checkedSave(req){
+ const report=call('planAttendanceRead',req);
+ const row=report.people?.find(person=>person.id===req.memberId)||report.own;
+ const expected=Object.fromEntries(['status','mealStatus','comment'].filter(field=>req[field]!==undefined)
+  .map(field=>[field,row?.[field]??(field==='comment'?'':'未回答')]));
+ return call('planAttendanceSaveChecked',{...req,expected});
+}
+const mealCall=(action,session,fields={})=>action==='Save'?checkedSave({...mealRequest,token:session,...fields}):call('planAttendance'+action,{...mealRequest,token:session,...fields});
 assert(mealCall('Save',usageViewer.token,{mealStatus:'出席',comment:'個別連絡'}).ok);
 assert.equal(mealCall('Read',usageViewer.token).own.status,'未回答');
 assert(mealCall('Save',usageViewer.token,{status:'欠席'}).ok);
@@ -326,7 +333,7 @@ assert(preview.ok);
 assert(preview.target<=preview.counts.unanswered+preview.counts.mealUnanswered);
 assert(preview.target>=preview.counts.unanswered);
 assert(updateMeal('cancelled').ok);
-assert.equal(mealCall('Preview',token,{criteria:['mealUnanswered']}).target,0);
+expectError(mealCall('Preview',token,{criteria:['mealUnanswered']}),/通知対象/);
 
 const oldMealDoc=call('read',{token,name:'rehearsals'}).doc;
 const archivedMealSource={...mealPlan,date:'2026-11-18'};
@@ -354,15 +361,15 @@ sandbox.pushTryDelivery_=(device,payload)=>{received.push(payload);return device
 const viewerFromDb=JSON.parse(files[properties.DB_FILE_ID]).members.find(m=>m.id===memberId);
 for(const [suffix,fail] of [['first',false],['second',true]])
  props.setProperty('PUSH_SUB_'+suffix,JSON.stringify({memberId,epoch:viewerFromDb.epoch,fail}));
-const sendRequest={token:mealEditor.token,type:'event',id:notifyEvent.id,criteria:['unanswered','mealUnanswered']};
+const sendRequest={token:mealEditor.token,type:'event',id:notifyEvent.id,criteria:['mealUnanswered','mealUndecided']};
 const answerRequest={type:'event',id:notifyEvent.id};
-assert(call('planAttendanceSave',{...answerRequest,token,status:'出席'}).ok);
-const original=call('planAttendancePreview',{...sendRequest,criteria:['unanswered']});
-assert(call('planAttendanceSave',{...answerRequest,token,status:'未回答'}).ok);
-assert(call('planAttendanceSave',{...answerRequest,token:usageViewer.token,status:'出席'}).ok);
-expectError(call('planAttendanceRemind',{...sendRequest,criteria:['unanswered'],ticket:original.ticket,operation:original.ticket}),/対象が変わりました/);
+assert(checkedSave({...answerRequest,token,mealStatus:'出席'}).ok);
+const original=call('planAttendancePreview',{...sendRequest,criteria:['mealUnanswered']});
+assert(checkedSave({...answerRequest,token,mealStatus:'未回答'}).ok);
+assert(checkedSave({...answerRequest,token:usageViewer.token,mealStatus:'出席'}).ok);
+expectError(call('planAttendanceRemind',{...sendRequest,criteria:['mealUnanswered'],ticket:original.ticket,operation:original.ticket}),/対象が変わりました/);
 assert.equal(received.length,0);
-assert(call('planAttendanceSave',{...answerRequest,token:usageViewer.token,status:'未回答'}).ok);
+assert(checkedSave({...answerRequest,token:usageViewer.token,mealStatus:'未回答'}).ok);
 const {ticket}=call('planAttendancePreview',sendRequest);
 const operation=ticket;
 const delivery=call('planAttendanceRemind',{...sendRequest,ticket,operation});
@@ -371,7 +378,7 @@ assert.equal(delivery.accepted,1);
 assert.equal(delivery.acceptedDevices,1);
 assert.deepEqual(delivery.partial,['集計試験会員']);
 assert.equal(received.length,2);
-assert(received.every(payload=>payload.detail===notifyEvent.id&&!payload.body.includes('管理用メモ')));
+assert(received.every(payload=>payload.detail===notifyEvent.id&&!payload.body.includes('管理用メモ')&&!payload.body.includes('公演：')));
 expectError(call('planAttendanceRemind',{...sendRequest,ticket,operation}),/送信済み/);
 assert.equal(received.length,2);
 console.log('PASS reminder deduplication, device versus member counts, partial delivery and minimal payload');
@@ -434,10 +441,10 @@ const reviewCases={
    assert.deepEqual(JSON.parse(files[properties.DB_FILE_ID]).attendance['meal-practice'],retained);
    sandbox.activateFullAttendance();
   }finally{if(sandbox.resumeAttendance)sandbox.resumeAttendance();else props.deleteProperty('ATTENDANCE_PAUSED')}
-  assert(call('planAttendanceSave',{...answerRequest,token,status:'出席'}).ok);
+  assert(checkedSave({...answerRequest,token,mealStatus:'出席'}).ok);
  },
  'P1-02'(){
-  const input={...answerRequest,mealStatus:'出席',status:'出席',comment:'保持'};
+  const input={...answerRequest,mealStatus:'出席',comment:'保持'};
   const before=call('planAttendanceRead',{...answerRequest,token:usageViewer.token}).mealGeneration??0;
   const saveState=(state,resetMeal)=>{
    const doc=call('read',{token,name:'events'}).doc;
@@ -449,9 +456,9 @@ const reviewCases={
   expectError(call('planAttendanceSave',{...input,token:usageViewer.token,mealGeneration:before}),/取り直され/);
   expectError(call('planAttendanceSave',{...input,token:mealEditor.token,memberId,mealGeneration:before}),/取り直され/);
   assert.equal(files[properties.DB_FILE_ID],afterReset);
-  const justMain=call('planAttendanceSave',{...answerRequest,token:usageViewer.token,status:'欠席'});
+  const justMain=call('planAttendanceRead',{...answerRequest,token:usageViewer.token});
   assert(justMain.ok&&justMain.own.mealStatus==='未回答');
-  assert(call('planAttendanceSave',{...input,token:usageViewer.token,mealGeneration:justMain.mealGeneration}).ok);
+  assert(checkedSave({...input,token:usageViewer.token,mealGeneration:justMain.mealGeneration}).ok);
  },
  'P1-03'(){
   const doc=call('read',{token,name:'rehearsals'}).doc;
@@ -474,7 +481,7 @@ const reviewCases={
    props.deleteProperty(reminderKey);
    const doc=call('read',{token,name:'events'}).doc;
    assert(call('save',{token,name:'events',revision:doc.revision,items:doc.items.map(row=>row.id===notifyEvent.id?{...row,cancelled:false}:row)}).ok);
-   assert(call('planAttendanceSave',{...answerRequest,token:usageViewer.token,status:'未回答'}).ok);
+   assert(checkedSave({...answerRequest,token:usageViewer.token,mealStatus:'未回答'}).ok);
    let sends=0;
    sandbox.pushTryDelivery_=()=>{
     sends++;
@@ -482,10 +489,10 @@ const reviewCases={
      const current=call('read',{token,name:'events'}).doc;
      assert(call('save',{token,name:'events',revision:current.revision,items:current.items.map(row=>row.id===notifyEvent.id?{...row,cancelled:true}:row)}).ok);
     }
-    if(sends===1&&kind==='回答')assert(call('planAttendanceSave',{...answerRequest,token:usageViewer.token,status:'出席'}).ok);
+    if(sends===1&&kind==='回答')assert(checkedSave({...answerRequest,token:usageViewer.token,mealStatus:'出席'}).ok);
     return 201;
    };
-   const request={...sendRequest,criteria:['unanswered']};
+   const request={...sendRequest,criteria:['mealUnanswered']};
    const {ticket}=call('planAttendancePreview',request);
    const result=call('planAttendanceRemind',{...request,ticket,operation:ticket});
    assert(result.ok&&sends===1);
@@ -497,8 +504,8 @@ const reviewCases={
   props.deleteProperty(reminderKey);
   let sends=0;
   sandbox.pushTryDelivery_=()=>{sends++;return 201};
-  const request={...sendRequest,criteria:['unanswered']};
-  assert(call('planAttendanceSave',{...answerRequest,token:usageViewer.token,status:'未回答'}).ok);
+  const request={...sendRequest,criteria:['mealUnanswered']};
+  assert(checkedSave({...answerRequest,token:usageViewer.token,mealStatus:'未回答'}).ok);
   const first=call('planAttendancePreview',request).ticket;
   assert(call('planAttendanceRemind',{...request,ticket:first,operation:first}).ok);
   const saved=JSON.parse(props.getProperty(reminderKey));
@@ -536,9 +543,9 @@ if(!process.env.REVIEW_CASE){
   }
   props.deleteProperty(reminderKey);
   assert.equal(mealCall('Read',token).people.find(row=>row.id===memberId).changes.length,1000);
-  assert(call('planAttendanceSave',{...answerRequest,token:usageViewer.token,status:'未回答'}).ok);
+  assert(checkedSave({...answerRequest,token:usageViewer.token,mealStatus:'未回答'}).ok);
   let sends=0;sandbox.pushTryDelivery_=()=>{sends++;return 201};
-  const request={...sendRequest,criteria:['unanswered']};
+  const request={...sendRequest,criteria:['mealUnanswered']};
   const {ticket}=call('planAttendancePreview',request);
   const stress=call('planAttendanceRemind',{...request,ticket,operation:ticket});
   assert(stress.ok&&sends===50&&stress.acceptedDevices===50);
@@ -596,7 +603,7 @@ if(process.env.REVIEW_LEGACY_CLIENT&&process.env.REVIEW_LEGACY_BACKEND){
    assert.equal(files[properties.DB_FILE_ID],prePause);
    assert((await recovered.api.readAttendance('shared-rsvp')).every(row=>!('changes' in row)&&!('comment' in row)));
    recovery.resumeAttendance();
-   await recovered.api.respondAttendance('shared-rsvp','欠席');
+   await assert.rejects(recovered.api.respondAttendance('shared-rsvp','欠席'),/再読み込み/);
    assert.deepEqual(JSON.parse(files[properties.DB_FILE_ID]).attendance['meal-practice'],JSON.parse(prePause).attendance['meal-practice']);
    console.log('PASS four client/API configurations and byte-identical recovery pause');
   }finally{files[properties.DB_FILE_ID]=original;sandbox.activateFullAttendance();sandbox.resumeAttendance()}
@@ -610,7 +617,7 @@ if(!process.env.REVIEW_CASE){
   const backup=call('backupCreate',{token});
   const planReq={...answerRequest,token:usageViewer.token};
   const before=call('planAttendanceRead',planReq);
-  assert(call('planAttendanceSave',{...planReq,status:'欠席',comment:'復元前の更新'}).ok);
+  assert(checkedSave({...planReq,mealStatus:'欠席',comment:'復元前の更新'}).ok);
   expectError(call('backupRestore',{token,id:backup.backups[0].id,expected:backup.expected}),/ほかの会員が更新/);
   const current=call('backupList',{token});
   assert(call('backupRestore',{token,id:backup.backups[0].id,expected:current.expected}).ok);
@@ -619,12 +626,12 @@ if(!process.env.REVIEW_CASE){
   assert.deepEqual(restored.own,before.own);
   for(const actor of [{token:usageViewer.token},{token:mealEditor.token,memberId}]){
    expectError(call('planAttendanceSave',{...planReq,...actor,mealGeneration:before.mealGeneration,
-    status:'出席',mealStatus:'欠席',comment:'古い下書き'}),/取り直され/);
+    mealStatus:'欠席',comment:'古い下書き'}),/取り直され/);
   }
   assert.deepEqual(call('planAttendanceRead',planReq).own,before.own);
-  assert(call('planAttendanceSave',{...planReq,status:'未定'}).ok);
-  assert(call('planAttendanceSave',{...planReq,comment:'復元後'}).ok);
-  assert(call('planAttendanceSave',{...planReq,mealGeneration:restored.mealGeneration,mealStatus:'出席'}).ok);
+  assert(checkedSave({...planReq,mealStatus:'未定',mealGeneration:restored.mealGeneration}).ok);
+  assert(checkedSave({...planReq,comment:'復元後'}).ok);
+  assert(checkedSave({...planReq,mealGeneration:restored.mealGeneration,mealStatus:'出席'}).ok);
   assert.equal(call('planAttendanceRead',planReq).own.comment,'復元後');
   console.log('PASS restore rejects old self/proxy drafts, preserves atomicity and accepts fresh answers');
  }finally{files[properties.DB_FILE_ID]=original;properties=savedProperties}
@@ -647,7 +654,7 @@ if(!process.env.REVIEW_CASE){
   }
   files[properties.DB_FILE_ID]=JSON.stringify(db);
   sandbox.pushTryDelivery_=device=>device.code;
-  const request={...sendRequest,criteria:['unanswered']};
+  const request={...sendRequest,criteria:['mealUnanswered']};
   const {ticket}=call('planAttendancePreview',request);
   const result=call('planAttendanceRemind',{...request,ticket,operation:ticket});
   assert(result.ok);
@@ -660,4 +667,190 @@ if(!process.env.REVIEW_CASE){
   assert(props.getKeys().filter(key=>key.startsWith('ATTENDANCE_NAMES_')).every(key=>Buffer.byteLength(props.getProperty(key))<9000));
   console.log('PASS six or more names per delivery classification, complete follow-up and bounded storage');
  }finally{files[properties.DB_FILE_ID]=original;properties=savedProperties}
+}
+
+if(!process.env.REVIEW_CASE){
+ const original=files[properties.DB_FILE_ID],savedProperties={...properties};
+ try{
+  const viewer={...answerRequest,token:usageViewer.token};
+  const manager={...answerRequest,token:mealEditor.token};
+  const db=JSON.parse(original);
+  db.attendance['#event:'+notifyEvent.id][memberId]={
+   stageName:'集計試験会員',status:'出席',mealStatus:'欠席',comment:'非公開メモ',
+   changes:[{id:'old-main',field:'status',before:'欠席',after:'出席',at:new Date().toISOString(),proxy:false,confirmed:false},
+    {id:'old-meal',field:'mealStatus',before:'未定',after:'欠席',at:new Date().toISOString(),proxy:false,confirmed:false}]};
+  files[properties.DB_FILE_ID]=JSON.stringify(db);
+  const before=files[properties.DB_FILE_ID];
+  expectError(call('planAttendanceSave',{...viewer,status:'未定'}),/公演本体/);
+  expectError(call('planAttendanceSave',{...manager,memberId,status:'欠席',mealStatus:'出席'}),/公演本体/);
+  assert.equal(files[properties.DB_FILE_ID],before);
+  assert(!('status' in call('planAttendanceRead',viewer).own));
+  assert(!('present' in call('planAttendanceRead',viewer)));
+  assert(!('people' in call('planAttendanceRead',viewer)));
+  assert.deepEqual(call('planAttendanceRead',manager).people.find(row=>row.id===memberId).changes.map(row=>row.id),['old-meal']);
+  assert(call('planAttendanceConfirm',{...manager,ids:['old-main','old-meal']}).ok);
+  const history=JSON.parse(files[properties.DB_FILE_ID]).attendance['#event:'+notifyEvent.id][memberId].changes;
+  assert.equal(history[0].confirmed,false);
+  assert.equal(history[1].confirmed,true);
+  expectError(call('planAttendancePreview',{...manager,criteria:['unanswered']}),/通知対象/);
+  expectError(call('planAttendanceRemind',{...manager,criteria:['undecided']}),/通知対象/);
+  const events=call('read',{token,name:'events'}).doc;
+  assert.equal(events.items.find(row=>row.id===notifyEvent.id).mealHistory,true);
+  assert(!('mealHistory' in call('read',{token:usageViewer.token,name:'events'}).doc.items.find(row=>row.id===notifyEvent.id)));
+  assert(call('save',{token,name:'events',revision:events.revision,items:events.items.map(row=>row.id===notifyEvent.id?{...row,date:'2026-11-18',meal:{...row.meal,state:'none'}}:row)}).ok);
+  const closed=call('planAttendanceRead',manager);
+  assert(closed.mealHistory&&closed.people.some(row=>row.id===memberId&&row.mealStatus==='欠席'));
+  expectError(call('planAttendanceSave',{...viewer,mealStatus:'出席'}),/受け付け/);
+  const docs=Object.fromEntries(['events','history'].map(name=>[name,call('read',{token,name}).doc]));
+  const source=docs.events.items.find(row=>row.id===notifyEvent.id);
+  const record={id:'transferred:event:'+source.id,date:source.date,kind:'その他公演',occasion:source.title,
+   pieces:{},note:'',sourceId:source.id,sourceType:'event',sourceData:source,attendance:{'模擬会員':'出席'}};
+  assert(call('archivePast',{token,transfers:[{type:'event',id:source.id,record}],
+   revisions:{events:docs.events.revision,history:docs.history.revision}}).ok);
+  const archived=call('read',{token,name:'history'}).doc.items.find(row=>row.id===record.id);
+  assert(archived.mealHistory&&!('attendance' in archived));
+  assert(!('mealHistory' in call('read',{token:usageViewer.token,name:'history'}).doc.items.find(row=>row.id===record.id)));
+  assert(call('planAttendanceRead',manager).archived);
+  console.log('PASS event main API is disabled, legacy data preserved, archived meal projection private');
+
+  const rehearsal={type:'rehearsal',id:'shared-rsvp',token:usageViewer.token};
+  const open=call('read',{token,name:'rehearsals'}).doc;
+  const setMeal=(doc,state)=>call('save',{token,name:'rehearsals',revision:doc.revision,items:doc.items.map(row=>
+   row.id===rehearsal.id?{...row,meal:{state,name:'食事会',details:''}}:row)});
+  assert(setMeal(open,'planned').ok);
+  assert(checkedSave({...rehearsal,status:'未定',mealStatus:'出席'}).ok);
+  assert(setMeal(call('read',{token,name:'rehearsals'}).doc,'cancelled').ok);
+  const partial=call('planAttendanceSave',{...rehearsal,status:'欠席',mealStatus:'欠席',expected:{status:'未定',mealStatus:'出席'}});
+  assert(partial.ok&&partial.mealSkipped&&partial.own.status==='欠席'&&!('mealStatus' in partial.own));
+  const proxy={...rehearsal,token:mealEditor.token,memberId};
+  expectError(call('planAttendanceSave',{...proxy,status:'出席',expected:{status:'未定'}}),/ほかの画面/);
+  assert(checkedSave({...rehearsal,comment:'別項目',expected:{comment:''}}).ok);
+  assert(checkedSave({...proxy,status:'出席',expected:{status:'欠席'}}).ok);
+  expectError(call('planAttendanceSave',{...rehearsal,status:'未定',expected:{status:'欠席'}}),/ほかの画面/);
+  assert.equal(call('planAttendanceRead',rehearsal).own.status,'出席');
+  console.log('PASS closed meal draft does not block rehearsal; stale self and proxy field writes rejected');
+
+  const key='ATTENDANCE_REMINDER_'+sandbox.digest_('rehearsal:'+rehearsal.id);
+  const expired={operation:'old-result',at:'2001-01-01T00:00:00.000Z',planDate:'2001-01-01',accepted:1};
+  props.setProperty(key,JSON.stringify(expired));
+  assert.equal(call('planAttendanceReminderStatus',{...proxy}).previous,null);
+  props.setProperty(key,JSON.stringify({...expired,unknownCount:1}));
+  assert.equal(call('planAttendanceReminderStatus',{...proxy}).previous.unknownCount,1);
+  console.log('PASS expired resolved notification hidden; unknown delivery retained');
+ }finally{files[properties.DB_FILE_ID]=original;properties=savedProperties}
+}
+
+if(!process.env.REVIEW_CASE){
+ const original=files[properties.DB_FILE_ID],savedProperties={...properties};
+ try{
+  const db=JSON.parse(original),history=db.shared.history;
+  const legacy={id:'transferred:event:legacy-fixture',sourceType:'event',sourceId:'legacy-fixture',
+   date:'2026-11-01',kind:'定期落語会',occasion:'旧公演',note:'旧注記',pieces:{},
+   attendance:{'模擬会員':'欠席'},sourceData:{attendance:{'模擬会員':'欠席'}}};
+  const other={id:'unrelated-fixture',date:legacy.date,kind:'通常稽古',occasion:'別の記録',note:'',pieces:{}};
+  history.items.push(legacy,other);
+  files[properties.DB_FILE_ID]=JSON.stringify(db);
+  const raw=()=>JSON.parse(files[properties.DB_FILE_ID]);
+  const read=(session=token)=>call('read',{token:session,name:'history'}).doc;
+  const save=(doc,items,session=token)=>call('save',{token:session,name:'history',revision:doc.revision,items});
+  const hidden=(doc)=>doc.items.find(row=>row.id===legacy.id);
+  const editor=mealEditor.token;
+  const first=read(editor);
+  for(const session of [token,editor,usageViewer.token]){
+   const record=hidden(read(session));
+   assert(!('attendance' in record));
+   assert(!('attendance' in record.sourceData));
+  }
+  assert(save(first,first.items.map(row=>row.id===other.id?{...row,note:'別の記録を更新'}:row),editor).ok);
+  assert.deepEqual(hidden(raw().shared.history).attendance,legacy.attendance);
+  expectError(save(first,first.items),/ほかの端末/);
+  const second=read();
+  const newRecord={...other,id:'new-record-fixture'};
+  assert(save(second,[...second.items.map(row=>row.id===legacy.id?
+   {...row,note:'旧公演を編集',attendance:{'模擬会員':'出席'},sourceType:'rehearsal',sourceData:{}}:
+   {...row,note:'一括編集'}),newRecord]).ok);
+  assert.equal(hidden(raw().shared.history).note,'旧公演を編集');
+  assert.deepEqual(hidden(raw().shared.history).attendance,legacy.attendance);
+  assert.deepEqual(hidden(raw().shared.history).sourceData,legacy.sourceData);
+  assert(raw().shared.history.items.some(row=>row.id===newRecord.id));
+  assert.deepEqual(raw().attendance,db.attendance);
+  for(const name of ['events','rehearsals']){
+   const before=raw().shared[name];
+   const document=call('read',{token,name}).doc;
+   assert(call('save',{token,name,revision:document.revision,items:document.items}).ok);
+   for(const item of before.items.filter(row=>row.archivedAt))
+    assert.deepEqual(raw().shared[name].items.find(row=>row.id===item.id).attendanceRoster,item.attendanceRoster);
+  }
+  const checkpoint=call('backupCreate',{token}).backups[0];
+  const third=read();
+  assert(save(third,third.items.filter(row=>row.id!==legacy.id),editor).ok);
+  assert(!hidden(raw().shared.history));
+  assert(call('backupRestore',{token,id:checkpoint.id,expected:call('backupList',{token}).expected}).ok);
+  assert.deepEqual(hidden(raw().shared.history).attendance,legacy.attendance);
+  assert.deepEqual(raw().attendance,db.attendance);
+  assert(!('attendance' in hidden(read())));
+  console.log('PASS hidden legacy history survives full editor/admin saves, stale revision, schedule roster retention and restoration; deletion remains explicit');
+
+  const req={token:usageViewer.token,type:'rehearsal',id:'shared-rsvp'};
+  const own=call('planAttendanceRead',req);
+  assert.equal(own.checkedAttendanceSave,1);
+  expectError(call('planAttendanceSaveChecked',{...req,status:'出席'}),/確認情報/);
+  const selected=own.own.status==='出席'?'欠席':'出席';
+  assert(call('planAttendanceSaveChecked',{...req,status:selected,expected:{status:own.own.status}}).ok);
+  expectError(call('planAttendanceSaveChecked',{...req,status:'未定',expected:{status:own.own.status}}),/ほかの画面/);
+  assert(checkedSave({...req,status:'未定'}).ok);
+  sandbox.activateAttendanceCompatibility();
+  expectError(call('planAttendanceSaveChecked',{...req,status:'出席',expected:{status:'未定'}}),/一時停止/);
+  sandbox.resumeAttendance();
+  expectError(call('planAttendanceSaveChecked',{...req,status:'出席',expected:{status:'未定'}}),/互換運用/);
+  assert.equal(call('planAttendanceRead',req).own.status,'未定');
+  console.log('PASS checked save requires expected values, retains legacy client support, and honors pause and compatibility');
+ }finally{
+  files[properties.DB_FILE_ID]=original;
+  properties=savedProperties;
+ }
+}
+
+if(!process.env.REVIEW_CASE){
+ const original=files[properties.DB_FILE_ID];
+ try{
+  const req={token:usageViewer.token,type:'rehearsal',id:'legacy-guard'};
+  const doc=call('read',{token,name:'rehearsals'}).doc;
+  const saveMeal=state=>{
+   const current=call('read',{token,name:'rehearsals'}).doc;
+   return call('save',{token,name:'rehearsals',revision:current.revision,items:current.items.map(row=>row.id===req.id?
+    {...row,meal:{...row.meal,state}}:row)});
+  };
+  assert(call('save',{token,name:'rehearsals',revision:doc.revision,items:[...doc.items,{...mealPlan,id:req.id}]}).ok);
+  assert(checkedSave({...req,status:'出席'}).ok);
+  const before=files[properties.DB_FILE_ID];
+  expectError(call('planAttendanceSave',{...req,status:'欠席',comment:'保存されない'}),/再読み込み/);
+  assert.equal(before,files[properties.DB_FILE_ID]);
+  assert(call('planAttendanceSave',{...req,status:'出席',mealStatus:'未定',comment:'初回'}).ok);
+  assert(checkedSave({...req,memberId,token:mealEditor.token,mealStatus:'出席',comment:'代理編集'}).ok);
+  expectError(call('planAttendanceSave',{...req,mealStatus:'欠席'}),/再読み込み/);
+  expectError(call('planAttendanceSave',{...req,comment:''}),/再読み込み/);
+  for(const state of ['none','considering','cancelled']){
+   assert(saveMeal(state).ok);
+   const viewer=call('planAttendanceRead',req);
+   assert.equal(viewer.own.status,'出席');
+   assert(!('mealStatus' in viewer.own)&&!('people' in viewer)&&!viewer.mealPresent.length);
+   for(const manager of [token,mealEditor.token]){
+    const detail=call('planAttendanceRead',{...req,token:manager});
+    assert(detail.people.some(row=>row.id===memberId&&row.mealStatus==='出席'&&row.comment==='代理編集'));
+   }
+  }
+  assert(saveMeal('planned').ok);
+  assert.equal(call('planAttendanceRead',req).own.mealStatus,'出席');
+  sandbox.activateAttendanceCompatibility();
+  expectError(call('attendanceSave',{...req,status:'欠席'}),/一時停止/);
+  sandbox.resumeAttendance();
+  expectError(call('planAttendanceSave',{...req,status:'欠席'}),/互換運用/);
+  expectError(call('attendanceSave',{...req,status:'欠席'}),/再読み込み/);
+  assert(call('attendanceSave',{...req,status:'出席'}).ok);
+  console.log('PASS stale legacy self and proxy changes blocked; same value and new fields supported; inactive meal privacy and reopening across roles');
+ }finally{
+  files[properties.DB_FILE_ID]=original;
+  sandbox.activateFullAttendance();sandbox.resumeAttendance();
+ }
 }

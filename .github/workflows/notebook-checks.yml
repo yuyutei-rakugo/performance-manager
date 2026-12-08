@@ -35,6 +35,7 @@ jobs:
           node tests/browser/save-navigation.cjs
           node tests/browser/attendance-race.cjs
           node tests/browser/meal-attendance.cjs
+          node tests/browser/attendance-quality.cjs
           AUDIT_UI_ONLY=1 node scripts/review-attendance.cjs
       - name: Save mobile UI review images
         if: always()

@@ -117,7 +117,7 @@ async function capture(browser,width,role,engine){
    case 'session':return reply(route,session(role));
    case 'usageRecord':return reply(route,{});
    case 'planAttendanceRead':return reply(route,{...roleReport,own});
-   case 'planAttendanceSave':
+   case 'planAttendanceSaveChecked':
     if(req.memberId&&proxyGate)await proxyGate;
     if(fail){fail=false;return reply(route,{ok:false,error:'模擬通信エラー'})}
     if(req.memberId)roleReport=available.request(req.action,req,role);

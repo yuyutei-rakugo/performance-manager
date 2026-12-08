@@ -15,6 +15,8 @@ export function createPinClient(endpoint,state,emit){
 
  // This tab may show recent server responses while new authenticated reads are in flight.
  const views=new Map();
+ // A browser reload asks for the latest schedule even while its cached view is still fresh.
+ const reloadViews=new Set(globalThis.performance?.getEntriesByType?.('navigation')[0]?.type==='reload'?['events','rehearsals','history']:[]);
  const cacheable=(action,args)=>action!=='attendanceRead'&&(action!=='read'||args.name!=='rehearsals');
  function readViews(){
   try{
@@ -153,7 +155,8 @@ export function createPinClient(endpoint,state,emit){
   }
   if(action==='attendanceRead'){
    if(entry.inFlight){entry.version++;entry.again=true}else load(entry);
-  }else refreshIfStale(entry,now);
+  }else if(action==='read'&&reloadViews.delete(args.name))load(entry);
+  else refreshIfStale(entry,now);
   return()=>{entry.subscribers.delete(subscriber);if(!entry.subscribers.size)stopTimer(entry)};
  }
  function refresh(action,name){
