@@ -1,14 +1,14 @@
 import {mountAttendanceLink} from './attendance-link.js?v=20261208-adoption3';
-import {attendanceEdits,attendanceLinkForm,attendanceSlot,mountMealEditor,mealFormValues} from './meal-attendance.js?v=20261208-layout-audit';
+import {attendanceEdits,attendanceLinkForm,attendanceSlot,mountMealEditor,mealFormValues} from './meal-attendance.js?v=20261208-mobile-program';
 import {errorMessage} from './ui-text.js?v=20261207-attendance6';
-import {startEditor,finishEditor,leaveEditor,guardEditor,editorState,hasEditorDraft,saveRecovery,recoveryScope,recoveredEditState} from './editor-dialog.js?v=20261207-attendance6';
+import {startEditor,finishEditor,leaveEditor,guardEditor,editorState,hasEditorDraft,saveRecovery,recoveryScope,recoveredEditState} from './editor-dialog.js?v=20261208-mobile-program';
 import {performerPicker,updatePerformerPickers,readPerformer,showPerformerRoster} from './performer-picker.js?v=20261207-attendance6';
-import {mountMemberHome} from './member-home.js?v=20261208-layout-audit';
+import {mountMemberHome} from './member-home.js?v=20261208-mobile-program';
 import {applyConfirmedSchedule} from './schedule-bootstrap.js?v=20261207-attendance6';
 import {readCategories,saveCategories,validCategories} from './categories.js?v=20261207-attendance6';
 import {mountScheduleImport} from './schedule-import.js?v=20261207-attendance6';
-import {loadLegacyRoster,scheduleChange,scheduleChangeBadge,duplicateSchedule,copyScheduleInvite,toRecord,formatDuration,rehearsalTitle,readRecords,mergeRecords,mergedRecords} from './record-transfer.js?v=20261208-layout-audit';
-import {cloud,startCloud,mountAccount} from './cloud.js?v=20261208-layout-audit';
+import {loadLegacyRoster,scheduleChange,scheduleChangeBadge,duplicateSchedule,copyScheduleInvite,toRecord,formatDuration,rehearsalTitle,readRecords,mergeRecords,mergedRecords} from './record-transfer.js?v=20261208-mobile-program';
+import {cloud,startCloud,mountAccount} from './cloud.js?v=20261208-mobile-program';
 import {statuses,rehearsalNames,validRehearsal,validAttendance,attendanceSummary,japanDate,rehearsalBadge,rehearsalDateTime} from './rehearsal-model.js?v=20261207-attendance6';
 const $=id=>document.getElementById(id),esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const key='yuitei.rehearsals.v1';let items=[],attendance={},names=[],revision=0,loaded=false,storageOK=true,stop,stopAttendance,opened=null,detailRevision=0,busy=false,archiving=false;
@@ -70,7 +70,7 @@ const practiceRecovery=saveRecovery('practices',()=>recoveryScope(cloud.state),d
  detail(draft.id);
  practiceView(draft.id,true,draft);
 },canEdit);
-function form(existing,onCancel=()=>dialog.close(),recovery){if(!canEdit())return;stopAttendance?.();opened=null;const version=revision,r=recovery?.value||(existing?{...existing,title:existing.title==='その他稽古'?'その他':existing.title}:{title:rehearsalNames[0],date:new Date().toLocaleDateString('sv-SE'),time:'14:00',venue:'',notes:''});dialog.innerHTML=`<div class="dialog-body"><div class="dialog-head"><h2>${existing?'稽古を編集':'稽古を登録'}</h2><button type="button" data-close aria-label="閉じる">×</button></div><form id="rehearsal-form"><div class="editor-bar"><div class="form-actions"><button class="primary">変更を保存する</button><button class="secondary" type="button" data-cancel-edit>キャンセル</button></div><p role="status" data-editor-status hidden></p></div><div class="fields"><label class="wide">稽古名<select name="title" required>${[...new Set([...rehearsalNames,...(r.title&&!rehearsalNames.includes(r.title)?[r.title]:[])])].map(n=>`<option value="${esc(n)}" ${n===r.title?'selected':''}>${esc(n)}</option>`).join('')}</select></label><label class="wide" id="other-content-field">その他の内容<input name="otherContent" value="${esc(r.otherContent||'')}" placeholder="例：交流会、打ち合わせ"></label><label>開催日<input name="date" type="date" required value="${r.date}"></label><label>開演・開始時刻<input name="time" type="time" required value="${r.time}"></label><label class="wide">会場・場所<input name="venue" required value="${esc(r.venue)}"></label><label>部屋（任意）<input name="room" maxlength="100" value="${esc(r.room||'')}"></label><label>利用終了時刻（任意）<input type="time" name="endTime" value="${esc(r.endTime||'')}"></label></div><label>内容・連絡事項（任意）<textarea name="notes" rows="4"></textarea></label>${existing?'<details class="delete-zone"><summary>この稽古を削除する</summary><label><input type="checkbox" id="delete-confirm">削除することを確認しました</label><button class="danger" type="button" id="delete-rehearsal" disabled>削除する</button></details>':''}</form></div>`;dialog.querySelector('textarea').value=r.notes;const toggleOther=()=>{const yes=$('rehearsal-form').elements.title.value==='その他';$('other-content-field').hidden=!yes;$('rehearsal-form').elements.otherContent.required=yes};$('rehearsal-form').elements.title.onchange=toggleOther;toggleOther();
+function form(existing,onCancel=()=>dialog.close(),recovery){if(!canEdit())return;stopAttendance?.();opened=null;const version=revision,r=recovery?.value||(existing?{...existing,title:existing.title==='その他稽古'?'その他':existing.title}:{title:rehearsalNames[0],date:new Date().toLocaleDateString('sv-SE'),time:'14:00',venue:'',notes:''});dialog.innerHTML=`<div class="dialog-body"><div class="dialog-head"><h2>${existing?'稽古を編集':'稽古を登録'}</h2><button type="button" data-close aria-label="閉じる">×</button></div><form id="rehearsal-form" class="schedule-editor"><div class="editor-bar"><div class="form-actions"><button class="primary" type="submit" aria-label="変更を保存する"><span class="editor-action-label">変更を保存する</span><span class="editor-short-label" aria-hidden="true">保存</span></button><button class="secondary" type="button" data-cancel-edit aria-label="キャンセル"><span class="editor-action-label">キャンセル</span><span class="editor-short-label" aria-hidden="true">取消</span></button></div><p role="status" data-editor-status hidden></p></div><div class="fields"><label class="wide">稽古名<select name="title" required>${[...new Set([...rehearsalNames,...(r.title&&!rehearsalNames.includes(r.title)?[r.title]:[])])].map(n=>`<option value="${esc(n)}" ${n===r.title?'selected':''}>${esc(n)}</option>`).join('')}</select></label><label class="wide" id="other-content-field">その他の内容<input name="otherContent" value="${esc(r.otherContent||'')}" placeholder="例：交流会、打ち合わせ"></label><label>開催日<input name="date" type="date" required value="${r.date}"></label><label>開演・開始時刻<input name="time" type="time" required value="${r.time}"></label><label class="wide">会場・場所<input name="venue" required value="${esc(r.venue)}"></label><label>部屋（任意）<input name="room" maxlength="100" value="${esc(r.room||'')}"></label><label>利用終了時刻（任意）<input type="time" name="endTime" value="${esc(r.endTime||'')}"></label></div><label>内容・連絡事項（任意）<textarea name="notes" rows="4"></textarea></label>${existing?'<details class="delete-zone"><summary>この稽古を削除する</summary><label><input type="checkbox" id="delete-confirm">削除することを確認しました</label><button class="danger" type="button" id="delete-rehearsal" disabled>削除する</button></details>':''}</form></div>`;dialog.querySelector('textarea').value=r.notes;const toggleOther=()=>{const yes=$('rehearsal-form').elements.title.value==='その他';$('other-content-field').hidden=!yes;$('rehearsal-form').elements.otherContent.required=yes};$('rehearsal-form').elements.title.onchange=toggleOther;toggleOther();
  const editor=$('rehearsal-form'),submissionId=existing?.id||recovery?.id||crypto.randomUUID();
  editor.querySelector('[data-cancel-edit]').onclick=()=>leaveEditor(dialog,onCancel);
  if(cloud.state.mealAttendance)mountMealEditor(editor,r.meal);
@@ -100,7 +100,7 @@ function form(existing,onCancel=()=>dialog.close(),recovery){if(!canEdit())retur
  if(existing&&!existing.archivedAt&&existing.date<=japanDate()&&cloud.state.provider==='apps-script'&&cloud.state.role==='admin'){
   const archive=document.createElement('button');
   archive.type='button';archive.className='secondary';archive.textContent='終了して記録へ移す';
-  editor.querySelector('.editor-bar .form-actions').append(archive);
+  editor.querySelector('.editor-bar').after(archive);
   archive.onclick=()=>{if(hasEditorDraft(dialog)){editorState(editor,'変更を保存するか、キャンセルしてから記録へ移してください。');return}confirmArchive(existing.id,editor,archive)};
  }
  if(existing){
@@ -509,6 +509,6 @@ reservationsButton.textContent='予約書類を追加';reservationsButton.hidden
 document.querySelector('.workspace')?.append(reservationsButton);
 cloud.onState(state=>{reservationsButton.hidden=state.provider!=='apps-script'||!state.role});
 reservationsButton.onclick=async()=>{
- const {openReservationDocuments}=await import('./reservation-documents.js?v=20261208-layout-audit');
+ const {openReservationDocuments}=await import('./reservation-documents.js?v=20261208-mobile-program');
  if(cloud.state.role)openReservationDocuments();
 };

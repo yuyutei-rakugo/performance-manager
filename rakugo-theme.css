@@ -389,3 +389,39 @@ aside[aria-label="通知からの移動"]:not([hidden]) {
 @media(max-height:480px) {
   dialog .editor-bar { padding-block:4px 6px; margin-bottom:10px; }
 }
+
+.editor-short-label,.program-mobile-label{display:none}
+@media screen and (max-width:650px), screen and (max-height:480px) {
+  :is(#event-dialog,#rehearsal-dialog) .dialog-head{position:static}
+  dialog:has(.schedule-editor){scroll-padding-block-start:calc(1.5rem + 20px)}
+  .schedule-editor .editor-bar{display:contents}
+  .schedule-editor .editor-bar .form-actions{
+    position:sticky;top:0;z-index:2;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));
+    gap:8px;padding:4px 0 6px;background:var(--white);border-bottom:1px solid var(--line);
+  }
+  .schedule-editor .editor-bar .form-actions button{padding:4px 6px;min-width:0}
+  .schedule-editor .editor-action-label{display:none}
+  .schedule-editor .editor-short-label{display:inline}
+  .schedule-editor [data-editor-status]{margin-block:8px 12px}
+}
+@media screen {
+  .event-program-layout{container: event-program / inline-size}
+  @container event-program (max-width:31rem) {
+    .event-program-table,.event-program-table tbody{display:block}
+    .event-program-table colgroup{display:none}
+    .event-program-table thead{
+      position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);
+    }
+    .event-program-table tbody tr{
+      display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.35em .75em;
+      margin-block-end:.75em;padding:.7em;border:1px solid var(--line);border-radius:10px;
+    }
+    .event-program-table tbody td{min-width:0;border:0;padding:0;text-align:left;word-break:normal}
+    .event-program-table tbody td:nth-child(-n+3){grid-column:1 / -1}
+    .event-program-table tbody td:first-child{font-weight:700;color:var(--navy)}
+    .event-program-table tbody td:first-child::before{content:"出演順 "}
+    .event-program-table tbody td:nth-child(2){font-weight:700;color:var(--navy)}
+    .event-program-table tbody td:nth-child(n+4){border-top:1px solid var(--line);padding-top:.4em;text-align:left}
+    .program-mobile-label{display:block;color:var(--muted);font-size:.9em;font-weight:600}
+  }
+}
