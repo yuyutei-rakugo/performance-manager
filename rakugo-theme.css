@@ -274,40 +274,61 @@ notebook-attendance .attendance-feedback{margin:3px 0;line-height:1.35;font-size
  notebook-attendance .rsvp-buttons{gap:5px}
 }
 
+.settings-dialog [data-push-devices] > p { margin: 0.35em 0; }
+.settings-dialog .settings-report-list { list-style: none; margin: 0; padding: 0; }
+.settings-report-list li {
+  display: grid;
+  gap: 0.2em;
+  padding-block: 0.55em;
+  border-top: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+
 .attendance-overview {
-  margin-block: 0.75rem;
-  padding: 0.9rem;
-  border: 1px solid #cbb674;
+  margin-block: 0.5rem;
+  padding-inline: 0.65rem;
+  border: 1px solid #c9d3e0;
   border-radius: 0.75rem;
-  background: #fff5d4;
+  background: #f6f8fb;
   color: #071d42;
   overflow-wrap: anywhere;
 }
-.attendance-overview h2 { margin: 0 0 0.45rem; font-size: 1.2rem; }
-.attendance-overview h3 { margin: 0 0 0.35rem; font-size: 1.05rem; }
-.attendance-overview p { margin: 0.25rem 0; }
-.attendance-overview ul { list-style: none; padding: 0; margin: 0; }
-.attendance-overview li { border-top: 1px solid #d9c78f; padding-top: 0.65rem; margin-top: 0.65rem; }
-.attendance-overview .secondary {
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-  max-width: 100%;
-  margin-top: 0.4rem;
-  white-space: normal;
-}
 .attendance-overview summary {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0 0.45em;
   min-height: 44px;
-  align-content: center;
+  padding-block: 0.2em;
   font-weight: 700;
   cursor: pointer;
 }
-.attendance-overview ul > li:first-child {
-  border-top: 0;
-  margin-top: 0;
-  padding-top: 0;
+.attendance-overview summary::before { content: "▾"; }
+.attendance-overview details[open] > summary::before { content: "▴"; }
+.attendance-overview summary > span,
+.attendance-overview-statuses {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0 0.55em;
+  font-size: 0.9em;
+  font-weight: 400;
 }
-.attendance-overview details[open] > ul { margin-top: 0.5rem; }
+.attendance-overview ul { list-style: none; padding: 0; margin: 0; }
+.attendance-overview li { border-top: 1px solid #dbe2eb; }
+.attendance-overview li > a {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0.35em 0.2em;
+  line-height: 1.35;
+  color: inherit;
+}
+.attendance-overview-statuses { color: #455365; }
+.attendance-overview-statuses [data-response-state="tentative"] { color: #754b13; }
+.attendance-overview-notice { padding-block: 0.4rem; }
+.attendance-overview-notice p { margin: 0; }
+.attendance-overview-notice button { min-height: 44px; }
 aside[aria-label="通知からの移動"]:not([hidden]) {
   padding: 0.75rem;
   margin-block: 0.5rem;

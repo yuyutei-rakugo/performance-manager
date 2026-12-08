@@ -1,4 +1,4 @@
-import {cloud} from './cloud.js?v=20261208-adoption2';
+import {cloud} from './cloud.js?v=20261208-attendance-review';
 import {attendanceLink} from './attendance-link.js?v=20261208-adoption3';
 
 const panel=document.getElementById('attendance-overview');
@@ -8,52 +8,73 @@ if(panel){
   node.textContent=value;
   return node;
  };
- const japaneseDate=new Intl.DateTimeFormat('ja-JP',{timeZone:'Asia/Tokyo',month:'long',day:'numeric'});
+ const japaneseDate=new Intl.DateTimeFormat('ja-JP',{timeZone:'Asia/Tokyo',month:'numeric',day:'numeric'});
+ const details=document.createElement('details');
+ const summary=element('summary','');
+ const list=document.createElement('ul');
+ details.append(summary,list);
+ const notice=document.createElement('div');
+ notice.className='attendance-overview-notice';
+ const message=element('p','');
+ message.setAttribute('role','status');
+ const retry=element('button','再読み込み');
+ retry.type='button';
+ retry.className='secondary';
+ retry.onclick=()=>location.reload();
+ notice.append(message,retry);
+ panel.append(details,notice);
+
+ const labels={unanswered:'未回答',tentative:'未定'};
  let lastView='',lastMember;
  function render(){
   const state=cloud.state;
-  const {items=[],uncertain=false}=state.attendanceOverview||{};
+  const {items=[],tentativeItems=[],uncertain=false}=state.attendanceOverview||{};
   const error=state.attendanceOverviewError&&(state.attendanceOverview||state.mealAttendance);
-  const key=JSON.stringify([state.user?.uid,state.role,items,uncertain,!!error]);
+  const key=JSON.stringify([state.user?.uid,state.role,items,tentativeItems,uncertain,!!error]);
   if(key===lastView)return;
   lastView=key;
-  const expanded=lastMember===state.user?.uid&&panel.querySelector('details')?.open;
+  if(lastMember!==state.user?.uid||!state.role)details.open=false;
   lastMember=state.user?.uid;
-  panel.replaceChildren();
-  panel.hidden=!state.role||(!items.length&&!error&&!uncertain);
-  if(panel.hidden)return;
-  if(items.length){
-   const count=items.reduce((total,item)=>total+item.fields.filter(field=>field.state==='unanswered').length,0);
-   const list=document.createElement('ul');
-   if(count>1){
-    const details=document.createElement('details');
-    details.open=!!expanded;
-    details.append(element('summary',`出欠の未回答 ${count}件`),list);
-    panel.append(details);
-   }else panel.append(list);
-   for(const item of items){
-    const missing=item.fields.filter(field=>field.state==='unanswered');
-    if(!missing.length)continue;
-    const row=document.createElement('li');
-    row.append(element('h3',japaneseDate.format(new Date(item.date+'T12:00:00+09:00'))+'　'+item.title));
-    row.append(element('p',missing.map(field=>field.label).join('・')+'：未回答'));
-    const anchor=element('a',missing.length===1?missing[0].label+'の回答を開く':'回答を開く');
-    anchor.href=attendanceLink(item.type,item.id).href;
-    anchor.className='secondary';
-    anchor.dataset.attendanceLink='';
-    row.append(anchor);
-    list.append(row);
+
+  const plans=[...items,...tentativeItems].sort((a,b)=>a.date.localeCompare(b.date)||
+   (a.time||'').localeCompare(b.time||'')||a.id.localeCompare(b.id)||a.type.localeCompare(b.type));
+  const counts={unanswered:0,tentative:0};
+  const rows=[];
+  const activeLink=list.contains(document.activeElement)?document.activeElement.href:null;
+  let replacement;
+  for(const item of plans){
+   const fields=item.fields.filter(field=>Object.hasOwn(labels,field.state));
+   if(!fields.length)continue;
+   const row=document.createElement('li');
+   const date=japaneseDate.format(new Date(item.date+'T12:00:00+09:00'));
+   const anchor=element('a','');
+   anchor.href=attendanceLink(item.type,item.id).href;
+   anchor.dataset.attendanceLink='';
+   anchor.append(element('strong',date+'　'+item.title));
+   const statuses=document.createElement('span');
+   statuses.className='attendance-overview-statuses';
+   for(const field of fields){
+    counts[field.state]++;
+    const status=element('span',field.label+' '+labels[field.state]);
+    status.dataset.responseState=field.state;
+    statuses.append(status);
    }
+   anchor.append(statuses);
+   if(anchor.href===activeLink)replacement=anchor;
+   row.append(anchor);
+   rows.push(row);
   }
-  if(error||uncertain){
-   const message=element('p',error?'回答状況を更新できませんでした。':'一部の回答状況を確認できませんでした。');
-   message.setAttribute('role','status');
-   const retry=element('button','再読み込み');
-   retry.type='button';
-   retry.className='secondary';
-   retry.onclick=()=>location.reload();
-   panel.append(message,retry);
-  }
+  details.hidden=!rows.length;
+  if(details.hidden)details.open=false;
+  notice.hidden=!error&&!uncertain;
+  panel.hidden=!state.role||(details.hidden&&notice.hidden);
+  summary.textContent='出欠の確認';
+  const total=element('span','');
+  total.append(element('span',`未回答 ${counts.unanswered}件`),element('span',`未定 ${counts.tentative}件`));
+  summary.append(total);
+  list.replaceChildren(...rows);
+  if(activeLink&&!panel.hidden&&!details.hidden)(replacement||summary).focus({preventScroll:true});
+  message.textContent=error?'回答状況を更新できませんでした。':'一部の回答状況を確認できませんでした。';
  }
  cloud.onState(render);
  window.addEventListener('attendance-overview-change',render);
