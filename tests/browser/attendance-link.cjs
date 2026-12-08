@@ -1,5 +1,6 @@
 const assert=require('node:assert/strict');
 const {chromium}=require('playwright');
+const {execFileSync}=require('node:child_process');
 
 const base=new URL(process.env.AUDIT_URL||'http://127.0.0.1:8151/');
 assert.equal(base.hostname,'127.0.0.1');
@@ -20,7 +21,7 @@ async function main(){
  const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH});
  try{
   let expired=false,closed=false,ineligible=false,unreachable=false,writes=0;
-  let deepReads=0,date=practice.date,role='viewer';
+  let deepReads=0,date=practice.date,role='viewer',oldGas=false;
   const errors=[];
   const context=await browser.newContext({viewport:{width:320,height:850},serviceWorkers:'block'});
   const page=await context.newPage();
@@ -44,8 +45,11 @@ async function main(){
       if(ineligible)return reply({ok:false,error:'この予定を表示できません。'});
       if(unreachable)return route.abort();
      }
-     return reply({checkedAttendanceSave:1,access:{state:closed?'closed':'open'},writable:!closed,meal,
+     return reply({checkedAttendanceSave:1,...(!oldGas?{access:{state:closed?'closed':'open'}}:{}),writable:!closed,meal,
       own:{status:'未回答',mealStatus:'未定',comment:''},present:[],mealPresent:[],...(role==='admin'?{people:[]}:{})});
+    case 'planAttendanceSaveFromLink':
+     if(oldGas)return reply({ok:false,error:'この操作は利用できません。'});
+     writes++;return reply({});
     case 'planAttendanceSaveChecked':writes++;return reply({});
     default:return reply({ok:false,error:'試験対象外'});
    }
@@ -93,6 +97,30 @@ async function main(){
   await destination.getByText('この予定の出欠は受け付けていません。').waitFor();
   assert.equal(await destination.locator('[data-submit]').count(),0);
   closed=false;
+  oldGas=true;
+  await page.reload();
+  await destination.getByText(/回答の受付状態を確認できません/).waitFor();
+  assert.equal(await destination.locator('[data-submit]').count(),0);
+  await page.locator('.event-card notebook-attendance [data-submit]').first().waitFor();
+  const oldModule=execFileSync('git',['show','db325697440b7a02ec3f7859ab145477b0319a13:meal-attendance.js'],{encoding:'utf8'})
+   .replaceAll('20261208-adoption1','20261208-adoption2');
+  const oldFrontend=route=>route.fulfill({contentType:'text/javascript',body:oldModule});
+  await page.route('**/meal-attendance.js?*',oldFrontend);
+  await page.reload();
+  await destination.locator('[data-submit]').waitFor();
+  oldGas=false;
+  await page.reload();
+  await destination.locator('[data-submit]').waitFor();
+  await page.unroute('**/meal-attendance.js?*',oldFrontend);
+  await page.reload();
+  await destination.locator('[data-submit]').waitFor();
+  oldGas=true;
+  await destination.locator('[data-field=mealStatus][value=出席]').click();
+  await destination.locator('[data-submit]').click();
+  await destination.getByText(/共通保存がこの版の出欠保存に対応していません/).waitFor();
+  assert.equal(writes,0,'old GAS activated after form load must reject the dedicated save action');
+  oldGas=false;
+  console.log('PASS mixed old/new attendance form and GAS capabilities, rollback after read');
   ineligible=true;
   await page.reload();
   await destination.getByText('この予定を表示できません。').waitFor();

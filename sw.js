@@ -50,7 +50,8 @@ self.addEventListener('notificationclick',event=>{
   url.searchParams.set('attendance',attendance.id);
  }
  const receipt=event.notification.data?.receipt;
- if(/^[a-zA-Z0-9-]{36}$/.test(receipt||'')){
+ const test=/^[a-zA-Z0-9-]{36}$/.test(receipt||'');
+ if(test){
   // Make this a document navigation even when the app is open at its home URL.
   // The receipt remains in the fragment and is not sent with the page request.
   url.searchParams.set('notification','test');
@@ -71,11 +72,10 @@ self.addEventListener('notificationclick',event=>{
    }else await self.clients.openWindow(url.href);
    return;
   }
-  if(existing){
-   try{
-    const destination=await existing.navigate(url.href);
-    if(destination){await destination.focus();return}
-   }catch{}
+  // A scheduled notice needs only the existing list. A test receipt needs its
+  // own navigation, so leave any open tab and its drafts intact.
+  if(existing&&!test){
+   try{await existing.focus();return}catch{}
   }
   await self.clients.openWindow(url.href);
  })());

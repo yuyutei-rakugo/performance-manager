@@ -296,3 +296,21 @@ notebook-attendance .attendance-feedback{margin:3px 0;line-height:1.35;font-size
   margin-top: 0.4rem;
   white-space: normal;
 }
+.attendance-overview summary {
+  min-height: 44px;
+  align-content: center;
+  font-weight: 700;
+  cursor: pointer;
+}
+.attendance-overview ul > li:first-child {
+  border-top: 0;
+  margin-top: 0;
+  padding-top: 0;
+}
+.attendance-overview details[open] > ul { margin-top: 0.5rem; }
+aside[aria-label="通知からの移動"]:not([hidden]) {
+  padding: 0.75rem;
+  margin-block: 0.5rem;
+  background: #fff5d4;
+  color: #071d42;
+}

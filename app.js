@@ -1,5 +1,5 @@
-import {mountAttendanceLink} from './attendance-link.js?v=20261208-adoption1';
-import {attendanceEdits,attendanceLinkForm,attendanceSlot,mountMealEditor,mealFormValues} from './meal-attendance.js?v=20261208-adoption1';
+import {mountAttendanceLink} from './attendance-link.js?v=20261208-adoption2';
+import {attendanceEdits,attendanceLinkForm,attendanceSlot,mountMealEditor,mealFormValues} from './meal-attendance.js?v=20261208-adoption2';
 import {escapeHtml as esc} from './ui-text.js?v=20261207-attendance6';
 import {performanceCountdown} from './performance-countdown.js?v=20261207-attendance6';
 import {openFlyerVenues} from './flyer-venues.js?v=20261207-pr80final';
@@ -9,7 +9,7 @@ import {applyConfirmedSchedule} from './schedule-bootstrap.js?v=20261207-attenda
 import {readCategories,saveCategories,validCategories,categoryOptions,mountCategories,mountCategoryAdder} from './categories.js?v=20261207-attendance6';
 import {mountScheduleImport} from './schedule-import.js?v=20261207-attendance6';
 import {loadLegacyRoster,scheduleChange,scheduleChangeBadge,preparationTemplates,draftTask,duplicateSchedule,copyScheduleInvite,validPerformer,timeline,formatDuration,toRecord,transferRecord,readRecords,mergeRecords,mergedRecords} from './record-transfer.js?v=20261207-pr80final';
-import {cloud,startCloud,mountAccount} from './cloud.js?v=20261208-adoption1';
+import {cloud,startCloud,mountAccount} from './cloud.js?v=20261208-adoption2';
 'use strict';
 
 const key = 'yuitei.events.v1';

@@ -22,9 +22,9 @@ function doPost(event){
   return output_({ok:true,...trackUsage_(authorize_(db,req.token))});
  }
  lock.waitLock(20000);locked=true;const db=readDb_();if(req.action==='login')return output_({ok:true,...login_(db,req)});const member=authorize_(db,req.token);let data;
- if(['archivePast','importLocal','backupRestore','attendanceSave','attendanceProxy','planAttendanceSave','planAttendanceSaveChecked','planAttendanceConfirm','planAttendanceRemind'].includes(req.action)||
+ if(['archivePast','importLocal','backupRestore','attendanceSave','attendanceProxy','planAttendanceSave','planAttendanceSaveChecked','planAttendanceSaveFromLink','planAttendanceConfirm','planAttendanceRemind'].includes(req.action)||
     req.action==='save'&&['events','rehearsals','history'].includes(req.name))assertAttendanceOpen_();
- if(attendanceCompatibility_()&&['planAttendanceSave','planAttendanceSaveChecked','planAttendanceConfirm','planAttendanceRemind'].includes(req.action))
+ if(attendanceCompatibility_()&&['planAttendanceSave','planAttendanceSaveChecked','planAttendanceSaveFromLink','planAttendanceConfirm','planAttendanceRemind'].includes(req.action))
   throw Error('互換運用中のため、この更新は利用できません。');
  switch(req.action){
  case 'reservationList':case 'reservationPhoto':case 'reservationAdd':case 'reservationReview':case 'reservationContact':data=reservationRequest_(db,member,req);break;
@@ -118,7 +118,7 @@ function doPost(event){
   }
   break;
  }
- case 'planAttendanceRead':case 'planAttendanceSave':case 'planAttendanceSaveChecked':case 'planAttendanceConfirm':{
+ case 'planAttendanceRead':case 'planAttendanceSave':case 'planAttendanceSaveChecked':case 'planAttendanceSaveFromLink':case 'planAttendanceConfirm':{
   const plan=attendancePlan_(db,req.type,req.id);
   if(req.action==='planAttendanceRead'){
    const access=attendanceGuidance_(db,member,plan,Date.now());
@@ -174,7 +174,7 @@ function doPost(event){
  if(req.attendanceOverview===true&&(
     req.action==='read'&&['events','rehearsals'].includes(req.name)||
     req.action==='save'&&['events','rehearsals'].includes(req.name)||
-    ['attendanceSave','attendanceProxy','planAttendanceSave','planAttendanceSaveChecked','archivePast','backupRestore','memberSave'].includes(req.action)
+    ['attendanceSave','attendanceProxy','planAttendanceSave','planAttendanceSaveChecked','planAttendanceSaveFromLink','archivePast','backupRestore','memberSave'].includes(req.action)
  )){
   try{data={...data,attendanceOverview:attendanceOverview_(db,member,Date.now())}}
   catch{data={...data,attendanceOverviewUnavailable:true}}

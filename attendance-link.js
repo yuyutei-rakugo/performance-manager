@@ -100,12 +100,42 @@ export function mountAttendanceLink(type,{state,items,loaded,failed,title,create
   }
  });
  const workerPrefix='./sw';
- const workerUrl=new URL(`${workerPrefix}.js`,location.href).href;
+ const workerUrl=new URL(`${workerPrefix}.js`,location.href);
+ const noticeBar=document.createElement('aside');
+ noticeBar.hidden=true;
+ noticeBar.setAttribute('aria-label','通知からの移動');
+ const noticeText=document.createElement('p');
+ noticeText.setAttribute('role','status');
+ noticeText.textContent='通知から回答画面を開けます。編集中の内容はこの画面に残ります。';
+ const openNotice=document.createElement('button');
+ openNotice.type='button';openNotice.className='secondary';
+ openNotice.textContent='回答画面を別のタブで開く';
+ const dismissNotice=document.createElement('button');
+ dismissNotice.type='button';dismissNotice.className='secondary';
+ dismissNotice.textContent='閉じる';
+ noticeBar.append(noticeText,openNotice,dismissNotice);
+ destination.before(noticeBar);
+ dismissNotice.onclick=()=>{noticeBar.hidden=true};
+ function trustedWorker(scriptURL){
+  if(typeof scriptURL!=='string')return false;
+  try{
+   const source=new URL(scriptURL);
+   return source.origin===workerUrl.origin&&source.pathname===workerUrl.pathname&&
+    !source.username&&!source.password&&!source.hash&&(!source.search||/^\?v=[A-Za-z0-9_-]{1,80}$/.test(source.search));
+  }catch{return false}
+ }
  navigator.serviceWorker?.addEventListener('message',event=>{
-  if(event.data?.kind!=='open-attendance-link'||event.source?.scriptURL!==workerUrl)return;
+  if(event.data?.kind!=='open-attendance-link'||!trustedWorker(event.source?.scriptURL))return;
   const notice=event.data;
-  if(!validId(notice.id)||notice.type!==type||document.querySelector('dialog[open]'))return;
-  if(open(attendanceLink(notice.type,notice.id)))event.ports[0]?.postMessage(true);
+  if(!validId(notice.id)||notice.type!==type)return;
+  const url=attendanceLink(notice.type,notice.id);
+  if(keepPage()||document.querySelector('dialog[open]')){
+   const dialog=document.querySelector('dialog[open]');
+   (dialog||destination.parentElement).insertBefore(noticeBar,dialog?dialog.firstChild:destination);
+   noticeBar.hidden=false;
+   openNotice.onclick=()=>{window.open(url.href,'_blank','noopener,noreferrer');noticeBar.hidden=true};
+   event.ports[0]?.postMessage(true);
+  }else if(open(url))event.ports[0]?.postMessage(true);
  });
  destination.querySelector('[data-back]').onclick=()=>{
   const url=new URL(location.href);

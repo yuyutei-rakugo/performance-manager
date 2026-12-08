@@ -6,6 +6,7 @@ export function mountAttendanceReminderAdmin(menu, cloud) {
 <button type="button" class="secondary" data-reload>最新の状況を確認</button>
 <div data-controls hidden>
   <p>未回答の会員に、受付開始の3日後と通知締切の前日の午前8時台にお知らせします。</p>
+  <p data-capacity></p>
   <div class="form-actions"><button type="button" class="secondary" data-global></button></div>
   <label>対象の予定<select data-events></select></label>
   <div data-event hidden>
@@ -71,6 +72,17 @@ export function mountAttendanceReminderAdmin(menu, cloud) {
   function renderReport(next) {
     const previous = events.value;
     report = next;
+    const capacity=get('[data-capacity]');
+    const usage=report.capacity;
+    capacity.hidden=!usage;
+    if(usage){
+      const kib=bytes=>(bytes/1024).toFixed(1)+' KiB';
+      const near=usage.used>=usage.limit*0.8||usage.shared>=usage.sharedLimit*0.8;
+      capacity.textContent='通知台帳 '+kib(usage.used)+' / '+kib(usage.limit)+'。保存領域全体 '+kib(usage.shared)+' / '+kib(usage.sharedLimit)+'。';
+      if(usage.stopReason==='capacity'||near)
+        capacity.textContent+=(usage.stopReason==='capacity'?' 容量不足のため自動リマインドを停止しました。':' 上限に近づいています。')+
+          ' 送信記録は保持し、必要ならLINEで案内してください。管理者が保存領域を確認し、空き容量を確保してから再開してください。';
+    }
     global.textContent = report.enabled ? '自動通知を停止' : '自動通知を有効にする';
     events.replaceChildren(new Option('予定を選んでください', ''), ...report.events.map(event =>
       new Option(event.date + '　' + event.title + (event.enabled ? '（有効）' : ''), eventKey(event))));

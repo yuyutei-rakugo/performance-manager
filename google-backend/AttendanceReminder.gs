@@ -29,24 +29,68 @@ function attendanceAutoControl_(values){
 function attendanceAutoEnabled_(control,config){
  return control.enabled===true&&config?.enabled===true&&config.generation===control.generation;
 }
-function attendanceAutoWrite_(props,values,key,record){
- const text=JSON.stringify(record);
- const bytes=text=>unescape(encodeURIComponent(text)).length;
- const existing=values[key]===undefined?0:bytes(key+values[key]);
- let total=0,own=0;
+function attendanceAutoBytes_(text){return unescape(encodeURIComponent(text)).length}
+function attendanceAutoCapacity_(values){
+ let used=0,shared=0;
  for(const [name,value] of Object.entries(values)){
-  const size=bytes(name+value);
-  total+=size;
-  if(name.startsWith(attendanceAutoPrefix_))own+=size;
+  const size=attendanceAutoBytes_(name+value);
+  shared+=size;
+  if(name.startsWith(attendanceAutoPrefix_))used+=size;
  }
- const added=bytes(key+text)-existing;
- if(bytes(text)>8000||added>0&&(own+added>64000||total+added>460000))
-  throw Error('自動リマインドの記録容量に達しました。送信を中断しました。');
- props.setProperty(key,text);
- values[key]=text;
+ return {used,limit:64000,shared,sharedLimit:460000};
+}
+function attendanceAutoWrite_(props,values,key,record){
+ const value=JSON.stringify(record),size=attendanceAutoBytes_(value);
+ const added=attendanceAutoBytes_(key+value)-(values[key]===undefined?0:attendanceAutoBytes_(key+values[key]));
+ const capacity=attendanceAutoCapacity_(values);
+ if(size>8000||added>0&&(capacity.used+added>capacity.limit||capacity.shared+added>capacity.sharedLimit)){
+  const error=Error('通知台帳の容量不足のため、自動リマインドを停止しました。');
+  error.attendanceCapacity=true;
+  throw error;
+ }
+ props.setProperty(key,value);
+ values[key]=value;
+}
+function attendanceAutoCapacityStop_(props,values){
+ const control=attendanceAutoControl_(values);
+ props.setProperty(attendanceAutoControlKey_,JSON.stringify({...control,enabled:false,enabledAt:0,
+  revision:control.revision+1,stopReason:'capacity'}));
+}
+function attendancePerformanceKey_(id){return attendanceAutoPrefix_+'PERFORMANCE_'+digest_(id)}
+// Call under the same script lock as attendanceAutoClaim_. A committed claim wins
+// even on an unknown transport outcome, and outlives device replacement or Drive restore.
+function attendancePerformanceMayClaim_(props,payload,memberId,day){
+ if(!props.getProperty(attendanceAutoControlKey_))return true;
+ const eventKey=attendanceAutoKey_('event',payload.detail);
+ if(!attendanceAutoSlots_.some(slot=>props.getProperty(attendanceAutoSlotKey_(eventKey,slot)))&&
+    !props.getProperty(eventKey))return true;
+ const values=props.getProperties(),memberKey=attendanceAutoMemberKey_({id:memberId});
+ if(attendanceAutoSlots_.some(slot=>{
+  const ledger=attendanceAutoRead_(values,attendanceAutoSlotKey_(eventKey,slot));
+  const attempt=ledger?.attempts?.[memberKey];
+  return ledger?.day===day&&(ledger.closed||attempt&&attempt!=='pending'&&attempt!=='skipped');
+ }))return false;
+ if(!attendanceAutoEnabled_(attendanceAutoControl_(values),attendanceAutoRead_(values,eventKey)))return true;
+ const key=attendancePerformanceKey_(payload.detail);
+ const previous=attendanceAutoRead_(values,key);
+ const record=previous?.day===day?previous:{day,members:{}};
+ if(record.members[memberKey])return record.members[memberKey]===payload.id;
+ record.members[memberKey]=payload.id;
+ try{attendanceAutoWrite_(props,values,key,record)}
+ catch(error){
+  if(!error.attendanceCapacity)throw error;
+  // Stop the optional channel before allowing a legacy performance delivery.
+  attendanceAutoCapacityStop_(props,values);
+ }
+ return true;
 }
 function attendanceAutoCompact_(props,values,now){
  for(const [key,text] of Object.entries(values)){
+  if(key.startsWith(attendanceAutoPrefix_+'PERFORMANCE_')&&JSON.parse(text).day<attendanceAutoDay_(now)){
+   props.deleteProperty(key);
+   delete values[key];
+   continue;
+  }
   if(!key.startsWith(attendanceAutoPrefix_+'EVENT_')||!attendanceAutoSlots_.some(slot=>key.endsWith('_'+slot)))continue;
   const row=JSON.parse(text);
   if(!row.closed&&now-Date.parse(row.at)>=attendanceAutoRetention_)
@@ -145,7 +189,7 @@ function attendanceAutoReport_(db,values,now){
    revision:config.revision,targets:[],result:attendanceAutoSummary_(last)});
  }
  events.sort((a,b)=>a.date.localeCompare(b.date)||a.id.localeCompare(b.id));
- return {enabled:control.enabled,revision:control.revision,events};
+ return {enabled:control.enabled,revision:control.revision,events,capacity:{...attendanceAutoCapacity_(values),stopReason:control.stopReason||null}};
 }
 function attendanceAutoDeadline_(deadline,now){
  if(deadline===null)return null;
@@ -166,7 +210,7 @@ function attendanceAutoAdmin_(db,member,req){
   // A stale settings page may always stop delivery. Further enables require a fresh revision.
   if(req.enabled&&req.revision!==control.revision)throw Error('設定が変更されました。再読み込みしてください。');
   if(!req.enabled||req.enabled!==control.enabled){
-   const record={...control,enabled:req.enabled,revision:control.revision+1,enabledAt:req.enabled?now:0};
+   const record={...control,enabled:req.enabled,revision:control.revision+1,enabledAt:req.enabled?now:0,stopReason:req.enabled?null:control.stopReason};
    if(req.enabled){
     attendanceAutoCompact_(props,values,now);
     attendanceAutoWrite_(props,values,attendanceAutoControlKey_,record);
@@ -243,7 +287,10 @@ function attendanceAutoClaim_(props,configKey){
  const key=attendanceAutoSlotKey_(configKey,slot);
  let ledger=attendanceAutoRead_(values,key);
  const devices=attendanceAutoDevices_(values,db);
- const candidates=db.members.filter(member=>member.active&&devices.has(member.id)&&attendanceAutoFields_(db,member,plan,now).length);
+ const performance=plan.type==='event'?attendanceAutoRead_(values,attendancePerformanceKey_(plan.item.id)):null;
+ const candidates=db.members.filter(member=>member.active&&devices.has(member.id)&&
+  !(performance?.day===day&&performance.members[attendanceAutoMemberKey_(member)])&&
+  attendanceAutoFields_(db,member,plan,now).length);
  if(!ledger){
   ledger={day:attendanceAutoDay_(now),at:new Date(now).toISOString(),
    event:{type:plan.type,id:plan.item.id,title:plan.item.title,date:plan.item.date},
@@ -313,12 +360,22 @@ function sendAttendanceReminders(){
   while(sent<10&&Date.now()-start<60000&&attendanceAutoWindow_(Date.now())){
    if(!lock.tryLock(1000))return;
    let work;
-   try{work=attendanceAutoClaim_(props,key)}finally{lock.releaseLock()}
+   try{work=attendanceAutoClaim_(props,key)}
+   catch(error){
+    if(!error.attendanceCapacity)throw error;
+    attendanceAutoCapacityStop_(props,props.getProperties());
+    return;
+   }finally{lock.releaseLock()}
    if(!work)break;
    sent++;
    const code=pushTryDelivery_(work.device.row,work.payload,work.ttl);
    if(!lock.tryLock(1000))return; // The durable claim remains unknown.
-   try{attendanceAutoResult_(props,work,code)}finally{lock.releaseLock()}
+   try{attendanceAutoResult_(props,work,code)}
+   catch(error){
+    if(!error.attendanceCapacity)throw error;
+    attendanceAutoCapacityStop_(props,props.getProperties());
+    return;
+   }finally{lock.releaseLock()}
   }
  }
 }

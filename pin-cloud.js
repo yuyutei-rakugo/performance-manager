@@ -43,7 +43,7 @@ export function createPinClient(endpoint,state,emit){
  }
  const streams=new Map(),pending=new Map(),attendanceWrites=new Set();
  const overviewVisible=!!document.getElementById?.('attendance-overview');
- const overviewWrites=new Set(['attendanceSave','attendanceProxy','planAttendanceSave','planAttendanceSaveChecked',
+ const overviewWrites=new Set(['attendanceSave','attendanceProxy','planAttendanceSave','planAttendanceSaveChecked','planAttendanceSaveFromLink',
   'archivePast','backupRestore','memberSave']);
  let overviewRequest=0,latestOverviewRequest=0,latestOverviewTime=0,completedOverviewWrite=0;
  function publishOverview(overview,error=false){

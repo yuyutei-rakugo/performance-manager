@@ -242,3 +242,70 @@ function fixture(){
   'expired results keep a minimal durable slot tombstone');
  console.log('PASS staged event settings invalidated by restore, definite HTTP failure and bounded result retention');
 }
+
+{
+ const make=()=>{
+  const f=fixture();
+  f.device('owner');
+  f.configure('configure',{enabled:true,revision:0});
+  f.configure('configureEvent',{type:'event',id:f.event.id,enabled:true,revision:0});
+  return f;
+ };
+ const reservePerformance=f=>{
+  const key=Object.keys(f.properties).find(key=>key.startsWith('PUSH_SUB_'));
+  const now=Date.parse('2026-12-11T08:45:00+09:00');
+  const [candidate]=f.sandbox.pushDue_([f.event],now);
+  assert(candidate);
+  f.lock.waitLock();
+  try{return f.sandbox.pushClaim_(f.props,key,candidate,'2026-12-11',now)}
+  finally{f.lock.releaseLock()}
+ };
+ const first=make();
+ first.setTime('2026-12-11T08:45');
+ first.event.date='2026-12-11';
+ assert(reservePerformance(first),'performance should claim first');
+ first.event.date='2026-12-19';
+ first.device('owner','new-registration',100);
+ first.push();
+ assert.equal(first.sent.length,0,'rescheduling and device replacement cannot hide a performance claim with unknown outcome');
+ first.lock.waitLock();
+ first.sandbox.attendanceAutoStopForRestore_();
+ first.lock.releaseLock();
+ assert(first.properties[first.sandbox.attendancePerformanceKey_(first.event.id)],'restore must retain the claim');
+
+ const second=make();
+ second.setTime('2026-12-11T08:45');
+ second.event.date='2026-12-19';
+ second.sandbox.pushTryDelivery_=()=>{
+  second.event.date='2026-12-11';
+  assert.equal(reservePerformance(second),null,'competing performance trigger must see the durable auto claim under the lock');
+  return 0;
+ };
+ second.push();
+ second.device('owner','replaced-registration',100);
+ assert.equal(reservePerformance(second),null);
+ second.configure('configure',{enabled:false});
+ assert.equal(reservePerformance(second),null,'stopping reminders does not discard the same-day in-flight claim');
+
+ const disabled=fixture();
+ disabled.device('owner');
+ disabled.event.date='2026-12-11';
+ assert(reservePerformance(disabled));
+ assert(!disabled.properties[disabled.sandbox.attendancePerformanceKey_(disabled.event.id)]);
+ console.log('PASS mutual claim arbitration, schedule changes, device replacement, restore and unknown delivery');
+}
+{
+ const f=fixture();
+ f.enable();
+ f.device('owner');
+ f.setTime('2026-12-11T08:45');
+ for(let i=0;i<8;i++)f.properties['ATTENDANCE_AUTO_fixture_'+i]='x'.repeat(8000);
+ f.push();
+ assert.equal(f.sent.length,0);
+ const report=f.configure('report');
+ assert.equal(report.enabled,false);
+ assert.equal(report.capacity.stopReason,'capacity');
+ assert(report.capacity.used>=report.capacity.limit);
+ assert(Object.hasOwn(f.properties,'ATTENDANCE_AUTO_fixture_0'));
+ console.log('PASS capacity stops optional delivery, reports the reason and retains records');
+}

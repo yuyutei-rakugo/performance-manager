@@ -42,7 +42,7 @@ async function main(){
        return send(snapshot);
       }
       case 'planAttendanceRead':return send({checkedAttendanceSave:1,access:{state:'open'},own,present:[],mealPresent:[],mealGeneration:0,writable:true});
-      case 'planAttendanceSaveChecked':
+      case 'planAttendanceSaveFromLink':case 'planAttendanceSaveChecked':
        if(failSave){failSave=false;return send({ok:false,error:'模擬通信失敗'})}
        own.mealStatus=req.mealStatus;
        return send({checkedAttendanceSave:1,own,present:[],mealPresent:[],mealGeneration:0,writable:true,attendanceOverview:overview()});
@@ -52,7 +52,16 @@ async function main(){
     await page.clock.install();
     await page.goto(base.href);
     const panel=page.locator('#attendance-overview');
-    await panel.getByText('未回答は2件です（予定2件）').waitFor();
+    const summary=panel.locator('summary');
+    await summary.getByText('出欠の未回答 2件').waitFor();
+    assert.equal(await panel.locator('details').getAttribute('open'),null);
+    assert(await page.locator('main .tabs').isVisible());
+    await page.screenshot({path:`test-artifacts/attendance-overview-collapsed-${width}.png`});
+    await summary.click();
+    await page.addStyleTag({content:'html { font-size: 200% !important; }'});
+    assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+    await page.screenshot({path:`test-artifacts/attendance-overview-200pct-${width}.png`});
+    await page.addStyleTag({content:'html { font-size: 100% !important; }'});
     assert.equal(await panel.locator('h3').first().textContent(),'12月15日　師匠稽古');
     assert.equal(await panel.getByRole('link',{name:'食事会の回答を開く'}).getAttribute('href'),new URL('rehearsals.html?attendance=practice-meal',base).href);
     assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
@@ -66,13 +75,13 @@ async function main(){
      const save=form.getByRole('button',{name:'回答を保存する'});
      await save.click();
      await form.getByText(/模擬通信失敗/).waitFor();
-     assert(await panel.getByText('未回答は2件です（予定2件）').isVisible());
+     assert(await panel.getByText('出欠の未回答 2件').isVisible());
      assert.equal(await form.locator('[data-field=mealStatus][value=出席]').getAttribute('aria-pressed'),'true');
      const oldRead=new Promise(resolve=>{oldReadStarted=resolve;delayRead=true});
      await page.clock.fastForward(61000);
      await oldRead;
      await save.click();
-     await panel.getByText('未回答は1件です（予定1件）').waitFor();
+     await panel.getByRole('link',{name:'食事会の回答を開く'}).waitFor();
      const oldResponse=page.waitForResponse(response=>response.url()===endpoint&&response.request().postDataJSON().action==='read');
      releaseRead();
      await oldResponse;

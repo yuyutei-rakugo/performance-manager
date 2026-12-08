@@ -98,12 +98,12 @@ function attendanceUpdate_(db,actor,req,plan){
  if(proxy&&!attendanceCanManage_(actor))throw Error('編集権限が必要です。');
  const target=proxy?db.members.find(member=>member.active&&member.id===req.memberId):actor;
  if(!target||attendanceExcluded_(db,target,plan))throw Error('対象の会員を確認してください。');
- if(attendanceExplicitlyClosed_(db,plan)||req.deepLink===true&&attendanceGuidancePlanReason_(db,plan,Date.now()))
+ if(attendanceExplicitlyClosed_(db,plan)||(req.deepLink===true||req.action==='planAttendanceSaveFromLink')&&attendanceGuidancePlanReason_(db,plan,Date.now()))
   throw Error('この予定の出欠受付は終了しています。');
  const rows=db.attendance[plan.key]||{};
  const previous=attendanceMemberRow_(rows,target)||{};
  const fields=['status','mealStatus','comment'].filter(field=>req[field]!==undefined&&!(mealSkipped&&field==='mealStatus'));
- if(req.action==='planAttendanceSaveChecked'||req.expected!==undefined){
+ if(['planAttendanceSaveChecked','planAttendanceSaveFromLink'].includes(req.action)||req.expected!==undefined){
   if(!req.expected||typeof req.expected!=='object'||fields.some(field=>typeof req.expected[field]!=='string'))
    throw Error('回答の確認情報を取得できませんでした。帳面を再読み込みしてください。');
   if(fields.some(field=>req.expected[field]!==attendanceValue_(previous,field)&&req[field]!==attendanceValue_(previous,field)))

@@ -206,6 +206,7 @@ function pushClaim_(props,id,candidate,today,now) {
  if(!row)return null;
  const payload=pushDue_(db.shared.events?.items||[],now).find(item=>item.id===candidate.id);
  if(!payload)return null;
+ if(typeof attendancePerformanceMayClaim_==='function'&&!attendancePerformanceMayClaim_(props,payload,row.memberId,today))return null;
  if(row.sentDate!==today){row.sent={};row.sentDate=today}
  const claim={state:'sending',attempts:(previous?.attempts||0)+1,nextAt:now+10*60000};
  row.sent[payload.id]=claim;

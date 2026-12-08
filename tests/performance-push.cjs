@@ -138,17 +138,19 @@ vm.runInContext(read('sw.js'),worker);
  assert.equal(opened,'https://notebook.example/performance-manager/?notification=test#push-open='+claim.payload.receipt);
  opened=undefined;
  notification.data={url:'https://notebook.example/performance-manager/?detail=test'};
- openPages=[{url:'https://notebook.example/performance-manager/?source=homescreen',navigate:async url=>{
+ openPages=[{url:'https://notebook.example/performance-manager/?source=homescreen',focus:async()=>{focused=true},navigate:async url=>{
   navigated=url;return {focus:async()=>{focused=true}};
  }}];
  notification.data={receipt:claim.payload.receipt};
  listeners.notificationclick({notification,waitUntil});
  await done;
- assert.equal(navigated,'https://notebook.example/performance-manager/?notification=test#push-open='+claim.payload.receipt);
+ assert.equal(opened,'https://notebook.example/performance-manager/?notification=test#push-open='+claim.payload.receipt);
+ assert.equal(navigated,undefined);
+ opened=undefined;
  notification.data={url:'https://notebook.example/performance-manager/?detail=test'};
  listeners.notificationclick({notification,waitUntil});
  await done;
- assert.equal(navigated,'https://notebook.example/performance-manager/');
+ assert.equal(navigated,undefined);
  assert.equal(focused,true);
  assert.equal(opened,undefined);
  openPages=[];
@@ -191,7 +193,7 @@ vm.runInContext(read('sw.js'),worker);
  notification.data={receipt:claim.payload.receipt};
  listeners.notificationclick({notification,waitUntil});
  await done;
- assert.equal(new URL(navigated).hash,'#push-open='+claim.payload.receipt);
+ assert.equal(new URL(opened).hash,'#push-open='+claim.payload.receipt);
  console.log('PASS test, scheduled and older notifications open the performance list');
 })().catch(error=>{console.error(error);process.exitCode=1});
 
