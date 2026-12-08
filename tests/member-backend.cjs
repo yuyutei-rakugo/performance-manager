@@ -861,17 +861,18 @@ if(!process.env.REVIEW_CASE){
  const actor=sample.members.find(row=>row.id===usageViewer.member.id);
  const planned={state:'planned',name:'食事会',details:''};
  sample.shared.rehearsals={revision:1,items:[
-  {id:'guidance-practice',date:'2026-12-25',title:'師匠稽古',meal:planned},
+  {id:'guidance-practice',date:'2026-12-02',title:'師匠稽古',meal:planned},
+  {id:'guidance-far',date:'2026-12-04'},
   {id:'guidance-history',date:'2026-11-18',title:'終了した稽古'},
-  {id:'guidance-cancelled',date:'2026-12-25',cancelled:true},
-  {id:'guidance-closed',date:'2026-12-25',attendanceClosed:true},
-  {id:'guidance-excluded',date:'2026-12-24'},
-  {id:'guidance-unknown',date:'2026-12-24'},
-  {id:'guidance-imported',date:'2026-12-24'}
+  {id:'guidance-cancelled',date:'2026-12-02',cancelled:true},
+  {id:'guidance-closed',date:'2026-12-02',attendanceClosed:true},
+  {id:'guidance-excluded',date:'2026-12-01'},
+  {id:'guidance-unknown',date:'2026-12-01'},
+  {id:'guidance-imported',date:'2026-12-01'}
  ]};
  sample.shared.events={revision:1,items:[
-  {id:'guidance-meal',date:'2026-12-26',title:'試験公演',meal:{...planned,name:'打ち上げ'}},
-  {id:'guidance-no-meal',date:'2026-12-24'}
+  {id:'guidance-meal',date:'2026-12-03',title:'試験公演',meal:{...planned,name:'打ち上げ'}},
+  {id:'guidance-no-meal',date:'2026-12-01'}
  ]};
  sample.attendancePolicies={'guidance-excluded':{excludedMemberIds:[actor.id]}};
  sample.attendance={
@@ -892,6 +893,7 @@ if(!process.env.REVIEW_CASE){
  assert(!JSON.stringify(before).includes(actor.name));
  const link=id=>call('planAttendanceRead',{token:usageViewer.token,type:'rehearsal',id,deepLink:true});
  assert.equal(link('guidance-practice').access.state,'open');
+ assert.equal(link('guidance-far').access.state,'open');
  assert.equal(link('guidance-closed').writable,false);
  assert.equal(link('guidance-history').access.state,'closed');
  assert(!link('guidance-excluded').ok);
