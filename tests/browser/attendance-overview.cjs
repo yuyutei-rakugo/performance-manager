@@ -23,9 +23,10 @@ async function main(){
     await page.addInitScript(()=>localStorage.setItem('yuitei.session','overview-fixture'));
     await page.route('**/cloud-config.json',route=>route.fulfill({json:{enabled:true,provider:'apps-script',endpoint}}));
     let lastStamp=0,failSave=true,delayRead,releaseRead,oldReadStarted;
+    let practicePending=true;
     const own={mealStatus:'未回答',comment:''};
     const overview=()=>({asOf:++lastStamp,items:[
-     {...practice,type:'rehearsal',fields:[field('practice','稽古',width===320?'tentative':'answered'),field('meal','食事会')]},
+     ...(practicePending?[{...practice,type:'rehearsal',fields:[field('practice','稽古',width===320?'tentative':'answered'),field('meal','食事会')]}]:[]),
      ...(own.mealStatus==='未回答'?[{...event,type:'event',fields:[field('meal','打ち上げ')]}]:[])
     ],...(width===320?{tentativeItems:[]}:{})});
     await page.route(endpoint,async route=>{
@@ -90,10 +91,64 @@ async function main(){
      assert.equal(await panel.getByRole('link',{name:/打ち上げ 未回答.*回答を開く/}).count(),0);
     }
     if(width!==320){
+     if(width===360)await summary.click();
      own.mealStatus='出席';
      await page.reload();
      await panel.getByRole('link',{name:/食事会 未回答/}).waitFor();
      assert.equal(await panel.locator('summary').isVisible(),false);
+     if(width===360){
+      const practiceLink=panel.getByRole('link',{name:/食事会 未回答/});
+      const firstTab=page.locator('#list-tab');
+      const refresh=async()=>{
+       const read=page.waitForResponse(response=>response.url()===endpoint&&response.request().postDataJSON().action==='read');
+       await page.clock.fastForward(61000);
+       await read;
+      };
+      await firstTab.focus();
+      await page.keyboard.press('Shift+Tab');
+      assert(await practiceLink.evaluate(link=>link===document.activeElement));
+
+      own.mealStatus='未回答';
+      await refresh();
+      await summary.getByText('未回答 2件').waitFor();
+      await page.screenshot({path:'test-artifacts/attendance-focus-one-to-many.png'});
+      assert(await summary.evaluate(node=>node===document.activeElement),'one to many moves focus to the collapsed summary');
+      await page.keyboard.press('Tab');
+      assert(await firstTab.evaluate(node=>node===document.activeElement));
+
+      await page.keyboard.press('Shift+Tab');
+      own.mealStatus='出席';
+      await refresh();
+      await practiceLink.waitFor();
+      assert(await practiceLink.evaluate(link=>link===document.activeElement),'many to one moves focus to the remaining response');
+
+      own.mealStatus='未回答';
+      await refresh();
+      await summary.waitFor();
+      assert(await summary.evaluate(node=>node===document.activeElement));
+      await page.keyboard.press('Enter');
+      await page.keyboard.press('Tab');
+      assert(await practiceLink.evaluate(link=>link===document.activeElement));
+      practicePending=false;
+      await refresh();
+      const eventLink=panel.getByRole('link',{name:/打ち上げ 未回答/});
+      await eventLink.waitFor();
+      assert(await eventLink.evaluate(link=>link===document.activeElement),'a removed expanded response moves focus to the remaining response');
+
+      own.mealStatus='出席';
+      await refresh();
+      await panel.waitFor({state:'hidden'});
+      assert(await firstTab.evaluate(node=>node===document.activeElement),'the final response moves focus to navigation');
+
+      const outside=page.locator('#calendar-tab');
+      await page.keyboard.press('Tab');
+      assert(await outside.evaluate(node=>node===document.activeElement));
+      practicePending=true;
+      await refresh();
+      await practiceLink.waitFor();
+      assert(await outside.evaluate(node=>node===document.activeElement),'a new response does not steal focus from outside the panel');
+      console.log('PASS attendance overview keyboard focus for zero, one and multiple responses');
+     }
     }
     assert.deepEqual(errors,[]);
    }finally{await context.close()}

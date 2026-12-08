@@ -60,7 +60,9 @@ if(panel){
    (a.time||'').localeCompare(b.time||'')||a.id.localeCompare(b.id)||a.type.localeCompare(b.type));
   const counts={unanswered:0,tentative:0};
   const rows=[];
-  const activeLink=list.contains(document.activeElement)?document.activeElement.href:null;
+  const focused=document.activeElement;
+  const hadFocus=panel.contains(focused);
+  const activeLink=list.contains(focused)?focused.href:null;
   let replacement;
   for(const item of plans){
    const fields=item.fields.filter(field=>Object.hasOwn(labels,field.state));
@@ -86,8 +88,8 @@ if(panel){
    rows.push(row);
   }
   const direct=rows.length===1&&counts.unanswered+counts.tentative===1;
-  if(direct)panel.insertBefore(list,notice);
-  else details.append(list);
+  if(direct&&list.parentElement!==panel)panel.insertBefore(list,notice);
+  if(!direct&&list.parentElement!==details)details.append(list);
   details.hidden=!rows.length||direct;
   details.open=!!member&&!details.hidden&&wantsExpanded;
   notice.hidden=!error&&!uncertain;
@@ -98,7 +100,15 @@ if(panel){
   if(hasTentativeCount)total.append(element('span',`未定 ${counts.tentative}件`));
   summary.append(total);
   list.replaceChildren(...rows);
-  if(activeLink&&!panel.hidden&&rows.length)(replacement||(direct?list.querySelector('a'):summary)).focus({preventScroll:true});
+  if(hadFocus){
+   let nextFocus;
+   if(panel.hidden)nextFocus=panel.nextElementSibling?.querySelector('button, a[href]');
+   else if(focused===retry&&!notice.hidden)nextFocus=retry;
+   else if(!rows.length)nextFocus=retry;
+   else if(direct)nextFocus=list.querySelector('a');
+   else nextFocus=(details.open&&replacement)||summary;
+   if(nextFocus!==document.activeElement)nextFocus?.focus();
+  }
   message.textContent=error?'回答状況を更新できませんでした。':'一部の回答状況を確認できませんでした。';
  }
  cloud.onState(render);
