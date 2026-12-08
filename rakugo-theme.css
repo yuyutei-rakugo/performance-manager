@@ -379,18 +379,10 @@ aside[aria-label="通知からの移動"]:not([hidden]) {
 }
 .assignee-options input { width:auto; margin:0; }
 .assignee-options label { overflow-wrap:anywhere; }
-@media screen {
-  .event-program-table { min-width:30em; }
-  .event-program-table .duration-value,.event-program-table :is(th,td):last-child { white-space:nowrap; overflow-wrap:normal; }
-}
 @media screen and (max-width:650px) {
   dialog .editor-bar:not(.flyer-save-footer) .form-actions { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:6px; }
   dialog .editor-bar:not(.flyer-save-footer) .form-actions>button { min-width:0; padding:6px; white-space:normal; overflow-wrap:anywhere; }
   dialog .editor-bar:not(.flyer-save-footer) { padding-block:4px 6px; margin-bottom:10px; }
-}
-@media screen and (max-height:480px) {
-  dialog .editor-bar:not(.flyer-save-footer) { position:static; }
-  dialog:has(.editor-bar) { scroll-padding-block-start:0; }
 }
 .task-options { align-items:center; }
 .task-tools summary { min-height:44px; align-content:center; cursor:pointer; }
