@@ -6,13 +6,16 @@ const {chromium}=require('playwright');
 
 const old=execFileSync('git',['show','db325697440b7a02ec3f7859ab145477b0319a13:sw.js']);
 const current=readFileSync('sw.js');
-const html=`<!doctype html><main><nav class="tabs"></nav><dialog><input value="編集中"></dialog></main>
+const html=`<!doctype html><main><nav class="tabs"></nav><dialog><form method="dialog"><input value="編集中"><button>保存する</button><button type="button" data-cancel>キャンセル</button></form></dialog></main>
 <script type="module">
 import {mountAttendanceLink} from './attendance-link.js';
 const render=mountAttendanceLink('event',{state:()=>({ready:true,role:'admin',configured:true,mealAttendance:true}),
  items:()=>[{id:'fixture',date:'2099-01-01',title:'模擬',meal:{state:'planned'}}],loaded:()=>true,failed:()=>false,title:x=>x.title,
  createForm:()=>document.createElement('div'),keepPage:()=>!!window.draft});
 render();
+const dialog=document.querySelector('dialog');
+const editor=dialog.firstElementChild;
+dialog.querySelector('[data-cancel]').onclick=()=>{dialog.replaceChildren(editor);dialog.close('cancel')};
 </script>`;
 async function main(){
  const server=createServer((req,res)=>{
@@ -68,6 +71,29 @@ async function main(){
   assert.equal(await tap(),null);
   await page.locator('dialog').getByRole('button',{name:'回答画面を別のタブで開く'}).waitFor();
   assert.equal(await page.locator('dialog input').inputValue(),'編集中');
+  assert.equal(await page.locator('dialog > :first-child').evaluate(el=>el.tagName),'FORM','save completion still recognizes its editor');
+  const notice=page.locator('aside[aria-label="通知からの移動"]');
+  await tap();
+  assert.equal(await notice.count(),1,'repeated notification still uses one notice');
+  await page.getByRole('button',{name:'保存する'}).click();
+  await page.locator('main > aside').waitFor();
+  assert.equal(await page.locator('dialog input').inputValue(),'編集中');
+  await page.evaluate(()=>document.querySelector('dialog').showModal());
+  await tap();
+  await page.getByRole('button',{name:'キャンセル'}).click();
+  await page.locator('main > aside').waitFor();
+  assert.equal(await page.locator('dialog input').inputValue(),'編集中');
+  const [opened]=await Promise.all([
+   context.waitForEvent('page'),
+   notice.getByRole('button',{name:'回答画面を別のタブで開く'}).click()
+  ]);
+  await opened.waitForURL(home+'?attendance=fixture');
+  await notice.waitFor({state:'hidden'});
+  await opened.close();
+  await tap();
+  await notice.getByRole('button',{name:'閉じる',exact:true}).click();
+  await notice.waitFor({state:'hidden'});
+  console.log('PASS notice survives save, cancel/replaced dialog contents, and clears only when opened or dismissed');
   const invalid=await register('candidate%26extra=1');
   assert.equal(await tap(invalid),home+'?attendance=fixture','unexpected query must not reuse the page');
   await page.close();

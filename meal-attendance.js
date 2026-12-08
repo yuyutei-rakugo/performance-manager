@@ -1,4 +1,4 @@
-import {attendanceLink,attendanceShareText,copyAttendanceText} from './attendance-link.js?v=20261208-adoption2';
+import {attendanceLink,attendanceShareText,copyAttendanceText} from './attendance-link.js?v=20261208-adoption3';
 import {cloud} from './cloud.js?v=20261208-adoption2';
 import {escapeHtml as esc} from './ui-text.js?v=20261207-attendance6';
 

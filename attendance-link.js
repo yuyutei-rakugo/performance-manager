@@ -115,7 +115,22 @@ export function mountAttendanceLink(type,{state,items,loaded,failed,title,create
  dismissNotice.textContent='閉じる';
  noticeBar.append(noticeText,openNotice,dismissNotice);
  destination.before(noticeBar);
- dismissNotice.onclick=()=>{noticeBar.hidden=true};
+ const noticeObserver=new MutationObserver(()=>{
+  if(noticeBar.hidden)return;
+  if(!noticeDialog?.open)restoreNotice();
+  else if(noticeBar.parentElement!==noticeDialog)noticeDialog.append(noticeBar);
+ });
+ let noticeDialog;
+ function restoreNotice(){
+  noticeObserver.disconnect();
+  noticeDialog=undefined;
+  destination.before(noticeBar);
+ }
+ function dismiss(){
+  noticeBar.hidden=true;
+  restoreNotice();
+ }
+ dismissNotice.onclick=dismiss;
  function trustedWorker(scriptURL){
   if(typeof scriptURL!=='string')return false;
   try{
@@ -129,11 +144,17 @@ export function mountAttendanceLink(type,{state,items,loaded,failed,title,create
   const notice=event.data;
   if(!validId(notice.id)||notice.type!==type)return;
   const url=attendanceLink(notice.type,notice.id);
-  if(keepPage()||document.querySelector('dialog[open]')){
+  if(keepPage()||!noticeBar.hidden||document.querySelector('dialog[open]')){
    const dialog=document.querySelector('dialog[open]');
-   (dialog||destination.parentElement).insertBefore(noticeBar,dialog?dialog.firstChild:destination);
+   restoreNotice();
+   if(dialog){
+    noticeDialog=dialog;
+    // Keep the editor's first-child identity intact while a save is in flight.
+    dialog.append(noticeBar);
+    noticeObserver.observe(dialog,{childList:true,attributes:true,attributeFilter:['open']});
+   }
    noticeBar.hidden=false;
-   openNotice.onclick=()=>{window.open(url.href,'_blank','noopener,noreferrer');noticeBar.hidden=true};
+   openNotice.onclick=()=>{window.open(url.href,'_blank','noopener,noreferrer');dismiss()};
    event.ports[0]?.postMessage(true);
   }else if(open(url))event.ports[0]?.postMessage(true);
  });
@@ -146,7 +167,10 @@ export function mountAttendanceLink(type,{state,items,loaded,failed,title,create
  };
  retry.onclick=()=>location.reload();
  login.onclick=()=>document.getElementById('cloud-login')?.click();
- document.addEventListener('close',()=>{if(!destination.hidden&&state().role)focus()},true);
+ document.addEventListener('close',event=>{
+  if(event.target===noticeDialog&&!noticeDialog.open)restoreNotice();
+  if(!destination.hidden&&state().role)focus();
+ },true);
  window.addEventListener('popstate',()=>{scroll=true;update()});
  return update;
 }

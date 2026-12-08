@@ -1,5 +1,5 @@
-import {mountAttendanceLink} from './attendance-link.js?v=20261208-adoption2';
-import {attendanceEdits,attendanceLinkForm,attendanceSlot,mountMealEditor,mealFormValues} from './meal-attendance.js?v=20261208-adoption2';
+import {mountAttendanceLink} from './attendance-link.js?v=20261208-adoption3';
+import {attendanceEdits,attendanceLinkForm,attendanceSlot,mountMealEditor,mealFormValues} from './meal-attendance.js?v=20261208-adoption3';
 import {escapeHtml as esc} from './ui-text.js?v=20261207-attendance6';
 import {performanceCountdown} from './performance-countdown.js?v=20261207-attendance6';
 import {openFlyerVenues} from './flyer-venues.js?v=20261207-pr80final';
