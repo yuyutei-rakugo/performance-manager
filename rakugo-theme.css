@@ -424,4 +424,7 @@ aside[aria-label="通知からの移動"]:not([hidden]) {
     .event-program-table tbody td:nth-child(n+4){border-top:1px solid var(--line);padding-top:.4em;text-align:left}
     .program-mobile-label{display:block;color:var(--muted);font-size:.9em;font-weight:600}
   }
+  @container event-program (max-width:14rem) {
+    .event-program-table tbody td{grid-column:1 / -1}
+  }
 }

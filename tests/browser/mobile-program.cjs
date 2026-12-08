@@ -66,13 +66,19 @@ async function run(browser,[width,height,zoom]){
   const detail=page.locator('#event-dialog');
   assert.equal(await detail.locator('h2').textContent(),title);
   const table=detail.locator('.event-program-table');
-  await table.scrollIntoViewIfNeeded();
+  await table.locator('tbody tr').first().locator('td').nth(2).scrollIntoViewIfNeeded();
   await shot('program');
   const edit=detail.getByRole('button',{name:'編集する',exact:true});
   await edit.scrollIntoViewIfNeeded();
   await shot('detail');
   if(baseline){
    await edit.click({timeout:1400}).then(()=>console.log('Baseline edit clicked'),()=>console.log('Baseline edit obstructed'));
+   // Capture the underlying old table as well. The untouched screenshot above
+   // records the sticky heading which otherwise obscures it.
+   const unpin=await page.addStyleTag({content:'#event-dialog .dialog-head{position:static}'});
+   await table.locator('tbody tr').first().locator('td').nth(2).scrollIntoViewIfNeeded();
+   await shot('program-table-only');
+   await unpin.evaluate(node=>node.remove());
   }else{
    await fit(detail);
    const rows=table.locator('tbody tr');
@@ -84,7 +90,8 @@ async function run(browser,[width,height,zoom]){
    assert.equal(await rows.first().evaluate(el=>getComputedStyle(el).display),expectCards?'grid':'table-row');
    if(expectCards){
     const widths=await rows.first().locator('td').evaluateAll(cells=>cells.map(cell=>cell.getBoundingClientRect().width));
-    assert(widths[2]>widths[3]*1.7,'piece must use the full row');
+    assert.equal(widths[1],widths[2],'performer and piece must each use the full row');
+    if(width===320&&zoom===200)assert.equal(widths[3],widths[2],'duration and end time must stack at 320px and 200%');
    }
    if(width===320&&height===345&&zoom===200){
     await page.evaluate(()=>{window.print=()=>{}});

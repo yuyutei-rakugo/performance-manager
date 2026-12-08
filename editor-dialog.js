@@ -44,7 +44,7 @@ export function editorState(form,message,pending=false){
   status.textContent=message;status.hidden=!message;
   status.dataset.savePhase=pending?'pending':/できません|失敗|確認してください|更新されています/.test(message)?'error':/保存しました/.test(message)?'saved':'ready';
   if(status.dataset.savePhase==='error'&&form.classList.contains('schedule-editor')&&window.matchMedia?.('(max-width:650px), (max-height:480px)').matches)
-   status.scrollIntoView({block:'nearest'});
+   status.scrollIntoView({block:'start'});
  }
 }
 
