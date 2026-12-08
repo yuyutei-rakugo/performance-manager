@@ -25,9 +25,9 @@ async function main(){
     let lastStamp=0,failSave=true,delayRead,releaseRead,oldReadStarted;
     const own={mealStatus:'未回答',comment:''};
     const overview=()=>({asOf:++lastStamp,items:[
-     {...practice,type:'rehearsal',fields:[field('practice','稽古','answered'),field('meal','食事会')]},
+     {...practice,type:'rehearsal',fields:[field('practice','稽古',width===320?'tentative':'answered'),field('meal','食事会')]},
      ...(own.mealStatus==='未回答'?[{...event,type:'event',fields:[field('meal','打ち上げ')]}]:[])
-    ]});
+    ],...(width===320?{tentativeItems:[]}:{})});
     await page.route(endpoint,async route=>{
      const req=route.request().postDataJSON();
      const send=data=>route.fulfill({headers:{'access-control-allow-origin':'*'},json:{ok:true,...data}});
@@ -53,21 +53,22 @@ async function main(){
     await page.goto(base.href);
     const panel=page.locator('#attendance-overview');
     const summary=panel.locator('summary');
-    await summary.getByText('出欠の未回答 2件').waitFor();
+    await summary.getByText('未回答 2件').waitFor();
     assert.equal(await panel.locator('details').getAttribute('open'),null);
     assert(await page.locator('main .tabs').isVisible());
     await page.screenshot({path:`test-artifacts/attendance-overview-collapsed-${width}.png`});
     await summary.click();
+    assert.equal(await panel.getByText('稽古 未定',{exact:true}).isVisible(),width===320);
     await page.addStyleTag({content:'html { font-size: 200% !important; }'});
     assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
     await page.screenshot({path:`test-artifacts/attendance-overview-200pct-${width}.png`});
     await page.addStyleTag({content:'html { font-size: 100% !important; }'});
-    assert.equal(await panel.locator('h3').first().textContent(),'12月15日　師匠稽古');
-    assert.equal(await panel.getByRole('link',{name:'食事会の回答を開く'}).getAttribute('href'),new URL('rehearsals.html?attendance=practice-meal',base).href);
+    assert.equal(await panel.locator('li strong').first().textContent(),'12月15日　師匠稽古');
+    assert.equal(await panel.getByRole('link',{name:/食事会 未回答.*回答を開く/}).getAttribute('href'),new URL('rehearsals.html?attendance=practice-meal',base).href);
     assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
     await page.screenshot({path:`test-artifacts/attendance-overview-${width}.png`});
     if(width===320){
-     await panel.getByRole('link',{name:'打ち上げの回答を開く'}).click();
+     await panel.getByRole('link',{name:/打ち上げ 未回答.*回答を開く/}).click();
      const form=page.locator('.attendance-destination notebook-attendance');
      await form.getByRole('button',{name:'回答を保存する'}).waitFor();
      await page.screenshot({path:'test-artifacts/attendance-destination-320.png'});
@@ -75,18 +76,24 @@ async function main(){
      const save=form.getByRole('button',{name:'回答を保存する'});
      await save.click();
      await form.getByText(/模擬通信失敗/).waitFor();
-     assert(await panel.getByText('出欠の未回答 2件').isVisible());
+     assert(await panel.getByText('未回答 2件').isVisible());
      assert.equal(await form.locator('[data-field=mealStatus][value=出席]').getAttribute('aria-pressed'),'true');
      const oldRead=new Promise(resolve=>{oldReadStarted=resolve;delayRead=true});
      await page.clock.fastForward(61000);
      await oldRead;
      await save.click();
-     await panel.getByRole('link',{name:'食事会の回答を開く'}).waitFor();
+     await panel.getByRole('link',{name:/食事会 未回答.*回答を開く/}).waitFor();
      const oldResponse=page.waitForResponse(response=>response.url()===endpoint&&response.request().postDataJSON().action==='read');
      releaseRead();
      await oldResponse;
      await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
-     assert.equal(await panel.getByRole('link',{name:'打ち上げの回答を開く'}).count(),0);
+     assert.equal(await panel.getByRole('link',{name:/打ち上げ 未回答.*回答を開く/}).count(),0);
+    }
+    if(width!==320){
+     own.mealStatus='出席';
+     await page.reload();
+     await panel.getByRole('link',{name:/食事会 未回答/}).waitFor();
+     assert.equal(await panel.locator('summary').isVisible(),false);
     }
     assert.deepEqual(errors,[]);
    }finally{await context.close()}

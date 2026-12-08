@@ -1,6 +1,6 @@
-import {attendanceLink,attendanceShareText,copyAttendanceText} from './attendance-link.js?v=20261208-adoption3';
-import {cloud} from './cloud.js?v=20261208-cancel-label';
-import {escapeHtml as esc} from './ui-text.js?v=20261207-attendance6';
+import {attendanceLink,attendanceShareText,copyAttendanceText} from './attendance-link.js?v=20261208-final-review';
+import {cloud} from './cloud.js?v=20261208-final-review';
+import {escapeHtml as esc} from './ui-text.js?v=20261208-final-review';
 
 const states={none:'開催なし',considering:'開催検討中',planned:'開催予定・出欠確認あり',cancelled:'開催中止'};
 const answers=['出席','欠席','未定'];

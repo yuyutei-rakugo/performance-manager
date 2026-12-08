@@ -21,5 +21,5 @@
    window.open('https://line.me/R/share?text='+encodeURIComponent('結友亭の帳面\n公演予定・稽古出欠はこちら\n'+url.href),'_blank','noopener,noreferrer');
   }
  });
- if('serviceWorker' in navigator&&window.isSecureContext)navigator.serviceWorker.register('./sw.js?v=20261208-cancel-label',{scope:'./',updateViaCache:'none'}).then(r=>r.update()).catch(()=>{document.documentElement.dataset.workerUpdateFailed='true'});
+ if('serviceWorker' in navigator&&window.isSecureContext)navigator.serviceWorker.register('./sw.js?v=20261208-final-review',{scope:'./',updateViaCache:'none'}).then(r=>r.update()).catch(()=>{document.documentElement.dataset.workerUpdateFailed='true'});
 })();

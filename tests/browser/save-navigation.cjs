@@ -434,6 +434,8 @@ async function main(){
     await page.goto(new URL('history.html',base).href);
     const longRecordPiece='とても長い演目'.repeat(20);
     docs.history.items.push({id:'custom-event',date:'2026-11-21',kind:'交流寄席',occasion:'独自の公演',pieces:{'試験会員':longRecordPiece+'（3分5秒）／猫と金魚（0分）'},note:'会場：試験会場'});
+    const exportProbe={id:'csv-text',date:'2026-11-22',kind:'交流寄席',occasion:'=1+1',pieces:{'試験会員':'＋1'},note:' @試験 "引用"\n次行'};
+    docs.history.items.push(exportProbe);
     await page.reload();
     await page.locator('[data-record-id=custom-event]').getByText('独自の公演').waitFor();
     assert.equal(await page.locator('[data-record-id="transferred:rehearsal:today-archive"]').count(),0);
@@ -478,6 +480,16 @@ async function main(){
     }
     await page.locator('#query').fill('旧形式の稽古');
     const csv=await downloadRecords();
+    assert(csv.startsWith('\ufeff'));
+    await page.locator('[data-record-type=event]').click();
+    await page.locator('#query').fill('=1+1');
+    const probeCsv=await downloadRecords();
+    assert(probeCsv.includes('\r\n"2026-11-22","\'=1+1"'));
+    assert(probeCsv.includes('"\'＋1"'));
+    assert(probeCsv.includes('"\' @試験 ""引用""\n次行"'));
+    assert.equal(exportProbe.occasion,'=1+1');
+    await page.locator('[data-record-type=rehearsal]').click();
+    await page.locator('#query').fill('旧形式の稽古');
     assert(csv.includes('"時そば（3分05秒）"'));
     assert(!/"(?:出席|欠席|未定|未登録|未回答)"/.test(csv));
     assert(csv.includes('"会場：旧会場\n手入力の連絡事項\n別の会員｜注記だけに残っているネタ"'));
