@@ -854,3 +854,59 @@ if(!process.env.REVIEW_CASE){
   sandbox.activateFullAttendance();sandbox.resumeAttendance();
  }
 }
+
+{
+ const prior=files[properties.DB_FILE_ID];
+ const sample=JSON.parse(prior);
+ const actor=sample.members.find(row=>row.id===usageViewer.member.id);
+ const planned={state:'planned',name:'食事会',details:''};
+ sample.shared.rehearsals={revision:1,items:[
+  {id:'guidance-practice',date:'2026-12-25',title:'師匠稽古',meal:planned},
+  {id:'guidance-history',date:'2026-11-18',title:'終了した稽古'},
+  {id:'guidance-cancelled',date:'2026-12-25',cancelled:true},
+  {id:'guidance-closed',date:'2026-12-25',attendanceClosed:true},
+  {id:'guidance-excluded',date:'2026-12-24'},
+  {id:'guidance-unknown',date:'2026-12-24'},
+  {id:'guidance-imported',date:'2026-12-24'}
+ ]};
+ sample.shared.events={revision:1,items:[
+  {id:'guidance-meal',date:'2026-12-26',title:'試験公演',meal:{...planned,name:'打ち上げ'}},
+  {id:'guidance-no-meal',date:'2026-12-24'}
+ ]};
+ sample.attendancePolicies={'guidance-excluded':{excludedMemberIds:[actor.id]}};
+ sample.attendance={
+  'guidance-practice':{[actor.id]:{stageName:actor.name,status:'未定',delegated:true}},
+  'guidance-unknown':{[actor.id]:{stageName:actor.name,status:'異常値'}},
+  'guidance-imported':{'imported-test':{stageName:actor.name,status:'出席'}},
+  '#event:guidance-meal':{[actor.id]:{stageName:actor.name,status:'出席'}}
+ };
+ files[properties.DB_FILE_ID]=JSON.stringify(sample);
+ const read=()=>call('read',{token:usageViewer.token,name:'events',attendanceOverview:true}).attendanceOverview;
+ assert(!call('read',{name:'events',attendanceOverview:true}).ok);
+ assert(!Object.hasOwn(call('read',{token:usageViewer.token,name:'events'}),'attendanceOverview'));
+ const before=read();
+ assert.equal(before.uncertain,true);
+ assert.deepEqual(before.items.map(row=>row.id),['guidance-practice','guidance-meal']);
+ assert.deepEqual(before.items[0].fields.map(row=>row.state),['answered','unanswered']);
+ assert.deepEqual(before.items[1].fields.map(row=>row.kind),['meal']);
+ assert(!JSON.stringify(before).includes(actor.name));
+ const link=id=>call('planAttendanceRead',{token:usageViewer.token,type:'rehearsal',id,deepLink:true});
+ assert.equal(link('guidance-practice').access.state,'open');
+ assert.equal(link('guidance-closed').writable,false);
+ assert.equal(link('guidance-history').access.state,'closed');
+ assert(!link('guidance-excluded').ok);
+ assert(!link('guidance-missing').ok);
+ assert.equal(call('attendanceSave',{token:usageViewer.token,id:'guidance-closed',status:'出席'}).ok,false);
+ assert.equal(call('attendanceSave',{token:usageViewer.token,id:'guidance-excluded',status:'出席'}).ok,false);
+ const save=call('planAttendanceSaveChecked',{token:usageViewer.token,type:'rehearsal',id:'guidance-practice',
+  expected:{mealStatus:'未回答'},mealStatus:'欠席',attendanceOverview:true});
+ assert(save.ok,save.error);
+ assert.deepEqual(save.attendanceOverview.items.map(row=>row.id),['guidance-meal']);
+ const rejected=call('planAttendanceSaveChecked',{token:usageViewer.token,type:'rehearsal',id:'guidance-practice',
+  expected:{mealStatus:'未回答'},mealStatus:'出席',attendanceOverview:true});
+ assert(!rejected.ok);
+ assert(!Object.hasOwn(rejected,'attendanceOverview'));
+ assert.deepEqual(read().items.map(row=>row.id),['guidance-meal']);
+ files[properties.DB_FILE_ID]=prior;
+ console.log('PASS shared attendance guidance, proxy/undecided, legacy matching, access and committed-only refresh');
+}

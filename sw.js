@@ -14,7 +14,7 @@ self.addEventListener('push',event=>{
   if(!message?.id||typeof message.title!=='string'||typeof message.body!=='string')return;
   const url=new URL('./',self.registration.scope);
   await self.registration.showNotification(message.title,{
-   data:message.kind==='attendance'&&['event','rehearsal'].includes(message.type)&&typeof message.detail==='string'
+   data:message.kind==='attendance'&&['event','rehearsal'].includes(message.type)&&validAttendanceId(message.detail)
     ?{attendance:{type:message.type,id:message.detail}}
     :message.kind==='test'&&/^[a-zA-Z0-9-]{36}$/.test(message.receipt||'')?{receipt:message.receipt}:null,
    body:message.body,tag:message.id,renotify:false,
@@ -22,9 +22,30 @@ self.addEventListener('push',event=>{
   });
  })());
 });
+function validAttendanceId(id){
+ return typeof id==='string'&&id.length>=1&&id.length<=160&&!/[^A-Za-z0-9:_-]/.test(id)&&
+  !['__proto__','constructor','prototype'].includes(id);
+}
+async function openAttendanceInClient(client,attendance){
+ if(!client?.postMessage||typeof MessageChannel!=='function')return false;
+ const channel=new MessageChannel();
+ return new Promise(resolve=>{
+  function done(opened){
+   clearTimeout(timeout);
+   channel.port1.close();
+   resolve(opened);
+  }
+  const timeout=setTimeout(()=>done(false),400);
+  channel.port1.onmessage=event=>done(event.data===true);
+  try{client.postMessage({kind:'open-attendance-link',...attendance},[channel.port2])}
+  catch{done(false)}
+ });
+}
 self.addEventListener('notificationclick',event=>{
- const attendance=event.notification.data?.attendance;
- const url=new URL(attendance?.type==='rehearsal'?'rehearsals.html?v=20261207-pr80final':'./',self.registration.scope);
+ const target=event.notification.data?.attendance;
+ const attendance=['event','rehearsal'].includes(target?.type)&&validAttendanceId(target?.id)?target:null;
+ const rehearsalPage='rehearsals';
+ const url=new URL(attendance?.type==='rehearsal'?`${rehearsalPage}.html`:'./',self.registration.scope);
  if(attendance){
   url.searchParams.set('attendance',attendance.id);
  }
@@ -44,6 +65,12 @@ self.addEventListener('notificationclick',event=>{
    return page.origin===url.origin&&(page.pathname===url.pathname||
     url.pathname===new URL('./',self.registration.scope).pathname&&page.pathname===indexPath);
   });
+  if(attendance){
+   if(await openAttendanceInClient(existing,attendance)){
+    try{await existing.focus()}catch{}
+   }else await self.clients.openWindow(url.href);
+   return;
+  }
   if(existing){
    try{
     const destination=await existing.navigate(url.href);

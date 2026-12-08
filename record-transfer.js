@@ -1,4 +1,4 @@
-import {cloud} from './cloud.js?v=20261207-pr80final';
+import {cloud} from './cloud.js?v=20261208-adoption1';
 let legacyRoster;
 export function loadLegacyRoster({force=false}={}){
  if(force)legacyRoster=null;

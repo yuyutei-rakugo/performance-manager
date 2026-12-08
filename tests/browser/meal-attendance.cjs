@@ -44,7 +44,7 @@ async function test(){
      }
     });
     await page.goto(new URL('?attendance=meal-event',base).href);
-    const card=page.locator('notebook-attendance');
+    const card=page.locator('.attendance-destination notebook-attendance');
     const save=card.getByRole('button',{name:'回答を保存する'});
     await save.waitFor();
     assert(await save.isDisabled());

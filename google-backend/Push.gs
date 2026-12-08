@@ -74,8 +74,17 @@ function pushRequest_(member,session,req,events) {
   const subscription=pushSubscription_({endpoint,keys:req.keys});
   // Validate the P-256 point before storing it.
   NotebookPushCrypto.validatePublicKey(pushBytes_(subscription.key));
-  props.setProperty(id,JSON.stringify({...subscription,memberId:member.id,epoch:member.epoch,session,sent:{},registration:Utilities.getUuid()}));
+  props.setProperty(id,JSON.stringify({...subscription,memberId:member.id,epoch:member.epoch,session,sent:{},registration:Utilities.getUuid(),registeredAt:Date.now()}));
   return {};
+ }
+ if(req.action==='attendanceReminderTest'&&owns&&stored.session===session){
+  admin_(member);
+  const now=Date.now();
+  if(now-(stored.reminderTestAt||0)<60000)throw Error('1分待ってからお試しください。');
+  stored.reminderTestAt=now;
+  props.setProperty(id,JSON.stringify(stored));
+  return {test:{id,payload:{id:'notebook-attendance-test',kind:'attendance',type:req.type,detail:req.id,
+   title:'出欠確認のテスト通知',body:'通知を押すと出欠回答画面が開きます。'}}};
  }
  if(req.action==='pushTest'&&owns&&stored.session===session) {
   const now=Date.now();
@@ -164,12 +173,12 @@ function pushSendClaimed_(id,payload,ttl,expected) {
  lock.waitLock(10000);
  try {
   const current=JSON.parse(props.getProperty(id)||'null');
-  if(pushSameRegistration_(current,row)&&current.testReceipt===payload.receipt){
+  if(payload.kind==='test'&&pushSameRegistration_(current,row)&&current.testReceipt===payload.receipt){
    current.testAccepted=code>=200&&code<300;
    props.setProperty(id,JSON.stringify(current));
   }
   if(pushSameRegistration_(current,row)&&(code===404||code===410))props.deleteProperty(id);
-  props.setProperty('PUSH_LAST_TEST',JSON.stringify({at:new Date().toISOString(),code,
+  if(payload.kind==='test')props.setProperty('PUSH_LAST_TEST',JSON.stringify({at:new Date().toISOString(),code,
    accepted:code>=200&&code<300}));
  }finally{lock.releaseLock()}
  return code;

@@ -1,4 +1,5 @@
-import {attendanceSlot,mountMealEditor,mealFormValues} from './meal-attendance.js?v=20261207-pr80final';
+import {mountAttendanceLink} from './attendance-link.js?v=20261208-adoption1';
+import {attendanceEdits,attendanceLinkForm,attendanceSlot,mountMealEditor,mealFormValues} from './meal-attendance.js?v=20261208-adoption1';
 import {errorMessage} from './ui-text.js?v=20261207-attendance6';
 import {startEditor,finishEditor,leaveEditor,guardEditor,editorState,hasEditorDraft,saveRecovery,recoveryScope,recoveredEditState} from './editor-dialog.js?v=20261207-attendance6';
 import {performerPicker,updatePerformerPickers,readPerformer,showPerformerRoster} from './performer-picker.js?v=20261207-attendance6';
@@ -7,7 +8,7 @@ import {applyConfirmedSchedule} from './schedule-bootstrap.js?v=20261207-attenda
 import {readCategories,saveCategories,validCategories} from './categories.js?v=20261207-attendance6';
 import {mountScheduleImport} from './schedule-import.js?v=20261207-attendance6';
 import {loadLegacyRoster,scheduleChange,scheduleChangeBadge,duplicateSchedule,copyScheduleInvite,toRecord,formatDuration,rehearsalTitle,readRecords,mergeRecords,mergedRecords} from './record-transfer.js?v=20261207-pr80final';
-import {cloud,startCloud,mountAccount} from './cloud.js?v=20261207-pr80final';
+import {cloud,startCloud,mountAccount} from './cloud.js?v=20261208-adoption1';
 import {statuses,rehearsalNames,validRehearsal,validAttendance,attendanceSummary,japanDate,rehearsalBadge,rehearsalDateTime} from './rehearsal-model.js?v=20261207-attendance6';
 const $=id=>document.getElementById(id),esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const key='yuitei.rehearsals.v1';let items=[],attendance={},names=[],revision=0,loaded=false,storageOK=true,stop,stopAttendance,opened=null,detailRevision=0,busy=false,archiving=false;
@@ -44,8 +45,14 @@ async function save(next,expected=revision,nextAttendance=attendance,report=noti
  return true;
 }
 
+const updateAttendanceLink=mountAttendanceLink('rehearsal',{
+ state:()=>cloud.state,items:()=>items,loaded:()=>loaded,failed:()=>scheduleError,
+ title:rehearsalTitle,createForm:item=>attendanceLinkForm('rehearsal',item),
+ keepPage:()=>attendanceEdits()!=='clean'||hasEditorDraft(dialog),
+});
 let featuredRehearsalId;
 function render(){
+ updateAttendanceLink();
  rehearsalRecovery.render();practiceRecovery.render();
  const upcoming=items.filter(r=>!r.archivedAt&&r.date>=japanDate());if($('stats'))$('stats').innerHTML=[['予定の稽古',upcoming.length],['師匠稽古',upcoming.filter(r=>r.title==='師匠稽古').length],['自主稽古',upcoming.filter(r=>r.title==='自主稽古').length]].map(([label,count])=>`<div class="stat"><span class="stat-icon">▦</span><div><small>${label}</small><strong>${count}</strong><span class="unit">件</span></div></div>`).join('');
  $('add').disabled=!canEdit();$('mode').textContent=cloud.state.configured?(cloud.state.role?'予定ごとに「詳細を見る」から回答・一覧を確認できます。':'出欠は会員ログイン後に回答できます。'):'現在はこのブラウザに保存します。自分の名前を選んで出欠を入力します。本人認証・端末間の同期はまだ有効ではありません。';

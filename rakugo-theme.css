@@ -273,3 +273,26 @@ notebook-attendance .attendance-feedback{margin:3px 0;line-height:1.35;font-size
  notebook-attendance .rsvp-buttons button{min-height:44px;padding:5px 4px}
  notebook-attendance .rsvp-buttons{gap:5px}
 }
+
+.attendance-overview {
+  margin-block: 0.75rem;
+  padding: 0.9rem;
+  border: 1px solid #cbb674;
+  border-radius: 0.75rem;
+  background: #fff5d4;
+  color: #071d42;
+  overflow-wrap: anywhere;
+}
+.attendance-overview h2 { margin: 0 0 0.45rem; font-size: 1.2rem; }
+.attendance-overview h3 { margin: 0 0 0.35rem; font-size: 1.05rem; }
+.attendance-overview p { margin: 0.25rem 0; }
+.attendance-overview ul { list-style: none; padding: 0; margin: 0; }
+.attendance-overview li { border-top: 1px solid #d9c78f; padding-top: 0.65rem; margin-top: 0.65rem; }
+.attendance-overview .secondary {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  max-width: 100%;
+  margin-top: 0.4rem;
+  white-space: normal;
+}

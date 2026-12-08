@@ -1,4 +1,5 @@
-import {cloud} from './cloud.js?v=20261207-pr80final';
+import {attendanceLink,attendanceShareText,copyAttendanceText} from './attendance-link.js?v=20261208-adoption1';
+import {cloud} from './cloud.js?v=20261208-adoption1';
 import {escapeHtml as esc} from './ui-text.js?v=20261207-attendance6';
 
 const states={none:'開催なし',considering:'開催検討中',planned:'開催予定・出欠確認あり',cancelled:'開催中止'};
@@ -28,11 +29,18 @@ export function attendanceSlot(type,item,readOnly=false){
  if(!cloud.state.mealAttendance||type==='event'&&(!item.meal||item.meal.state==='none')&&!item.mealHistory)return '';
  return `<notebook-attendance data-readonly="${readOnly}" data-type="${type}" data-id="${esc(item.id)}" data-date="${esc(item.date)}" data-meal="${esc(JSON.stringify(item.meal||defaultMeal))}"></notebook-attendance>`;
 }
+export function attendanceLinkForm(type,item){
+ const wrapper=document.createElement('div');
+ wrapper.innerHTML=attendanceSlot(type,item);
+ const form=wrapper.firstElementChild;
+ form.dataset.deepLink='true';
+ return form;
+}
 const drafts=new Map();
 cloud.onState(state=>{
  for(const key of drafts.keys())if(!key.startsWith((state.user?.uid||'')+':'+state.role+':'))drafts.delete(key);
 });
-function attendanceEdits(){
+export function attendanceEdits(){
  let dirty=false;
  for(const state of drafts.values()){
   if(state.busy||state.proxyBusy)return 'saving';
@@ -54,7 +62,7 @@ window.addEventListener('beforeunload',event=>{
 });
 const checkedSaveUnavailable='共通保存がこの版の出欠保存に対応していません。入力は残しています。管理者に連絡してください。';
 async function run(el,action,fields={}){
- const request={id:el.dataset.id,type:el.dataset.type,...fields};
+ const request={id:el.dataset.id,type:el.dataset.type,...fields,...(el.dataset.deepLink==='true'&&action==='Save'?{deepLink:true}:{})};
  if(action!=='Save')return cloud.push('planAttendance'+action,request);
  try{return await cloud.push('planAttendanceSaveChecked',request)}
  catch(error){
@@ -88,11 +96,8 @@ class NotebookAttendance extends HTMLElement {
   this.state=drafts.get(this.key)||{draft:{},expected:{},busy:false};
   drafts.set(this.key,this.state);
   this.innerHTML='<p role="status">出欠を読み込み中…</p>';
-  const url=new URL(location.href);
-  if(url.searchParams.get('attendance')===this.dataset.id&&!this.closest('[hidden]')){
-   url.searchParams.delete('attendance');history.replaceState(null,'',url);
-   queueMicrotask(()=>this.isConnected&&this.scrollIntoView({block:'start'}));
-   void this.load();
+  if(this.dataset.deepLink==='true'){
+   void this.loadDeepLink();
   }else if('IntersectionObserver' in window){
    this.observer=new IntersectionObserver(entries=>{
     if(entries.some(e=>e.isIntersecting)){this.observer.disconnect();void this.load()}
@@ -101,6 +106,32 @@ class NotebookAttendance extends HTMLElement {
   }else void this.load();
  }
  disconnectedCallback(){this.observer?.disconnect()}
+ async loadDeepLink(){
+  const state=this.state;
+  const generation=state.generation;
+  try{
+   const report=await run(this,'Read',{deepLink:true});
+   if(!this.isConnected)return;
+   if(state.generation===generation&&!state.busy&&!state.proxyBusy){
+    state.report=report;
+    state.generation=(generation||0)+1;
+    state.loadedAt=Date.now();
+    if(report.meal)clearInactiveMeal(state);
+   }
+   this.linkAccess=report.access?.state|| (report.writable===false?'closed':'open');
+   this.linkVerified=true;
+   this.dispatchEvent(new Event('attendance-link-verified'));
+   repaint(state);
+  }catch(error){
+   if(!this.isConnected)return;
+   this.innerHTML='<p role="status"></p><button type="button" class="secondary">再試行</button>';
+   const unavailable=/表示できません|見つかりません|対象外/.test(error.message);
+   this.querySelector('p').textContent=unavailable?'この予定を表示できません。':'出欠を取得できませんでした。通信環境を確認して再試行してください。';
+   const retry=this.querySelector('button');
+   retry.hidden=unavailable;
+   retry.onclick=()=>this.loadDeepLink();
+  }
+ }
  async load(force=false){
   const state=this.state;
   if(state.busy||state.proxyBusy){if(state.report&&!this.querySelector('.quick-attendance'))this.render();return}
@@ -123,6 +154,7 @@ class NotebookAttendance extends HTMLElement {
   }finally{state.loading=false}
  }
  render(){
+  if(this.dataset.deepLink==='true'&&!this.linkVerified)return;
   const {report,draft}=this.state;
   const eventOnly=this.dataset.type==='event';
   const meal=this.meal=report.meal||this.meal;
@@ -130,7 +162,7 @@ class NotebookAttendance extends HTMLElement {
   const expanded=this.querySelector('.quick-attendance > details:not([data-manage])')?.open;
   const managing=this.querySelector('[data-manage]')?.open;
   const planned=meal.state==='planned';
-  const readOnly=this.dataset.readonly==='true'||report.writable===false||report.archived;
+  const readOnly=this.dataset.readonly==='true'||this.linkAccess==='closed'||report.writable===false||report.archived;
   const pastMeal=eventOnly&&!planned&&report.people&&report.mealHistory;
   if(eventOnly&&!planned&&!pastMeal){
    this.innerHTML=meal.state==='none'?'':`<p>${esc(meal.name)}：${states[meal.state]}</p>${meal.details?`<p class="memo">${esc(meal.details)}</p>`:''}`;
@@ -138,6 +170,7 @@ class NotebookAttendance extends HTMLElement {
   }
   const group=(field,label)=>`<fieldset class="attendance-group"><legend>${esc(label)}</legend><p data-current="${field}"></p><div class="rsvp-buttons">${answers.map(answer=>`<button type="button" class="secondary" data-field="${field}" value="${answer}">${answer}</button>`).join('')}</div></fieldset>`;
   this.innerHTML=`<section class="quick-attendance">
+   ${this.dataset.deepLink==='true'&&readOnly?'<p>この予定の出欠は受け付けていません。</p>':''}
    ${eventOnly?(readOnly&&!pastMeal?`<p>${esc(meal.name)}：${esc(report.own.mealStatus)}</p>`:''):readOnly?'<p>保存されている出欠回答（参加実績とは別）</p>'+esc(report.own.status)+(planned?' ／ '+esc(report.own.mealStatus):'') : group('status',this.label+'の出欠')}
    ${planned&&!readOnly?group('mealStatus',this.label+'後の'+meal.name):meal.state==='none'?'':`<p>${esc(meal.name)}：${states[meal.state]}</p>`}
    ${meal.state!=='none'&&meal.details?`<p class="memo">${esc(meal.details)}</p>`:''}
@@ -241,7 +274,7 @@ class NotebookAttendance extends HTMLElement {
  mountReminder(readOnly){
   const root=this.querySelector('[data-manage] div');
   const panel=document.createElement('details');
-  panel.innerHTML='<summary>出欠の回答をお願いする</summary><div></div><p role="status"></p><button type="button" class="secondary" data-result>前回の配信結果を確認</button> <button type="button" class="secondary" data-preview>対象人数を確認</button> <button type="button" class="secondary" data-remind hidden>通知を送る</button> <button type="button" class="secondary" data-line>LINEで共有</button>';
+  panel.innerHTML='<summary>出欠の回答をお願いする</summary><div></div><p role="status"></p><button type="button" class="secondary" data-result>前回の配信結果を確認</button> <button type="button" class="secondary" data-preview>対象人数を確認</button> <button type="button" class="secondary" data-remind hidden>通知を送る</button> <button type="button" class="secondary" data-line>LINEで共有</button> <button type="button" class="secondary" data-copy-link>回答リンクをコピー</button> <button type="button" class="secondary" data-copy-line>LINE用の文をコピー</button>';
   root.append(panel);
   const labels=this.dataset.type==='event'?{}:{unanswered:this.label+'の未回答者',undecided:this.label+'の未定者'};
   if(this.meal.state==='planned')Object.assign(labels,{mealUnanswered:this.meal.name+'の未回答者',mealUndecided:this.meal.name+'の未定者'});
@@ -300,7 +333,7 @@ class NotebookAttendance extends HTMLElement {
    panel.querySelector('summary').textContent='通知の配信結果';
    fields.hidden=true;
    panel.querySelector('[data-preview]').hidden=true;
-   panel.querySelector('[data-line]').hidden=true;
+   for(const button of panel.querySelectorAll('[data-line],[data-copy-link],[data-copy-line]'))button.hidden=true;
   }else panel.addEventListener('toggle',()=>{if(panel.open)void preview()});
   send.onclick=async()=>{
    if(!confirmed||send.disabled)return;
@@ -309,13 +342,17 @@ class NotebookAttendance extends HTMLElement {
    catch(error){status.textContent=error.message+' 前回の配信結果を確認してください。'}
    finally{confirmed=null;reviewedOperation=undefined;send.hidden=true;send.disabled=false}
   };
-  panel.querySelector('[data-line]').onclick=()=>{
-   const url=new URL(this.dataset.type==='event'?'./':'rehearsals.html?v=20261207-pr80final',location.href);
-   url.searchParams.set('attendance',this.dataset.id);
-   const day=this.dataset.date?this.dataset.date.replaceAll('-','/')+'の':'';
-   const message=day+(this.dataset.type==='event'?this.meal.name:this.label+(this.meal.state==='planned'?'・'+this.meal.name:''))+'の出欠確認を行っています。\n結友亭の帳面からご回答をお願いします。\n'+url.href;
-   window.open('https://line.me/R/share?text='+encodeURIComponent(message),'_blank','noopener,noreferrer');
+  const share=()=>{
+   const url=attendanceLink(this.dataset.type,this.dataset.id);
+   const day=this.dataset.date?this.dataset.date.replaceAll('-','/')+'　':'';
+   const label=this.dataset.type==='event'?this.meal.name:this.label+(this.meal.state==='planned'?'・'+this.meal.name:'');
+   return {url,message:attendanceShareText(day+label,url)};
   };
+  panel.querySelector('[data-line]').onclick=()=>{
+   window.open('https://line.me/R/share?text='+encodeURIComponent(share().message),'_blank','noopener,noreferrer');
+  };
+  panel.querySelector('[data-copy-link]').onclick=()=>copyAttendanceText(share().url.href,panel,status);
+  panel.querySelector('[data-copy-line]').onclick=()=>copyAttendanceText(share().message,panel,status);
  }
  renderManagement(){
   const eventOnly=this.dataset.type==='event';

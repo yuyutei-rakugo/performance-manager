@@ -91,7 +91,7 @@ export async function startCloud(){
   state.configured=true;state.provider=config.provider||'firebase';state.message='ログイン状態を確認しています。';emit();
   if(config.provider==='apps-script'){if(!/^https:\/\/script\.google\.com\/macros\/s\/[^/]+\/exec$/.test(config.endpoint||'')){
    state.connectionIssue='configuration';state.ready=true;state.message='共通保存の接続先設定を確認してください。';emit();return
-  }const {createPinClient}=await import('./pin-cloud.js?v=20261207-quality1');pinClient=createPinClient(config.endpoint,state,emit);await pinClient.start({recordUsage:true});return}
+  }const {createPinClient}=await import('./pin-cloud.js?v=20261208-adoption1');pinClient=createPinClient(config.endpoint,state,emit);await pinClient.start({recordUsage:true});return}
   const base='https://www.gstatic.com/firebasejs/12.6.0/';
   const [app,authApi,store]=await Promise.all([import(base+'firebase-app.js'),import(base+'firebase-auth.js'),import(base+'firebase-firestore.js')]);
   api={...authApi,...store};const firebase=app.initializeApp(config.firebase);auth=api.getAuth(firebase);db=api.getFirestore(firebase);
@@ -150,9 +150,17 @@ export function mountAccount(){
  const pinTools=menu.querySelector('#settings-pin'),pinForm=pinTools.querySelector('form'),pinMessage=pinForm.querySelector('p');
  const logout=menu.querySelector('#cloud-logout'),admin=menu.querySelector('#settings-admin');
  menu.querySelector('[data-settings-close]').onclick=()=>menu.close();
- let loadPush;
+ let loadPush,loadReminders,showReminders;
+ const reminderAccount=()=>cloud.state.ready&&cloud.state.role==='admin'&&cloud.state.provider==='apps-script'&&
+  cloud.state.attendanceReminderRevision===1?cloud.state.user?.uid:null;
  settings.onclick=()=>{
   menu.showModal();
+  if(reminderAccount()&&!showReminders){
+   loadReminders??=import('./attendance-reminder-admin.js?v=20261208-adoption').then(mod=>{
+    showReminders=mod.mountAttendanceReminderAdmin(menu,cloud);
+    showReminders(reminderAccount());
+   }).catch(()=>{loadReminders=null});
+  }
   if(cloud.state.provider==='apps-script'&&cloud.state.role){
    (loadPush??=import('./push-settings.js?v=20261207-attendance6').then(mod=>mod.mountPushSettings(menu,cloud)).catch(()=>{loadPush=null})).then(open=>open?.());
   }
@@ -222,6 +230,7 @@ export function mountAccount(){
   admin.hidden=!s.ready||!administrator;
   const reportAccount=s.ready&&administrator&&s.provider==='apps-script'?s.user?.uid:null;
   showReport(reportAccount);
+  showReminders?.(reminderAccount());
   showUsage(reportAccount);
   login.hidden=!s.configured||!s.ready||!!s.user;
   login.textContent=s.provider==='apps-script'?'会員ログイン':'Googleで会員ログイン';

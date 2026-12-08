@@ -101,7 +101,13 @@ console.log('PASS Web Push encryption, VAPID, endpoint validation, pilot access,
 
 const listeners={};
 let notification, opened, navigated, focused, openPages=[], skipped=false, claimed=false, navigationCache;
-const worker=vm.createContext({URL,Response,fetch:async(_request,options)=>{
+class TestChannel{
+ constructor(){
+  this.port1={close(){}};
+  this.port2={postMessage:data=>this.port1.onmessage({data})};
+ }
+}
+const worker=vm.createContext({URL,Response,MessageChannel:TestChannel,setTimeout,clearTimeout,fetch:async(_request,options)=>{
  navigationCache=options.cache;return new Response('new shell');
 },self:{
  skipWaiting:async()=>{skipped=true},
@@ -162,9 +168,21 @@ vm.runInContext(read('sw.js'),worker);
   await done;
   listeners.notificationclick({notification,waitUntil});
   await done;
-  assert.equal(opened,undefined,'versioned open window should be reused');
-  assert.equal(new URL(navigated).searchParams.get('attendance'),'fixture');
-  assert.equal(new URL(navigated).pathname,'/performance-manager/'+(type==='event'?'':'rehearsals.html'));
+  assert.equal(navigated,undefined,'the older window may contain unsaved input');
+  assert.equal(new URL(opened).searchParams.get('attendance'),'fixture');
+  assert.equal(new URL(opened).pathname,'/performance-manager/'+(type==='event'?'':'rehearsals.html'));
+  assert.equal(focused,false);
+  const expectedUrl=opened;
+  opened=undefined;
+  openPages=[{url:expectedUrl,postMessage:(message,[port])=>{
+   assert.equal(message.kind,'open-attendance-link');
+   assert.equal(message.type,type);
+   assert.equal(message.id,'fixture');
+   port.postMessage(true);
+  },focus:async()=>{focused=true}}];
+  listeners.notificationclick({notification,waitUntil});
+  await done;
+  assert.equal(opened,undefined,'acknowledging window is reused without navigation');
   assert(focused);
  }
  openPages=[{url:'https://notebook.example/performance-manager/index.html?v=old',navigate:async url=>{

@@ -41,8 +41,15 @@ function doPost(event){
  }
  case 'importLocal':admin_(member);data=importLocal_(db,req,member);if(db.flyers?.facilities)seedFlyerFacilities_(db.flyers,db.shared.events.items);writeDb_(db);break;
  case 'pushReport':admin_(member);data=pushReport_(db);break;
- case 'pushOpened':case 'pushConfig':case 'pushStatus':case 'pushEnable':case 'pushDisable':case 'pushTest':{
+ case 'attendanceReminderAdmin':data=attendanceAutoAdmin_(db,member,req);break;
+ case 'pushOpened':case 'pushConfig':case 'pushStatus':case 'pushEnable':case 'pushDisable':case 'pushTest':case 'attendanceReminderTest':{
   const session=digest_(req.token);
+  const reminderTest=req.action==='attendanceReminderTest';
+  if(reminderTest){
+   admin_(member);
+   const plan=attendancePlan_(db,req.type,req.id);
+   if(!attendanceAutoPlanAvailable_(db,plan,Date.now()))throw Error('現在この予定は通知対象にできません。');
+  }
   data=pushRequest_(member,session,req,db.shared.events?.items);
   if(data.test){
    lock.releaseLock();locked=false;
@@ -54,7 +61,7 @@ function doPost(event){
  }
  case 'session':if(req.remember===true){const props=PropertiesService.getScriptProperties(),key='SESSION_'+digest_(req.token),session=JSON.parse(props.getProperty(key));session.expires=Date.now()+30*24*60*60*1000;props.setProperty(key,JSON.stringify(session))}data={member:publicMember_(member)};break;
  case 'read':checkCollection_(req.name);data={doc:attendanceSharedDoc_(db.shared[req.name],req.name,member,db)};break;
- case 'save':if(!['admin','editor'].includes(member.role))throw Error('編集権限が必要です。');checkCollection_(req.name);validCollection_(req.name,req.items);if(!Array.isArray(req.items)||req.items.length>500)throw Error('データの形式を確認してください。');const current=db.shared[req.name];if(['events','rehearsals'].includes(req.name)){const old=new Map((current?current.items:[]).map(r=>[r.id,r]));for(const r of req.items){if((r.archivedAt||null)!==(old.get(r.id)?.archivedAt||null))throw Error('記録への移動は管理者ページから行ってください。')}for(const r of old.values())if(r.archivedAt&&!req.items.some(n=>n.id===r.id))throw Error('転記済みの予定は保持してください。')}if((current?current.revision:0)!==req.revision)throw Error('ほかの端末で更新されています。再読み込みしてください。');if(['events','rehearsals'].includes(req.name))prepareMealSettings_(db,req.name,req.items,current,member);preserveAttendanceFields_(req.name,req.items,current);db.shared[req.name]={items:req.items,revision:req.revision+1,updatedBy:member.id,updatedAt:new Date().toISOString()};if(req.name==='events'&&db.flyers?.facilities)seedFlyerFacilities_(db.flyers,req.items);writeDb_(db);data={revision:req.revision+1};break;
+ case 'save':if(!['admin','editor'].includes(member.role))throw Error('編集権限が必要です。');checkCollection_(req.name);validCollection_(req.name,req.items);if(!Array.isArray(req.items)||req.items.length>500)throw Error('データの形式を確認してください。');const current=db.shared[req.name];if(['events','rehearsals'].includes(req.name)){const old=new Map((current?current.items:[]).map(r=>[r.id,r]));for(const r of req.items){if((r.archivedAt||null)!==(old.get(r.id)?.archivedAt||null))throw Error('記録への移動は管理者ページから行ってください。')}for(const r of old.values())if(r.archivedAt&&!req.items.some(n=>n.id===r.id))throw Error('転記済みの予定は保持してください。')}if((current?current.revision:0)!==req.revision)throw Error('ほかの端末で更新されています。再読み込みしてください。');if(['events','rehearsals'].includes(req.name))prepareMealSettings_(db,req.name,req.items,current,member);preserveAttendanceFields_(req.name,req.items,current);if(typeof attendanceAutoStopRemoved_==='function'&&['events','rehearsals'].includes(req.name))attendanceAutoStopRemoved_(PropertiesService.getScriptProperties(),req.name==='events'?'event':'rehearsal',req.items,current?.items||[]);db.shared[req.name]={items:req.items,revision:req.revision+1,updatedBy:member.id,updatedAt:new Date().toISOString()};if(req.name==='events'&&db.flyers?.facilities)seedFlyerFacilities_(db.flyers,req.items);writeDb_(db);data={revision:req.revision+1};break;
  case 'planAttendancePreview':case 'planAttendanceRemind':case 'planAttendanceReminderStatus':{
   if(!attendanceCanManage_(member))throw Error('編集権限が必要です。');
   checkId_(req.id);
@@ -81,6 +88,8 @@ function doPost(event){
    writeAttendanceReminder_(props,previewKey,{ticket,selection,ids,expires:Date.now()+300000});
    data={counts:targets.counts,target:ids.length,previous:readAttendanceResultNames_(props,last),ticket};break;
   }
+  if(typeof attendanceAutoManualBlocked_==='function'&&attendanceAutoManualBlocked_(props,req.type,req.id,Date.now()))
+   throw Error('この予定は自動リマインドが有効か、本日すでに配信処理が始まっています。');
   if(pushMode_()!=='members')throw Error('会員向け通知が有効ではありません。');
   if(typeof req.operation!=='string'||!/^[a-f0-9-]{36}$/i.test(req.operation))throw Error('送信識別子を確認してください。');
   if(previous?.operation===req.operation||previous&&Date.now()-Date.parse(previous.at)<(previous.pending?360000:60000))
@@ -111,7 +120,14 @@ function doPost(event){
  }
  case 'planAttendanceRead':case 'planAttendanceSave':case 'planAttendanceSaveChecked':case 'planAttendanceConfirm':{
   const plan=attendancePlan_(db,req.type,req.id);
-  if(req.action==='planAttendanceRead'){data=attendanceReport_(db,member,plan);break}
+  if(req.action==='planAttendanceRead'){
+   const access=attendanceGuidance_(db,member,plan,Date.now());
+   if(req.deepLink===true&&access.reason==='ineligible')throw Error('この予定を表示できません。');
+   data=attendanceReport_(db,member,plan);
+   if(req.deepLink===true)data={...data,access:{state:access.reason?'closed':'open'},writable:data.writable&&!access.reason};
+   if(attendanceExplicitlyClosed_(db,plan)||access.reason==='ineligible')data.writable=false;
+   break;
+  }
   data=req.action==='planAttendanceConfirm'?confirmAttendanceChanges_(db,member,req,plan):attendanceUpdate_(db,member,req,plan);
   writeDb_(db);break;
  }
@@ -155,6 +171,14 @@ function doPost(event){
  }
  default:throw Error('この操作は利用できません。');
  }
+ if(req.attendanceOverview===true&&(
+    req.action==='read'&&['events','rehearsals'].includes(req.name)||
+    req.action==='save'&&['events','rehearsals'].includes(req.name)||
+    ['attendanceSave','attendanceProxy','planAttendanceSave','planAttendanceSaveChecked','archivePast','backupRestore','memberSave'].includes(req.action)
+ )){
+  try{data={...data,attendanceOverview:attendanceOverview_(db,member,Date.now())}}
+  catch{data={...data,attendanceOverviewUnavailable:true}}
+ }
  return output_({ok:true,...data});
  }catch(error){return output_({ok:false,error:error.message||'処理できませんでした。'})}finally{if(locked)lock.releaseLock()}
 }
@@ -169,7 +193,7 @@ let previousBackupText_=null;
 function readDb_(){const id=PropertiesService.getScriptProperties().getProperty('DB_FILE_ID');if(!id)throw Error('管理者の初期設定が必要です。');const response=UrlFetchApp.fetch('https://www.googleapis.com/drive/v3/files/'+encodeURIComponent(id)+'?alt=media',{headers:{Authorization:'Bearer '+ScriptApp.getOAuthToken()},muteHttpExceptions:true});if(response.getResponseCode()!==200)throw Error('専用データを読み込めません。Googleの接続設定を確認してください。');const text=response.getContentText('UTF-8');const parsed=JSON.parse(text);previousBackupText_=text;return parsed}
 function writeDb_(db){const text=JSON.stringify(db);if(text.length>1500000)throw Error('保存量が増えています。バックアップして管理者に確認してください。');if(previousBackupText_)createDataBackup_(previousBackupText_);Drive.Files.update({},PropertiesService.getScriptProperties().getProperty('DB_FILE_ID'),Utilities.newBlob(text,'application/json'),{fields:'id'});previousBackupText_=text}
 function output_(data){return ContentService.createTextOutput(JSON.stringify(data)).setMimeType(ContentService.MimeType.JSON)}
-function publicMember_(m){return {id:m.id,name:m.name,role:m.role,active:m.active,owner:!!m.owner,mealAttendance:!attendanceCompatibility_(),mealAttendanceRevision:2,...(m.role==='admin'?{attendanceProxy:true}:{})}}
+function publicMember_(m){return {id:m.id,name:m.name,role:m.role,active:m.active,owner:!!m.owner,mealAttendance:!attendanceCompatibility_(),mealAttendanceRevision:2,...(m.role==='admin'?{attendanceProxy:true,attendanceReminderRevision:1}:{})}}
 function login_(db,req){
  const props=PropertiesService.getScriptProperties(),name=String(req.name||'').trim().normalize('NFKC');if(name.length>40)throw Error('登録名または暗証番号が違います。');const known=db.members.some(m=>m.name===name&&m.active),key='ATTEMPT_'+digest_(known?name:'unknown'),attempt=JSON.parse(props.getProperty(key)||'{"count":0,"until":0}'),now=Date.now();
  if(attempt.until>now)throw Error('しばらく待ってからログインしてください。');const member=db.members.find(m=>m.name===name&&m.active);const good=member&&typeof req.pin==='string'&&/^\d{4}$/.test(req.pin)&&hashPin_(member,req.pin)===member.pinHash;
@@ -305,6 +329,7 @@ function restoreDataBackup_(db,req,actor){
  for(const rows of Object.values(snapshot.attendance)){
   for(const [id,row] of Object.entries(rows))if(names.has(id))row.stageName=names.get(id);
  }
+ if(typeof attendanceAutoStopForRestore_==='function')attendanceAutoStopForRestore_();
  db.shared=shared;db.attendance=snapshot.attendance;
  writeDb_(db);
  return {restored:true};
