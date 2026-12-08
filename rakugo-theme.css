@@ -327,6 +327,22 @@ notebook-attendance [data-manage] form > label > select {
   font-weight: 400;
 }
 .attendance-overview ul { list-style: none; padding: 0; margin: 0; }
+.attendance-overview > ul li { border-top: 0; }
+.usage-report-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55em;
+}
+.usage-report-summary > span {
+  display: grid;
+  flex: 1 1 9em;
+  gap: 0.2em;
+  min-width: 0;
+  padding: 0.55em 0.65em;
+  border: 1px solid var(--line);
+  border-radius: 0.55rem;
+  overflow-wrap: anywhere;
+}
 .attendance-overview li { border-top: 1px solid #dbe2eb; }
 .attendance-overview li > a {
   display: flex;

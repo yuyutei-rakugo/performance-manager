@@ -1,5 +1,5 @@
-import {cloud} from './cloud.js?v=20261208-work-followup';
-import {attendanceLink} from './attendance-link.js?v=20261208-work-followup';
+import {cloud} from './cloud.js?v=20261208-integrated-review';
+import {attendanceLink} from './attendance-link.js?v=20261208-integrated-review';
 
 const panel=document.getElementById('attendance-overview');
 if(panel){
@@ -84,17 +84,20 @@ if(panel){
    row.append(anchor);
    rows.push(row);
   }
-  details.hidden=!rows.length;
+  const direct=rows.length===1&&counts.unanswered+counts.tentative===1&&!wantsExpanded;
+  if(direct)panel.insertBefore(list,notice);
+  else details.append(list);
+  details.hidden=!rows.length||direct;
   details.open=!!member&&!details.hidden&&wantsExpanded;
   notice.hidden=!error&&!uncertain;
-  panel.hidden=!state.role||(details.hidden&&notice.hidden);
+  panel.hidden=!state.role||(!rows.length&&notice.hidden);
   summary.textContent='出欠の確認';
   const total=element('span','');
   total.append(element('span',`未回答 ${counts.unanswered}件`));
   if(hasTentativeCount)total.append(element('span',`未定 ${counts.tentative}件`));
   summary.append(total);
   list.replaceChildren(...rows);
-  if(activeLink&&!panel.hidden&&!details.hidden)(replacement||summary).focus({preventScroll:true});
+  if(activeLink&&!panel.hidden&&rows.length)(replacement||(direct?list.querySelector('a'):summary)).focus({preventScroll:true});
   message.textContent=error?'回答状況を更新できませんでした。':'一部の回答状況を確認できませんでした。';
  }
  cloud.onState(render);

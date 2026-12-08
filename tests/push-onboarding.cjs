@@ -86,9 +86,13 @@ const cloud={state:{role:'viewer',provider:'apps-script'},push:async action=>{ca
  assert.match(details.textContent,/テスト通知の開封 未確認/);
  await toggle(usage,true);
  assert.equal(calls[2].action,'usageReport');
- calls[2].resolve({used7:1,used30:1,total:2,rows:[]});
+ calls[2].resolve({used7:1,used30:1,total:2,rows:[{name:'模擬会員A',count7:1,count30:2,days30:2,last:Date.UTC(2026,11,8)}]});
  await tick();
  assert.match(usage.textContent,/50％/);
+ const usageDetails=usage.querySelector('[data-usage-rows] details');
+ assert(!usageDetails.open);
+ assert.match(usageDetails.textContent,/模擬会員A/);
+ assert.equal(usage.querySelectorAll('[role=status] strong').length,2);
  for(const role of ['editor','viewer']){
   vm.runInContext(`state.role="${role}";emit()`,ctx);
   assert(report.hidden&&usage.hidden);

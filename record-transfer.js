@@ -1,4 +1,4 @@
-import {cloud} from './cloud.js?v=20261208-work-followup';
+import {cloud} from './cloud.js?v=20261208-integrated-review';
 let legacyRoster;
 export function loadLegacyRoster({force=false}={}){
  if(force)legacyRoster=null;
@@ -67,7 +67,7 @@ export function duplicateSchedule(type,source){
  return copy;
 }
 export function scheduleInvite(type,source){
- const url=new URL(type==='event'?'./':'rehearsals.html?v=20261208-work-followup',location.href);
+ const url=new URL(type==='event'?'./':'rehearsals.html?v=20261208-integrated-review',location.href);
  url.search='';url.hash='';url.searchParams.set('detail',source.id);
  const day=/^\d{4}-\d{2}-\d{2}$/.test(source.date)?new Intl.DateTimeFormat('ja-JP',{timeZone:'Asia/Tokyo',year:'numeric',month:'long',day:'numeric',weekday:'short'}).format(new Date(source.date+'T12:00:00+09:00')):source.date;
  return ['【結友亭 '+(type==='event'?'公演':'稽古')+'のご案内】',type==='event'?source.title:rehearsalTitle(source),'日時：'+day+' '+(source.time||'時間未定'),'場所：'+source.venue,type==='rehearsal'?'出欠は「帳面」からお願いします。':'詳しくは「帳面」でご確認ください。',url.href].filter(Boolean).join('\n');

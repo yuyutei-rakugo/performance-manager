@@ -60,7 +60,7 @@ self.addEventListener('notificationclick',event=>{
  event.notification.close();
  event.waitUntil((async()=>{
   const windows=await self.clients.matchAll({type:'window',includeUncontrolled:true});
-  const indexPath=new URL('index.html?v=20261208-work-followup',self.registration.scope).pathname;
+  const indexPath=new URL('index.html?v=20261208-integrated-review',self.registration.scope).pathname;
   const existing=windows.find(client=>{
    const page=new URL(client.url);
    return page.origin===url.origin&&(page.pathname===url.pathname||

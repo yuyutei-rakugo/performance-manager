@@ -163,7 +163,7 @@ export function mountAttendanceLink(type,{state,items,loaded,failed,title,create
   url.searchParams.delete('attendance');
   history.replaceState(null,'',url);
   update();
-  const overview=document.querySelector('#attendance-overview:not([hidden]) details[open] > summary');
+  const overview=document.querySelector('#attendance-overview:not([hidden]) details[open] > summary, #attendance-overview:not([hidden]) > ul a');
   (overview||document.querySelector('main .tabs [aria-pressed=true],main .tabs a[aria-current=page]'))?.focus();
  };
  retry.onclick=()=>location.reload();

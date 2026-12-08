@@ -138,8 +138,14 @@ async function main(){
      await page.screenshot({path:'test-artifacts/cross-page-overview-320.png'});
      await summary.click();
      await page.reload();
-     await summary.getByText('未定 1件').waitFor();
-     assert.equal(await panel.locator('details').getAttribute('open'),null);
+     const direct=panel.getByRole('link',{name:/食事会 未定/});
+     await direct.waitFor();
+     assert.equal(await summary.isVisible(),false);
+     assert((await direct.boundingBox()).height>=44);
+     await page.screenshot({path:'test-artifacts/single-attendance-overview-320.png'});
+     await direct.click();
+     await page.waitForURL('**/rehearsals.html?attendance=practice-meal');
+     await form.locator('[data-submit]').waitFor();
     }
     assert.deepEqual(errors,[]);
    }finally{await context.close()}

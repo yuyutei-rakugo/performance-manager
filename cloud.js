@@ -119,12 +119,12 @@ export function mountAccount(){
  <div class="settings-actions">
   <button type="button" class="secondary" data-install>ホーム画面に追加</button>
   <button type="button" class="secondary" data-share>LINEで共有</button>
-  <a class="secondary" id="settings-admin" href="./admin.html?v=20261208-work-followup" hidden>管理者ページ</a>
+  <a class="secondary" id="settings-admin" href="./admin.html?v=20261208-integrated-review" hidden>管理者ページ</a>
   <button type="button" class="secondary" id="cloud-logout" hidden>ログアウト</button>
  </div>
  <section data-push-settings hidden><h3>公演の通知を受け取る</h3><p>下のボタンを押し、確認画面で「許可」を選んでください。登録後にテスト通知を送ります。通知を押して開いた日時と高座名は、設定確認のため管理者に表示されます。</p><button type="button" class="secondary" data-push-toggle>通知を受け取る</button> <button type="button" class="secondary" data-push-test hidden>テスト通知を送る</button><p role="status"></p></section>
  <details id="push-report" hidden><summary>通知の配信状況</summary><p role="status"></p><div data-push-devices></div></details>
- <details id="usage-report" hidden><summary>利用状況</summary><p role="status"></p><ul class="settings-report-list" data-usage-rows></ul></details>
+ <details id="usage-report" hidden><summary>利用状況</summary><p class="usage-report-summary" role="status"></p><div data-usage-rows></div></details>
  <details class="quick-help"><summary>帳面の使い方</summary>
  <h3>予定を見る・出欠を答える</h3><p>「公演一覧」「稽古出欠」「稽古・公演記録」で切り替えます。稽古は「出欠・詳細」から自分の回答を選び、登録できた表示を確認してください。</p>
  <h3>編集と保存</h3><p>編集担当・管理者は「編集する」を押し、「変更を保存する」で確定します。「キャンセル」は変更を保存しません。保存できなかった場合は入力を残して再試行できます。</p>
@@ -241,14 +241,26 @@ export function mountAccount(){
  const showUsage=mountReport('#usage-report','usageReport','[data-usage-rows]',
   '利用状況を取得できませんでした。閉じてから開き直してください。',(result,usageStatus,usageRows)=>{
    const rate=count=>result.total?Math.round(count/result.total*100)+'％':'—';
-   usageStatus.textContent='過去7日 '+result.used7+'／'+result.total+'人（'+rate(result.used7)+'）・過去30日 '+result.used30+'／'+result.total+'人（'+rate(result.used30)+'）';
+   usageStatus.replaceChildren();
+   for(const [period,count] of [['過去7日',result.used7],['過去30日',result.used30]]){
+    const group=reportLine(usageStatus,'span','');
+    reportLine(group,'span',period);
+    reportLine(group,'strong',count+'／'+result.total+'人（'+rate(count)+'）');
+   }
+   if(!result.rows.length)return;
+   const details=document.createElement('details');
+   reportLine(details,'summary','会員別の利用回数・最終利用');
+   const list=document.createElement('ul');
+   list.className='settings-report-list';
    for(const row of result.rows){
     const item=document.createElement('li');
     reportLine(item,'strong',row.name);
     reportLine(item,'span',`7日 ${row.count7}回 ／ 30日 ${row.count30}回（${row.days30}日利用）`);
     reportLine(item,'span',row.last?'最終利用 '+reportTime(row.last):'利用記録なし');
-    usageRows.append(item);
+    list.append(item);
    }
+   details.append(list);
+   usageRows.append(details);
  });
  cloud.onState(s=>{
   const administrator=s.role==='admin';
