@@ -1,14 +1,14 @@
 import {mountAttendanceLink} from './attendance-link.js?v=20261208-adoption3';
-import {attendanceEdits,attendanceLinkForm,attendanceSlot,mountMealEditor,mealFormValues} from './meal-attendance.js?v=20261208-adoption3';
+import {attendanceEdits,attendanceLinkForm,attendanceSlot,mountMealEditor,mealFormValues} from './meal-attendance.js?v=20261208-layout-audit';
 import {errorMessage} from './ui-text.js?v=20261207-attendance6';
 import {startEditor,finishEditor,leaveEditor,guardEditor,editorState,hasEditorDraft,saveRecovery,recoveryScope,recoveredEditState} from './editor-dialog.js?v=20261207-attendance6';
 import {performerPicker,updatePerformerPickers,readPerformer,showPerformerRoster} from './performer-picker.js?v=20261207-attendance6';
-import {mountMemberHome} from './member-home.js?v=20261207-pr80final';
+import {mountMemberHome} from './member-home.js?v=20261208-layout-audit';
 import {applyConfirmedSchedule} from './schedule-bootstrap.js?v=20261207-attendance6';
 import {readCategories,saveCategories,validCategories} from './categories.js?v=20261207-attendance6';
 import {mountScheduleImport} from './schedule-import.js?v=20261207-attendance6';
-import {loadLegacyRoster,scheduleChange,scheduleChangeBadge,duplicateSchedule,copyScheduleInvite,toRecord,formatDuration,rehearsalTitle,readRecords,mergeRecords,mergedRecords} from './record-transfer.js?v=20261207-pr80final';
-import {cloud,startCloud,mountAccount} from './cloud.js?v=20261208-adoption2';
+import {loadLegacyRoster,scheduleChange,scheduleChangeBadge,duplicateSchedule,copyScheduleInvite,toRecord,formatDuration,rehearsalTitle,readRecords,mergeRecords,mergedRecords} from './record-transfer.js?v=20261208-layout-audit';
+import {cloud,startCloud,mountAccount} from './cloud.js?v=20261208-layout-audit';
 import {statuses,rehearsalNames,validRehearsal,validAttendance,attendanceSummary,japanDate,rehearsalBadge,rehearsalDateTime} from './rehearsal-model.js?v=20261207-attendance6';
 const $=id=>document.getElementById(id),esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const key='yuitei.rehearsals.v1';let items=[],attendance={},names=[],revision=0,loaded=false,storageOK=true,stop,stopAttendance,opened=null,detailRevision=0,busy=false,archiving=false;
@@ -246,7 +246,7 @@ function practiceView(id,editing=!!$('practice-form'),recovery){
  const r=items.find(x=>x.id===id),section=$('practice-section');
  section.toggleAttribute('data-editing',editing&&canEdit());
  if(!editing||!canEdit()){
-  const entries=(r.practices||[]).map(p=>`<tr><td>${esc(p.stageName)}</td><td>${esc(p.piece)}</td><td class="duration-value">${formatDuration(p.durationSeconds)}</td></tr>`).join('');
+  const entries=(r.practices||[]).map(p=>`<tr><td>${esc(p.stageName)}</td><td>${esc(p.piece)}</td><td class="duration-value">${formatDuration(p.durationSeconds).replace('分','分<wbr>')}</td></tr>`).join('');
   section.innerHTML='<h3>稽古したネタ・長さ</h3><p class="sync-warning" id="practice-read-warning" role="status" hidden></p><p class="save-feedback" id="practice-save-feedback" role="status"></p>'+(entries?'<div class="program-scroll"><table class="program-table practice-table"><colgroup><col class="program-performer"><col><col class="program-duration"></colgroup><thead><tr><th scope="col">演者</th><th scope="col">ネタ</th><th scope="col" class="duration-value">時間</th></tr></thead><tbody>'+entries+'</tbody></table></div>':'<p>ネタの記録はありません。</p>')+(canEdit()?'<button type="button" class="secondary" id="edit-practices">編集する</button>':'');
   showPracticeSave(id);
   $('edit-practices')?.addEventListener('click',()=>{if(practiceSaves.get(id)?.pending)return;practiceSaves.delete(id);practiceView(id,true);section.scrollIntoView?.({block:'start'})});
@@ -509,6 +509,6 @@ reservationsButton.textContent='予約書類を追加';reservationsButton.hidden
 document.querySelector('.workspace')?.append(reservationsButton);
 cloud.onState(state=>{reservationsButton.hidden=state.provider!=='apps-script'||!state.role});
 reservationsButton.onclick=async()=>{
- const {openReservationDocuments}=await import('./reservation-documents.js?v=20261207-pr80final');
+ const {openReservationDocuments}=await import('./reservation-documents.js?v=20261208-layout-audit');
  if(cloud.state.role)openReservationDocuments();
 };
