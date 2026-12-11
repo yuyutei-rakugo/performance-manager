@@ -1,6 +1,6 @@
 import {searchRegionalPlaces} from './regional-places.js?v=20261208-final-review';
-import {loadStyles} from './flyer-map.js?v=20261212-flyer';
-import {map, tileLayer, circleMarker, marker, divIcon, control} from './vendor/leaflet/leaflet-src.esm.js';
+import {loadStyles,showCurrentPosition} from './flyer-map.js?v=20261212-simple';
+import {map, tileLayer, marker, divIcon, control} from './vendor/leaflet/leaflet-src.esm.js';
 
 const clean=value=>String(value||'').normalize('NFKC').toLowerCase().replace(/\s+/g,'');
 const valid=xy=>Array.isArray(xy)&&xy.length===2&&xy.every(Number.isFinite)&&Math.abs(xy[1])<=90&&Math.abs(xy[0])<=180;
@@ -14,12 +14,17 @@ export function placeCandidates(features,name,region){
   return [{name:p.name,address,lat:g.coordinates[1],lng:g.coordinates[0]}];
  }).slice(0,6);
 }
-export async function searchPlaces(name,region){
+export async function searchPlaces(name,region,{includeNeighbors=false,signal}={}){
  let localError;
- try{const rows=await searchRegionalPlaces(name,region);if(rows.length)return rows}catch(error){localError=error}
+ const areas=includeNeighbors?[...new Set([region,'神栖市','銚子市'])]:[region];
+ const matches=await Promise.all(areas.map(async area=>{
+  try{return await searchRegionalPlaces(name,area)}catch(error){localError=error;return []}
+ }));
+ if(matches.some(rows=>rows.length))return matches.flat().slice(0,12);
+ signal?.throwIfAborted();
  const url=new URL('https://photon.komoot.io/api/');
  url.search=new URLSearchParams({q:name+' '+region,limit:12});
- const response=await fetch(url,{referrerPolicy:'no-referrer',signal:AbortSignal.timeout(10000)});
+ const response=await fetch(url,{referrerPolicy:'no-referrer',signal:signal?AbortSignal.any([signal,AbortSignal.timeout(10000)]):AbortSignal.timeout(10000)});
  if(!response.ok)throw localError||Error('検索先に接続できません。');
  return placeCandidates((await response.json()).features,name,region);
 }
@@ -81,36 +86,20 @@ export async function mountPlacePicker(host,initial,choose,options={}){
  };
  if(initial)setMarker(initial);
  if(initial){submit.disabled=!!options.requireMove;feedback.textContent='赤いピンを指で動かすか、正しい場所を押してください。拡大・縮小は＋／−で操作できます。'}
- const locate=document.createElement('button');locate.type='button';locate.className='secondary';locate.textContent='現在地の周辺を表示';
+ const locate=document.createElement('button');locate.type='button';locate.className='secondary';locate.textContent='現在地へ戻る';
  if(!options.readOnly)host.insertBefore(locate,canvas);
  if(options.readOnly){feedback.textContent='この場所で登録します。違う場合だけ「場所を変更」を押してください。';canvas.setAttribute('aria-label','登録する施設の場所')}
- let active=true,userMarker;
- const blueDot=xy=>{
-  if(userMarker)userMarker.setLatLng(xy);
-  else userMarker=circleMarker(xy,{radius:8,color:'#fff',weight:2,fillColor:'#075cc3',fillOpacity:1,interactive:false}).addTo(view);
- };
- if(options.userPosition)blueDot(options.userPosition);
- else navigator.geolocation?.getCurrentPosition(({coords})=>{
-  if(!active)return;
-  const here=[coords.latitude,coords.longitude];
-  blueDot(here);
-  if(initial&&selected===initial&&!view.getBounds().contains(here))view.fitBounds([here,initial],{padding:[45,45],maxZoom:16,animate:false});
- },()=>{},{timeout:10000,maximumAge:30000});
- locate.onclick=()=>{
-  if(!navigator.geolocation){feedback.textContent='この端末では現在地を取得できません。';return}
-  locate.disabled=true;
-  navigator.geolocation.getCurrentPosition(({coords})=>{
-   if(!active)return;
-   view.setView([coords.latitude,coords.longitude],17);
-   blueDot([coords.latitude,coords.longitude]);
-   feedback.textContent='青い点が現在地です。施設の場所を押して赤いピンを置いてください。';locate.disabled=false;
-  },()=>{if(active){feedback.textContent='現在地を取得できません。地図を動かして指定できます。';locate.disabled=false}},{timeout:10000,maximumAge:30000});
- };
+ const status=document.createElement('p');status.dataset.locationResult='';status.setAttribute('role','status');
+ host.insertBefore(status,canvas);
+ const stopLocation=showCurrentPosition(view,locate,status,(xy,automatic)=>{
+  if(!automatic||!selected)view.setView(xy,17,{animate:false});
+  else if(!view.getBounds().pad(-.1).contains(xy))view.fitBounds([xy,selected],{padding:[45,45],maxZoom:16,animate:false});
+ },options.userPosition);
  view.on('click',({latlng})=>{
   if(options.readOnly)return;
   setMarker([latlng.lat,latlng.lng]);
   placed(latlng);
  });
  submit.onclick=()=>choose(selected);
- return ()=>{active=false;view.remove()};
+ return ()=>{stopLocation();view.remove()};
 }

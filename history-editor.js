@@ -1,5 +1,5 @@
 import {escapeHtml as esc} from './ui-text.js?v=20261208-final-review';
-import {startEditor,finishEditor,leaveEditor,guardEditor,editorState,saveRecovery,recoveryScope,recoveredEditState} from './editor-dialog.js?v=20261208-final-review';
+import {startEditor,finishEditor,leaveEditor,guardEditor,editorState,saveRecovery,recoveryScope,recoveredEditState} from './editor-dialog.js?v=20261212-simple';
 import {categoryOptions,mountCategoryAdder} from './categories.js?v=20261208-final-review';
 import {readRecords,writeRecords} from './record-transfer.js?v=20261208-final-review';
 import {cloud} from './cloud.js?v=20261208-final-review';

@@ -8,7 +8,7 @@ const tick=()=>new Promise(r=>setImmediate(r));
  w.cloud={state:{provider:'apps-script',role:'viewer',user:{uid:'member-one'}},onState(fn){fn(this.state);return()=>{}},async flyer(action,body){calls.push({action,body});if(action==='flyerRead'&&failRead)throw Error('模擬読み込み失敗');if(action==='flyerSave'){await new Promise(r=>release=r);if(fail)throw Error('模擬保存失敗');if(body.revision!==rows[0].revision)throw Error('この掲示先は更新されました。');rows=[{...rows[0],...body.entry,revision:rows[0].revision+1}]}if(action==='flyerImport'){if(fail)throw Error('模擬追加失敗');rows.push(...body.entries.map((row,i)=>({...row,id:'added-'+(rows.length+i),revision:1,status:'未依頼',memo:''})))}return structuredClone({rows,refused:[{name:'断られた店',region:'神栖市',keys:[]}],categories:['公共施設'],sources:[],declineFields:true,archived:false})}};
  w.eval(require('node:fs').readFileSync('ui-text.js','utf8').replace(/export /g,'')+'\nwindow.esc=escapeHtml;');w.eval(clean('editor-dialog.js')+'\n'+clean('flyer-locations.js')+'\n'+clean('flyer-venues.js')+'\nopenFlyerVenues({id:"event-one",title:"寄席"});');await tick();
  let panel=w.document.querySelector('.flyer-dialog');
- assert(!panel.querySelector('.flyer-tools').open);assert(!panel.querySelector('.flyer-row-details').open);
+ assert(!panel.querySelector('.flyer-tools').open);assert(panel.querySelector('.flyer-row-details').hidden);
  assert.match(panel.querySelector('.flyer-visible-memo').textContent,/受付に置いてもらう/);
  assert.match(panel.querySelector('[data-updated]').textContent,/最終取得/);
  assert.match(panel.querySelector('.flyer-group').textContent,/神栖市.*公共施設/);

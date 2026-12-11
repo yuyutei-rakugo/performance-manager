@@ -1,4 +1,4 @@
-import {map, tileLayer, circleMarker, canvas as canvasRenderer, latLngBounds} from './vendor/leaflet/leaflet-src.esm.js';
+import {map, tileLayer, circle, circleMarker, canvas as canvasRenderer, latLngBounds} from './vendor/leaflet/leaflet-src.esm.js';
 import {flyerLocation,flyerLocationInfo,flyerSearchUrl,approximateAddressPosition,normalizeLocationAddress} from './flyer-locations.js?v=20261212-flyer';
 
 const statuses=['未依頼','依頼済み','掲示済み','今回は見送り'];
@@ -16,16 +16,49 @@ export function loadStyles(){
  });
  return styles;
 }
+// A permission prompt may outlive the geolocation API timeout.
+export function showCurrentPosition(view,button,status,onPosition,known){
+ const pane=view.createPane('currentPosition');
+ pane.style.pointerEvents='none';
+ pane.style.zIndex='610';
+ let point,timer,closed=false;
+ function locate(automatic){
+  let settled=false;
+  if(point){const {lat,lng}=point.getLatLng();onPosition([lat,lng],false);return}
+  status.textContent='現在地を確認中…';button.disabled=true;
+  function finish(coords){
+   if(closed||settled)return;
+   settled=true;clearTimeout(timer);button.disabled=false;
+   if(!coords){status.textContent='位置情報の許可・通信をご確認ください。';return}
+   status.textContent='';
+   const xy=[coords.latitude,coords.longitude];
+   const style={pane:'currentPosition',interactive:false,color:'#0869df'};
+   if(coords.accuracy>0)circle(xy,{...style,radius:coords.accuracy,weight:1,opacity:.5,fillOpacity:.14}).addTo(view);
+   point=circleMarker(xy,{...style,radius:9,color:'#fff',weight:3,fillColor:style.color,fillOpacity:1}).addTo(view);
+   status.dataset.located='true';
+   onPosition(xy,automatic);
+  }
+  if(automatic&&known){finish(known);return}
+  timer=setTimeout(()=>finish(),10000);
+  try{navigator.geolocation.getCurrentPosition(({coords})=>finish(coords),()=>finish(),{timeout:10000,maximumAge:30000})}
+  catch{finish()}
+ }
+ button.onclick=()=>locate(false);
+ locate(true);
+ return ()=>{closed=true;clearTimeout(timer)};
+}
+
 export async function mountFlyerMap(host,actions){
  host.textContent='地図を読み込み中…';
  await loadStyles();
- host.innerHTML='<p class="flyer-map-legend"></p><div class="flyer-map-actions"><button type="button" class="secondary" data-locate-me>現在地を表示</button> <button type="button" class="secondary" data-nearby hidden>近い順に見る</button></div><p data-location-result role="status"></p><details data-unlocated hidden><summary>ピンのない施設</summary><p>施設は登録済みです。場所を登録すると、この地図にピンが出ます。</p><ul></ul></details><div class="flyer-map-canvas" role="region" aria-label="掲示先の地図"></div><section data-pin-details class="flyer-pin-details" aria-label="選んだ施設" hidden></section><p data-map-count></p><div data-nearby-list hidden></div><p data-tile-warning role="status" hidden>地図の背景を取得できませんでした。ピンの情報は開けます。</p>';
+ host.innerHTML='<p class="flyer-map-legend"></p><div class="flyer-map-actions"><button type="button" class="secondary" data-locate-me>現在地へ戻る</button> <button type="button" class="secondary" data-nearby hidden>近い順に見る</button></div><p data-location-result role="status"></p><details data-unlocated hidden><summary>ピンのない施設</summary><p>施設は登録済みです。場所を登録すると、この地図にピンが出ます。</p><ul></ul></details><div class="flyer-map-canvas" role="region" aria-label="掲示先の地図"></div><section data-pin-details class="flyer-pin-details" aria-label="選んだ施設" hidden></section><p data-map-count></p><div data-nearby-list hidden></div><p data-tile-warning role="status" hidden>地図の背景を取得できませんでした。ピンの情報は開けます。</p>';
  const legend=host.querySelector('.flyer-map-legend'),canvas=host.querySelector('.flyer-map-canvas');
  for(const [index,status] of statuses.entries()){
-  const item=document.createElement('span');item.className='flyer-status';item.dataset.status=index;item.textContent=status;legend.append(item);
+  const item=document.createElement('span');item.className='flyer-status';item.dataset.status=index;item.textContent=index===3?'見送り':status;legend.append(item);
  }
  const approximateLabel=document.createElement('span');
- approximateLabel.className='flyer-approx-label';approximateLabel.textContent='輪郭のピンは概略位置';legend.append(approximateLabel);
+ approximateLabel.className='flyer-approx-label';approximateLabel.textContent='輪郭のピンは概略位置';host.querySelector('[data-map-count]').after(approximateLabel);
+ canvas.after(legend,host.querySelector('[data-map-count]'),approximateLabel,host.querySelector('[data-unlocated]'));
  const view=map(canvas,{preferCanvas:true,scrollWheelZoom:false,maxZoom:21}).setView([35.85,140.72],11);
  const background=tileLayer('https://cyberjapandata.gsi.go.jp/xyz/pale/{z}/{x}/{y}.png',{
   attribution:'<a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank" rel="noopener noreferrer">地理院タイル</a> | © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors</a>',updateWhenIdle:true,keepBuffer:1,maxNativeZoom:17,maxZoom:21,referrerPolicy:'no-referrer'
@@ -38,7 +71,7 @@ export async function mountFlyerMap(host,actions){
  let addressQueue=Promise.resolve();
  const nearbyList=host.querySelector('[data-nearby-list]'),nearbyButton=host.querySelector('[data-nearby]');
  const locateButton=host.querySelector('[data-locate-me]'),locationResult=host.querySelector('[data-location-result]');
- let previousIds,selected,active=true,userPosition,userMarker,lastUpdate;
+ let previousIds,selected,active=true,userPosition,lastUpdate;
  const addressKey=row=>JSON.stringify([row.region,flyerLocationInfo(row)?.address]);
  const position=row=>flyerLocation(row)||estimated.get(addressKey(row));
  const distanceText=pin=>{
@@ -61,23 +94,13 @@ export async function mountFlyerMap(host,actions){
   nearbyList.hidden=!nearbyList.hidden;nearbyButton.textContent=nearbyList.hidden?'近い順に見る':'近い順を閉じる';
   renderNearby();if(!nearbyList.hidden)nearbyList.scrollIntoView({block:'nearest'});
  };
- locateButton.onclick=()=>{
-  if(!navigator.geolocation){locationResult.textContent='この端末では現在地を表示できません。';return}
-  locateButton.disabled=true;locationResult.textContent='現在地を確認しています…';
-  navigator.geolocation.getCurrentPosition(({coords})=>{
-   if(!active)return;
-   userPosition=[coords.latitude,coords.longitude];
-   if(userMarker)userMarker.setLatLng(userPosition);
-   else userMarker=circleMarker(userPosition,{radius:8,color:'#fff',weight:3,fillColor:'#075cc3',fillOpacity:1,interactive:false}).addTo(view);
-   view.setView(userPosition,Math.max(view.getZoom(),15),{animate:false});
-   locationResult.textContent='青い丸が現在地です。';locateButton.disabled=false;nearbyButton.hidden=false;
-   renderNearby();if(selected)show(selected);
-  },error=>{
-   if(!active)return;
-   locationResult.textContent=error.code===1?'位置情報の利用が許可されていません。地図はそのまま使えます。':'現在地を取得できませんでした。もう一度お試しください。';
-   locateButton.disabled=false;
-  },{timeout:10000,maximumAge:30000});
- };
+ const stopLocation=showCurrentPosition(view,locateButton,locationResult,(xy,automatic)=>{
+  userPosition=xy;nearbyButton.hidden=false;
+  if(automatic&&pins.size){
+   if(!view.getBounds().pad(-.1).contains(xy))view.fitBounds([xy,...Array.from(pins.values(),pin=>pin.coordinate)],{padding:[30,30],maxZoom:16,animate:false});
+  }else view.setView(xy,Math.max(view.getZoom(),16),{animate:false});
+  renderNearby();
+ });
  function showUnlocated(rows,archived,busy){
   const panel=host.querySelector('[data-unlocated]'),list=panel.querySelector('ul');
   const missing=rows.filter(row=>!position(row));
@@ -216,9 +239,10 @@ export async function mountFlyerMap(host,actions){
    if(!userPosition&&idsKey!==previousIds&&located.length)view.fitBounds(latLngBounds(located.map(position)),{padding:[28,28],maxZoom:15,animate:false});
    previousIds=idsKey;drawVisible();
    const approximateCount=located.filter(row=>!flyerLocation(row)).length;
-   host.querySelector('[data-map-count]').textContent='表示対象 '+rows.length+'件 ／ 位置確認済み '+(located.length-approximateCount)+'件 ／ 概略位置 '+approximateCount+'件 ／ 表示位置なし '+(rows.length-located.length)+'件';
+   approximateLabel.hidden=!approximateCount;
+   host.querySelector('[data-map-count]').textContent='ピン'+located.length+'件・場所未登録'+(rows.length-located.length)+'件';
    showUnlocated(rows,archived,busy);renderNearby();
  }
- return {focus,update,destroy(){active=false;view.remove();host.replaceChildren()}
+ return {focus,update,destroy(){stopLocation();active=false;view.remove();host.replaceChildren()}
  };
 }
