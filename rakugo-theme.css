@@ -465,3 +465,16 @@ aside[aria-label="通知からの移動"]:not([hidden]) {
     .event-program-table tbody td{grid-column:1 / -1}
   }
 }
+
+.flyer-quick{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-block:8px}
+.flyer-quick :is(textarea,p),.flyer-quick textarea+button{grid-column:1/-1}
+.flyer-quick p:empty{display:none}
+.flyer-quick button[aria-pressed=true]{background:#163e62;color:white}
+.flyer-suggestions{display:flex;gap:6px;overflow-x:auto;margin-block:8px}
+.flyer-suggestions button{flex:none}
+:is(.flyer-dialog,.flyer-editor) :is(button,.flyer-choice,summary,input:not([type=radio],[type=checkbox]),select),[data-add-flyer]{min-height:44px;font-size:1rem}
+.flyer-editor .flyer-confirmation>p{font-size:1.1rem}
+.flyer-place-steps>button{margin:5px 4px 5px 0}
+.flyer-pin-keys button:not(:focus){position:absolute;clip-path:inset(50%);width:1px;height:1px;min-height:0;padding:0;overflow:hidden}
+.flyer-dialog .leaflet-bar a,.flyer-editor .leaflet-bar a{width:44px;height:44px;line-height:44px}
+.flyer-pin-details .flyer-quick button{margin:0}

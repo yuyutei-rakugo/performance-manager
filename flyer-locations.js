@@ -168,6 +168,26 @@ export function confirmedGoogleShare(raw){
  return {name,region,...position};
 }
 
+// Open Location Code pair section, followed by 5 x 4 refinement grids.
+export function plusPosition(value){
+ const alphabet='23456789CFGHJMPQRVWX';
+ const match=value.toUpperCase().match(/^([23456789CFGHJMPQRVWX]{8})\+([23456789CFGHJMPQRVWX]{2,7})(?:$|\s)/);
+ if(!match)return;
+ const code=match[1]+match[2];
+ let lat=-90,lng=-180,height=400,width=400;
+ for(let i=0;i<10;i+=2){
+  height/=20;width/=20;
+  lat+=height*alphabet.indexOf(code[i]);
+  lng+=width*alphabet.indexOf(code[i+1]);
+ }
+ for(const digit of code.slice(10)){
+  height/=5;width/=4;
+  const index=alphabet.indexOf(digit);
+  lat+=height*Math.floor(index/4);lng+=width*(index%4);
+ }
+ if(lat<90&&lng<180)return {lat:lat+height/2,lng:lng+width/2};
+}
+
 export function googleSharePreview(raw){
  const url=new URL(raw);
  if(url.protocol!=='https:'||url.username||url.password||url.port)throw Error('Googleマップの共有リンクを入れてください。');
@@ -175,10 +195,14 @@ export function googleSharePreview(raw){
  if(!/^(?:(?:www|maps)\.)?google\.(?:com|co\.jp)$/.test(url.hostname))throw Error('Googleマップの共有リンクを入れてください。');
  const path=decodeURIComponent(url.pathname);
  const place=path.match(/^\/maps\/place\/([^/]+)/);
- const coordinates=place?[...path.matchAll(/!8m2!3d(-?\d+(?:\.\d+)?)!4d(-?\d+(?:\.\d+)?)(?=!|$)/g)]:[];
+ const coordinates=[...path.matchAll(/!3d(-?\d+(?:\.\d+)?)!4d(-?\d+(?:\.\d+)?)(?=!|$)/g)];
  const explicitQuery=!url.searchParams.has('query_place_id')&&/^(?:\/|\/maps(?:\/search)?\/?)$/.test(path)&&
   (url.searchParams.get('query')||url.searchParams.get('q')||'').match(/^(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)$/);
- const xy=coordinates.length===1?coordinates[0]:explicitQuery;
+ const center=path.match(/\/@(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)(?=,|\/|$)/);
+ const code=place?.[1]||path.match(/^\/maps\/search\/([^/]+)/)?.[1]||url.searchParams.get('q')||url.searchParams.get('query')||'';
+ const plus=plusPosition(code.replace(/^([a-z0-9]{8}) /i,'$1+'));
+ const xy=coordinates.length===1?coordinates[0]:explicitQuery||(!coordinates.length&&!url.searchParams.has('query_place_id')&&center);
+ if(plus&&!coordinates.length)return {name:'',address:'',...plus};
  const label=place?.[1].replace(/\+/g,' ')||'';
  const labelledAddress=label.normalize('NFKC').match(/^(?:〒\s*)?\d{3}-\d{4}\s+((?:東京都|北海道|[^\s]+?[県府])[^\s]*\d)\s+(.+)$/);
  const name=labelledAddress?.[2]||label;

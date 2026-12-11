@@ -466,6 +466,7 @@ function flyerDecodeGoogle_(text){
 }
 function flyerResolveGoogleLink_(input){
  let link=flyerGoogleUrl_(input);
+ const shortened=link.short;
  for(let redirects=0;link.short&&redirects<4;redirects++){
   const response=UrlFetchApp.fetch(link.url,{followRedirects:false,muteHttpExceptions:true});
   const headers=response.getAllHeaders();
@@ -489,7 +490,7 @@ function flyerResolveGoogleLink_(input){
  const label=decode(path.match(/^\/maps\/place\/([^/]+)/)?.[1]||'');
  const labelledAddress=label.normalize('NFKC').match(/^(?:〒\s*)?\d{3}-\d{4}\s+((?:東京都|北海道|[^\s]+?[県府])[^\s]*\d)\s+(.+)$/);
  const name=labelledAddress?labelledAddress[2].slice(0,120):label&&!/^[-+0-9.,°'" NSEW]+$/i.test(label)?label.slice(0,120):'';
- return {name,address:labelledAddress?.[1].slice(0,250)||'',...(xy&&Math.abs(Number(xy[1]))<=90&&Math.abs(Number(xy[2]))<=180?{lat:Number(xy[1]),lng:Number(xy[2])}:{})};
+ return {...(shortened?{expandedUrl:link.url}:{}),name,address:labelledAddress?.[1].slice(0,250)||'',...(xy&&Math.abs(Number(xy[1]))<=90&&Math.abs(Number(xy[2]))<=180?{lat:Number(xy[1]),lng:Number(xy[2])}:{})};
 }
 
 function flyerRequest_(db,req){

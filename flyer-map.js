@@ -1,5 +1,5 @@
-import {map, tileLayer, circleMarker, marker, divIcon, latLngBounds} from './vendor/leaflet/leaflet-src.esm.js';
-import {flyerLocation,flyerLocationInfo,flyerSearchUrl,approximateAddressPosition,normalizeLocationAddress} from './flyer-locations.js?v=20261208-final-review';
+import {map, tileLayer, circleMarker, canvas as canvasRenderer, latLngBounds} from './vendor/leaflet/leaflet-src.esm.js';
+import {flyerLocation,flyerLocationInfo,flyerSearchUrl,approximateAddressPosition,normalizeLocationAddress} from './flyer-locations.js?v=20261212-flyer';
 
 const statuses=['未依頼','依頼済み','掲示済み','今回は見送り'];
 let styles;
@@ -17,6 +17,7 @@ export function loadStyles(){
  return styles;
 }
 export async function mountFlyerMap(host,actions){
+ host.textContent='地図を読み込み中…';
  await loadStyles();
  host.innerHTML='<p class="flyer-map-legend"></p><div class="flyer-map-actions"><button type="button" class="secondary" data-locate-me>現在地を表示</button> <button type="button" class="secondary" data-nearby hidden>近い順に見る</button></div><p data-location-result role="status"></p><details data-unlocated hidden><summary>ピンのない施設</summary><p>施設は登録済みです。場所を登録すると、この地図にピンが出ます。</p><ul></ul></details><div class="flyer-map-canvas" role="region" aria-label="掲示先の地図"></div><section data-pin-details class="flyer-pin-details" aria-label="選んだ施設" hidden></section><p data-map-count></p><div data-nearby-list hidden></div><p data-tile-warning role="status" hidden>地図の背景を取得できませんでした。ピンの情報は開けます。</p>';
  const legend=host.querySelector('.flyer-map-legend'),canvas=host.querySelector('.flyer-map-canvas');
@@ -25,9 +26,9 @@ export async function mountFlyerMap(host,actions){
  }
  const approximateLabel=document.createElement('span');
  approximateLabel.className='flyer-approx-label';approximateLabel.textContent='輪郭のピンは概略位置';legend.append(approximateLabel);
- const view=map(canvas,{scrollWheelZoom:false,maxZoom:21}).setView([35.85,140.72],11);
- const background=tileLayer('https://cyberjapandata.gsi.go.jp/xyz/std/{z}/{x}/{y}.png',{
-  attribution:'<a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank" rel="noopener noreferrer">地理院タイル</a> | © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors</a>',maxNativeZoom:18,maxZoom:21,referrerPolicy:'no-referrer'
+ const view=map(canvas,{preferCanvas:true,scrollWheelZoom:false,maxZoom:21}).setView([35.85,140.72],11);
+ const background=tileLayer('https://cyberjapandata.gsi.go.jp/xyz/pale/{z}/{x}/{y}.png',{
+  attribution:'<a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank" rel="noopener noreferrer">地理院タイル</a> | © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors</a>',updateWhenIdle:true,keepBuffer:1,maxNativeZoom:17,maxZoom:21,referrerPolicy:'no-referrer'
  }).addTo(view);
  const warning=host.querySelector('[data-tile-warning]');
  background.on('loading',()=>{warning.hidden=true});
@@ -144,11 +145,11 @@ export async function mountFlyerMap(host,actions){
   const search=document.createElement('a');
   search.href=flyerSearchUrl(row);search.textContent='Googleマップで探す';search.target='_blank';search.rel='noopener noreferrer';content.append(search);
   if(!archived){
-   const button=document.createElement('button');button.type='button';button.className='secondary';button.textContent='状況を変更';
+   const button=document.createElement('button');button.type='button';button.className='secondary';button.textContent='詳細を編集';
    button.disabled=busy;button.onclick=event=>{event.stopPropagation();actions.edit(row.id)};
-   content.append(button);
+   content.append(actions.quick(row,true),button);
   }
-  if(result){
+  if(result&&archived){
    const feedback=document.createElement('p');feedback.setAttribute('role','status');feedback.textContent=result.text;
    content.append(feedback);
   }
@@ -162,14 +163,36 @@ export async function mountFlyerMap(host,actions){
   return content;
  }
  function focus(id){
-   const pin=pins.get(id)?.node;
+   const pin=pins.get(id)?.coordinate;
    if(!pin)return;
-   view.setView(pin.getLatLng(),Math.max(view.getZoom(),17),{animate:false});show(id,true);
+   view.setView(pin,Math.max(view.getZoom(),17),{animate:false});show(id,true);
  }
+ // Retain offscreen coordinates for focus and nearby sorting, without Leaflet layers.
+ const renderer=canvasRenderer({tolerance:10});
+ const colors=[...legend.querySelectorAll('[data-status]')].map(el=>getComputedStyle(el).getPropertyValue('--flyer-color').trim());
+ const keyboard=document.createElement('div');keyboard.className='flyer-pin-keys';canvas.after(keyboard);
+ function drawVisible(){
+  const bounds=view.getBounds();
+  for(const [id,pin] of pins){
+   if(!bounds.contains(pin.coordinate)){pin.node?.remove();pin.node=null;continue}
+   if(pin.node)continue;
+   const color=colors[pin.statusIndex];
+   const dot=circleMarker(pin.coordinate,{renderer,radius:12,weight:3,
+    color:pin.approximate?color:'#fff',fillColor:pin.approximate?'#fff':color,
+    fillOpacity:1,opacity:1,bubblingMouseEvents:false}).addTo(view);
+   dot.on('click',()=>show(id,true));
+   // Canvas has no focusable children. Keep an equivalent keyboard control.
+   const button=document.createElement('button');
+   button.type='button';button.textContent=pin.label;
+   button.onclick=()=>show(id,true);keyboard.append(button);
+   pin.node={remove(){dot.remove();button.remove()}};
+  }
+ }
+ view.on('moveend resize',drawVisible);
  function update(rows,archived,busy,messages){
    lastUpdate=[rows,archived,busy,messages];
    const located=rows.filter(position),ids=new Set(located.map(row=>row.id));
-   for(const [id,pin] of pins)if(!ids.has(id)){pin.node.remove();pins.delete(id)}
+   for(const [id,pin] of pins)if(!ids.has(id)){pin.node?.remove();pins.delete(id)}
    const byCoordinate=new Map();
    for(const row of located){
     const key=String(position(row));
@@ -183,28 +206,15 @@ export async function mountFlyerMap(host,actions){
     const current=pins.get(row.id);
     if(current?.signature===signature)continue;
     const index=statuses.indexOf(row.status);
-    const icon=divIcon({className:'flyer-pin'+(approximate?' flyer-pin-approx':''),html:'<span class="flyer-status" data-status="'+index+'"></span>',iconSize:[34,40],iconAnchor:[17,37],popupAnchor:[0,-31]});
+    current?.node?.remove();
     const label=row.name+' '+row.status+(approximate?' 概略位置':'');
-    const node=current?.node||marker(coordinate,{icon,title:label,autoPanOnFocus:false}).addTo(view);
-    if(current){
-     if(String(current.coordinate)!==String(coordinate))node.setLatLng(coordinate);
-     if(current.status!==row.status||current.approximate!==approximate)node.setIcon(icon);
-    }
-    const element=node.getElement();
-    element.setAttribute('aria-label',label);element.title=label;
-    // Pointer focus can scroll a clipped dialog between press and release.
-    element.onmousedown=event=>{if(event.button===0)event.preventDefault()};
-    element.onclick=event=>{event.stopPropagation();show(row.id,true)};
-    element.onkeydown=event=>{
-     if(event.key==='Enter'||event.key===' '){event.preventDefault();event.stopPropagation();show(row.id,true)}
-    };
-    pins.set(row.id,{node,signature,coordinate,approximate,label,statusIndex:index,status:row.status,content:()=>venueDetails(row,archived,busy,messages.get(row.id),neighbors,approximate)});
+    pins.set(row.id,{signature,coordinate,approximate,label,statusIndex:index,content:()=>venueDetails(row,archived,busy,messages.get(row.id),neighbors,approximate)});
     if(row.id===selected)show(selected);
    }
    if(selected&&!pins.has(selected))show(null);
    const idsKey=JSON.stringify([...ids]);
    if(!userPosition&&idsKey!==previousIds&&located.length)view.fitBounds(latLngBounds(located.map(position)),{padding:[28,28],maxZoom:15,animate:false});
-   previousIds=idsKey;
+   previousIds=idsKey;drawVisible();
    const approximateCount=located.filter(row=>!flyerLocation(row)).length;
    host.querySelector('[data-map-count]').textContent='表示対象 '+rows.length+'件 ／ 位置確認済み '+(located.length-approximateCount)+'件 ／ 概略位置 '+approximateCount+'件 ／ 表示位置なし '+(rows.length-located.length)+'件';
    showUnlocated(rows,archived,busy);renderNearby();
