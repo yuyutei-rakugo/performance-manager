@@ -1,15 +1,14 @@
 import {mountAttendanceLink} from './attendance-link.js?v=20261208-final-review';
-import {attendanceEdits,attendanceLinkForm,attendanceSlot,mountMealEditor,mealFormValues} from './meal-attendance.js?v=20261212-layout';
+import {attendanceEdits,attendanceLinkForm,attendanceSlot,mountMealEditor,mealFormValues} from './meal-attendance.js?v=20261212-design';
 import {escapeHtml as esc} from './ui-text.js?v=20261208-final-review';
 import {performanceCountdown,japanDay} from './performance-countdown.js?v=20261208-final-review';
-import {openFlyerVenues} from './flyer-venues.js?v=20261212-layout';
-import {startEditor,finishEditor,hasEditorDraft,leaveEditor,guardEditor,editorState,saveRecovery,recoveryScope,recoveredEditState} from './editor-dialog.js?v=20261212-nav';
+import {openFlyerVenues} from './flyer-venues.js?v=20261212-design';
+import {startEditor,finishEditor,hasEditorDraft,leaveEditor,guardEditor,editorState,saveRecovery,recoveryScope,recoveredEditState} from './editor-dialog.js?v=20261212-design';
 import {performerPicker,updatePerformerPickers,readPerformer,showPerformerRoster} from './performer-picker.js?v=20261208-final-review';
-import {applyConfirmedSchedule} from './schedule-bootstrap.js?v=20261208-final-review';
-import {readCategories,saveCategories,validCategories,categoryOptions,mountCategories,mountCategoryAdder} from './categories.js?v=20261212-nav';
+import {readCategories,saveCategories,validCategories,categoryOptions,mountCategories,mountCategoryAdder} from './categories.js?v=20261212-design';
 import {mountScheduleImport} from './schedule-import.js?v=20261208-final-review';
-import {loadLegacyRoster,scheduleChange,scheduleChangeBadge,preparationTemplates,draftTask,duplicateSchedule,copyScheduleInvite,validPerformer,timeline,formatDuration,toRecord,transferRecord,readRecords,mergeRecords,mergedRecords} from './record-transfer.js?v=20261212-layout';
-import {cloud,startCloud,mountAccount} from './cloud.js?v=20261212-layout';
+import {loadLegacyRoster,scheduleChange,scheduleChangeBadge,preparationTemplates,draftTask,duplicateSchedule,copyScheduleInvite,validPerformer,timeline,formatDuration,toRecord,readRecords,importRecords,mergedRecords} from './record-transfer.js?v=20261212-design';
+import {cloud,startCloud,mountAccount} from './cloud.js?v=20261212-design';
 'use strict';
 
 const key = 'yuitei.events.v1';
@@ -24,7 +23,7 @@ const newTasks = () => tasks.map(draftTask);
 let cloudLoadError='';
 let memberNames=[],cloudRevision=0,cloudLoaded=false,stopCloud,cloudIdentity='',saving=false;
 
-const editable=()=>!cloud.state.configured||(['admin','editor'].includes(cloud.state.role)&&cloudLoaded);
+const editable=()=>cloud.can('edit')&&cloudLoaded;
 function assigneeNames(assigned){
   const roster=cloud.state.configured&&cloud.state.provider==='apps-script'?performerNames:memberNames;
   return [...new Set([...roster,...assigned])];
@@ -79,46 +78,19 @@ function notify(message) {
   clearTimeout(noticeTimer);
   noticeTimer = setTimeout(() => { notice.hidden = true; }, 4500);
 }
-try{await applyConfirmedSchedule()}catch(e){notify(e.message||'予定の自動追加に失敗しました。再読み込みしてください。')}
-try {
-  const stored = localStorage.getItem(key);
-  if (stored === null) events = samples();
-  else {
-    const saved = JSON.parse(stored);
-    if (!Array.isArray(saved) || !saved.every(validEvent)) throw new Error('Invalid storage');
-    events = saved;
-  }
-} catch {
-  storageReadable = false;
-  notify('保存済みデータを読み込めませんでした。');
-}
-
-async function save(next, expectedRevision=cloudRevision,report=notify) {
+async function save(next, expectedRevision=cloudRevision,report=notify,dataManagement=false) {
   if(saving)return false;
   if(cloud.state.configured){
     if(!editable()){report('会員ログインと編集権限、共通データの読み込みが必要です。');return false}
     saving=true;
     let savedRevision;
-    try{savedRevision=await cloud.save('events',{items:next},expectedRevision)}
+    try{savedRevision=await cloud.save('events',{items:next,dataManagement},expectedRevision)}
     catch(e){report(e.message);return false}
     finally{saving=false}
     if(cloudRevision<=savedRevision){events=next;cloudRevision=savedRevision;renderSavedList()}
     return true;
   }
-  if (!storageReadable) {
-    report('保存済みデータを読み込めないため、変更を保存できません。');
-    return false;
-  }
-  try {
-    localStorage.setItem(key, JSON.stringify(next));
-  } catch {
-    report('変更を保存できませんでした。ブラウザの設定や空き容量をご確認ください。');
-    return false;
-  }
-  events = next;
-  window.dispatchEvent(new Event('schedule-data-changed'));
-  renderSavedList();
-  return true;
+  report('共通保存に接続できないため保存できません。');return false;
 }
 
 function renderSavedList(){
@@ -154,7 +126,7 @@ function render() {
     else notify('指定の公演予定は見つかりませんでした。');
   }
   eventRecovery.render();
-  $('new-event').disabled=!editable();
+  $('new-event').hidden=!editable();
   const filter=document.getElementById('event-kind-filter');if(filter){const value=filter.value;filter.innerHTML='<option value="">全区分</option>'+categoryOptions(value,events.map(e=>e.kind));filter.value=value;}
   const {event:next,text,updateAt}=performanceCountdown(events);
   nextEventId=next?.id;
@@ -162,7 +134,7 @@ function render() {
   if(featured){featured.hidden=!next||(cloud.state.configured&&(!cloudLoaded||!cloud.state.role));featured.innerHTML=featured.hidden?'':card(next,true,text)}
   scheduleCountdownUpdate(updateAt);
   const warning=cloudLoaded&&cloudLoadError?'<p class="sync-warning" role="status">更新できませんでした。前回取得した公演予定を表示しています。</p>':'';
-  $('schedule').innerHTML = cloud.state.configured&&!cloudLoaded ? '<p class="empty">'+(cloud.state.role?esc(cloudLoadError||'公演予定を読み込んでいます。'):'公演予定を見るには会員ログインしてください。端末内のデータは保持しています。')+'</p>' : sortedEvents(events.filter(e=>!e.archivedAt&&e.id!==nextEventId)).map(e=>card(e)).join('') || (nextEventId?'<p class="empty">このほかの公演予定はありません。</p>':'<p class="empty">公演がありません。「公演を登録」から追加できます。</p>');
+  $('schedule').innerHTML = !cloud.state.configured&&cloud.state.ready?'<p class="empty">共通保存に接続できないため保存できません。</p>':cloud.state.configured&&!cloudLoaded ? '<p class="empty">'+(cloud.state.role?esc(cloudLoadError||'公演予定を読み込んでいます。'):'公演予定を見るには会員ログインしてください。端末内のデータは保持しています。')+'</p>' : sortedEvents(events.filter(e=>!e.archivedAt&&e.id!==nextEventId)).map(e=>card(e)).join('') || (nextEventId?'<p class="empty">このほかの公演予定はありません。</p>':'<p class="empty">公演がありません。</p>');
 
   if(warning)$('schedule').insertAdjacentHTML('afterbegin',warning);
 }
@@ -203,7 +175,7 @@ function renderDetails(id,message='') {
     ${isToday?'':programBlock}
     <section class="block"><h3>準備チェックリスト</h3>${progressMarkup(event)}${event.checklist.map((item,index) => `<div class="check-row task-summary ${item.excluded?'is-excluded':item.done?'is-complete':'is-pending'}"><span class="task-status">${item.excluded?'対象外':item.done?'✓ 完了':'未完了'}</span><strong>${esc(item.label)}</strong><small>担当：${esc((item.assignees||[]).join('・')||'未設定')} ／ 完了予定：${esc(item.dueDate||'未設定')}</small>${cloud.state.eventTools&&!event.archivedAt&&!item.excluded&&item.assignees?.includes(cloud.state.stageName)?`<button type="button" class="secondary" data-own-task="${index}">${item.done?'未完了に戻す':'完了にする'}</button>`:''}</div>`).join('')}</section>
     ${afterShow?`<form class="block" id="audience-form"><h3>公演後の記録</h3><label>来場者数（人）<input type="number" name="count" min="0" step="1" max="9007199254740991" value="${esc(event.audienceCount??'')}"></label><label>一言メモ<input name="note" maxlength="300" placeholder="天候・反響など" value="${esc(event.audienceNote)}"></label><button class="secondary">記録を保存</button><p role="status"></p></form>`:''}
-    <section class="block"><h3>メモ</h3><p class="memo">${esc(event.memo) || 'メモはありません。'}</p></section><section class="block" hidden><button type="button" class="primary" id="transfer-event" ${editable()?'':'disabled'}>${event.archivedAt?'記録を更新する':'終了して記録へ移す'}</button><p class="muted">終了した内容を記録に保存します。元データは転記済みの一覧に残ります。</p>${event.archivedAt?'<button type="button" class="secondary" id="unarchive-event">公演一覧に戻す</button>':''}</section></div>`;
+    <section class="block"><h3>メモ</h3><p class="memo">${esc(event.memo) || 'メモはありません。'}</p></section><section class="block event-transfer" ${afterShow&&cloud.state.provider==='apps-script'?'':'hidden'}><button type="button" class="primary" id="transfer-event"  ${editable()?'':'disabled'}>${event.archivedAt?'記録を更新する':'終了して記録へ移す'}</button><p class="muted">終了した内容を記録に保存します。元データは転記済みの一覧に残ります。</p></section></div>`;
   const current=()=>eventDialog.open&&eventDialog.dataset.eventId===id&&!$('event-form');
   for(const button of eventDialog.querySelectorAll('[data-own-task]'))button.onclick=async()=>{
    const index=Number(button.dataset.ownTask),done=!event.checklist[index].done;
@@ -237,10 +209,19 @@ function renderDetails(id,message='') {
     window.addEventListener('afterprint',()=>document.body.classList.remove('print-program'),{once:true});
     window.print();
   };
-  $('transfer-event').onclick=async()=>{if(cloud.state.role!=='admin'||event.date>=today()||!confirm('終了した公演を稽古・公演記録へ移しますか？同じ公演は重複せず更新されます。'))return;try{await transferRecord(toRecord('event',event,await loadLegacyRoster().catch(()=>memberNames)));if(await save(events.map(e=>e.id===id?{...e,archivedAt:new Date().toISOString()}:e))){eventDialog.close();notify('稽古・公演記録へ移しました。')}else notify('記録への保存は完了しましたが、転記済み表示を保存できませんでした。再実行しても重複しません。')}catch(e){notify(e.message)}};
-  if($('unarchive-event'))$('unarchive-event').onclick=async()=>{if(await save(events.map(e=>e.id===id?{...e,archivedAt:null}:e))){eventDialog.close();notify('公演一覧に戻しました。転記した記録は残しています。')}};
+  $('transfer-event').onclick=async e=>{
+   if(!afterShow||!cloud.can('editing')||!confirm('終了した公演を記録へ移しますか？'))return;
+   const button=e.currentTarget;button.disabled=true;
+   try{
+    const [history,roster]=await Promise.all([cloud.readShared('history'),cloud.roster({force:true})]);
+    const record=toRecord('event',event,roster.map(m=>m.name));
+    await cloud.archivePast({transfers:[{type:'event',id,record}],revisions:{events:detailRevision,history:history?.revision||0}});
+    if(current())eventDialog.close();
+    notify('公演を記録へ移しました。');
+   }catch(error){button.disabled=false;notify(error.message)}
+  };
   eventDialog.querySelector('[data-edit]')?.addEventListener('click',()=>renderForm(events.find(item=>item.id===id)));
-  eventDialog.querySelector('[data-add-flyer]')?.addEventListener('click',()=>openFlyerVenues(event,true));
+  eventDialog.querySelector('[data-add-flyer]')?.addEventListener('click',()=>cloud.can('editing')&&openFlyerVenues(event,true));
   eventDialog.querySelector('[data-flyers]')?.addEventListener('click',()=>openFlyerVenues(event));
   eventDialog.querySelector('[data-copy-invite]')?.addEventListener('click',()=>copyScheduleInvite('event',event,notify));
   eventDialog.querySelector('[data-duplicate]')?.addEventListener('click',()=>{const value=duplicateSchedule('event',event);renderForm(null,{value,duplicated:true});notify('日時を確認して保存してください。演目と出欠は引き継ぎません。')});
@@ -307,7 +288,7 @@ function performerRow(person) {
   row.querySelector('[data-performer-slot]')?.replaceWith(performerPicker(person,performerNames));
   return row;
 }
-const eventRecovery=saveRecovery('events',()=>recoveryScope(cloud.state),draft=>{
+const eventRecovery=saveRecovery('events',()=>recoveryScope(cloud),draft=>{
  if(editable())renderForm(events.find(item=>item.id===draft.id),draft);
 },editable);
 function renderForm(existing,recovery) {
@@ -495,8 +476,9 @@ document.addEventListener('click', click => {
   if(dialog===eventDialog)leaveEditor(dialog,()=>dialog.close());
   else dialog.close();
 });
-$('export-file').onclick = () => {try{
-  const url = URL.createObjectURL(new Blob([JSON.stringify({version:1,categories:readCategories(events.map(e=>e.kind)),events,records:readRecords()},null,2)],{type:'application/json'}));
+$('export-file').onclick = async () => {try{
+  if(!cloud.can('admin'))return;
+  const url = URL.createObjectURL(new Blob([JSON.stringify({version:1,categories:readCategories(events.map(e=>e.kind)),events,records:(await cloud.readShared('history'))?.items||[]},null,2)],{type:'application/json'}));
   const link = document.createElement('a');
   link.href = url;
   link.download = 'yuitei-' + today() + '.json';
@@ -505,7 +487,7 @@ $('export-file').onclick = () => {try{
 }catch(e){notify(e.message)}};
 $('import-submit').onclick = async () => {
   const button=$('import-submit');
-  if(saving||button.disabled)return;
+  if(!cloud.can('admin')||saving||button.disabled)return;
   const input=$('import-file'),feedback=$('import-feedback'),file=input.files[0];
   if(!file){
     feedback.textContent='JSONファイルを選んでください。';
@@ -525,16 +507,16 @@ $('import-submit').onclick = async () => {
     }
     const merged=new Map(events.map(event=>[event.id,event]));
     data.events.forEach(event=>merged.set(event.id,event));
-    if(!await save([...merged.values()])){
+    if(!await save([...merged.values()],cloudRevision,notify,true)){
       feedback.textContent='取り込んだデータを保存できませんでした。';
       return;
     }
     input.value='';
     try{
-      if(data.records!==undefined)mergeRecords(data.records);
+      if(data.records?.length)await importRecords(data.records);
       if(data.categories!==undefined)saveCategories(data.categories);
       feedback.textContent=data.events.length+'件の公演を取り込みました。';
-      if(cloud.state.configured&&data.records?.length)feedback.textContent+=' 同梱の記録はこの端末に取り込みました。';
+      if(cloud.state.configured&&data.records?.length)feedback.textContent+=' 同梱の記録も共通保存に取り込みました。';
     }catch(error){feedback.textContent='公演は保存しました。記録または区分を取り込めませんでした。'+error.message}
   }finally{button.disabled=false}
 };
@@ -553,14 +535,15 @@ cloud.onState(state=>{
 });
 startCloud();
 
-const organize=document.createElement('div');organize.className='record-filters';organize.innerHTML='<label>区分<select id="event-kind-filter"><option value="">全区分</option></select></label><label>表示順<select id="event-sort"><option value="date">日付順</option><option value="kind">区分順</option></select></label>';$('schedule').before(organize);mountCategories(organize,()=>events.map(e=>e.kind));organize.onchange=()=>render();window.addEventListener('categories-changed',()=>render());mountScheduleImport(document.querySelector('#data-dialog .dialog-body')||organize,'events',()=>events,save,notify,copiedTasks);render();
+const organize=document.createElement('div');organize.className='record-filters';organize.innerHTML='<label>区分<select id="event-kind-filter"><option value="">全区分</option></select></label><label>表示順<select id="event-sort"><option value="date">日付順</option><option value="kind">区分順</option></select></label>';$('schedule').before(organize);mountCategories(organize,()=>events.map(e=>e.kind));organize.onchange=()=>render();window.addEventListener('categories-changed',()=>render());mountScheduleImport(document.querySelector('#data-dialog .dialog-body')||organize,'events',()=>events,next=>save(next,cloudRevision,notify,true),notify,copiedTasks);render();
 
 const reservationsButton=document.createElement('button');
 reservationsButton.type='button';reservationsButton.className='secondary reservation-launch';
 reservationsButton.textContent='予約書類を追加';reservationsButton.hidden=true;
 document.querySelector('.workspace')?.append(reservationsButton);
-cloud.onState(state=>{reservationsButton.hidden=state.provider!=='apps-script'||!state.role});
+cloud.onState(state=>{reservationsButton.hidden=state.provider!=='apps-script'||!cloud.can('edit')});
 reservationsButton.onclick=async()=>{
- const {openReservationDocuments}=await import('./reservation-documents.js?v=20261212-layout');
+ if(!cloud.can('editing'))return;
+ const {openReservationDocuments}=await import('./reservation-documents.js?v=20261212-design');
  if(cloud.state.role)openReservationDocuments();
 };

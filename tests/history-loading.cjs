@@ -3,7 +3,7 @@ const w=new JSDOM('<main><div id="history-tools"></div><table><tbody id="body"><
 w.structuredClone=structuredClone;
 w.HTMLDialogElement.prototype.close=function(){this.open=false};
 let listener,current,onRead,onError;
-w.cloud={
+w.cloud={can:()=>current.role==='editor',
  get state(){return current},
  onState(fn){listener=fn;fn(current)},
  watch(name,fn,fail){assert.equal(name,'history');onRead=fn;onError=fail;return()=>{}}
@@ -16,7 +16,7 @@ const clean=file=>fs.readFileSync(file,'utf8').replace(/^import .*;\n/gm,'').rep
 w.eval(require('node:fs').readFileSync('ui-text.js','utf8').replace(/export /g,'')+'\nwindow.esc=escapeHtml;');w.eval(clean('editor-dialog.js')+'\n'+clean('record-transfer.js')+'\n'+clean('history-editor.js')+'\nconst data={records:[]};historyEditor(()=>data,()=>{});');
 assert.match(status(),/接続を確認/);assert(q('#history-add').disabled);
 emit({ready:false,configured:true});assert.match(status(),/接続を確認/);
-emit({ready:true,configured:false});assert.match(status(),/この端末に保存/);
+emit({ready:true,configured:false});assert.match(status(),/保存できません/);
 emit({ready:true,configured:true,connectionIssue:'configuration',message:'接続先設定を確認してください。'});
 assert.match(status(),/接続先設定/);assert(q('#history-add').disabled);
 emit({ready:true,configured:true,connectionIssue:'network',message:'共通保存に接続できません。'});

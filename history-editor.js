@@ -1,38 +1,32 @@
 import {escapeHtml as esc} from './ui-text.js?v=20261208-final-review';
-import {startEditor,finishEditor,leaveEditor,guardEditor,editorState,saveRecovery,recoveryScope,recoveredEditState} from './editor-dialog.js?v=20261212-nav';
-import {categoryOptions,mountCategoryAdder} from './categories.js?v=20261212-nav';
-import {readRecords,writeRecords} from './record-transfer.js?v=20261212-layout';
-import {cloud} from './cloud.js?v=20261212-layout';
+import {startEditor,finishEditor,leaveEditor,guardEditor,editorState,saveRecovery,recoveryScope,recoveredEditState} from './editor-dialog.js?v=20261212-design';
+import {categoryOptions,mountCategoryAdder} from './categories.js?v=20261212-design';
+import {cloud} from './cloud.js?v=20261212-design';
 export function historyEditor(getData,refresh,refreshRows=()=>{}){
- const section=document.createElement('section');section.className='record-edit-panel';section.innerHTML='<div class="record-edit-actions"><button id="history-edit-mode" class="secondary" type="button" aria-controls="body" hidden>記録を編集する</button><button id="history-add" class="primary" type="button" disabled hidden>＋ 稽古・公演記録を追加</button></div><p id="history-edit-result" class="save-feedback" role="status"></p><p id="history-edit-status" role="status">共通保存の接続を確認しています…</p>';
+ const section=document.createElement('section');section.className='record-edit-panel';section.innerHTML='<div class="record-edit-actions"><button id="history-add" class="primary" type="button" disabled hidden>＋ 稽古・公演記録を追加</button></div><p id="history-edit-result" class="save-feedback" role="status"></p><p id="history-edit-status" role="status">共通保存の接続を確認しています…</p>';
  (document.getElementById('history-tools')||document.querySelector('main')).append(section);
  const dialog=document.createElement('dialog');dialog.className='record-dialog';document.body.append(dialog);guardEditor(dialog);
  const original=structuredClone(getData().records);
  let revision=0,loaded=false,stop,identity='',busy=false,editMode=false;
- let localReady=true;try{readRecords()}catch{localReady=false}const publicIds=new Set(getData().publicIds||[]);const allowed=()=>cloud.state.ready!==false&&!cloud.state.connectionIssue&&(cloud.state.configured?loaded&&['editor','admin'].includes(cloud.state.role):localReady);
+ const allowed=()=>loaded&&cloud.can('edit');
  const feedback=message=>section.querySelector('#history-edit-status').textContent=message;
- const canEdit=id=>allowed()&&(cloud.state.configured||!publicIds.has(id));
- const toggle=section.querySelector('#history-edit-mode'),add=section.querySelector('#history-add');
+ const canEdit=()=>allowed()&&cloud.can('editing');
+ const add=section.querySelector('#history-add');
  function controls(){
   const enabled=allowed();
-  if(!enabled)editMode=false;
-  toggle.hidden=!enabled;
-  toggle.textContent=editMode?'編集を終了':'記録を編集する';
+  editMode=canEdit();
   add.hidden=!enabled||!editMode;
   add.disabled=!enabled;
   recoveryList.render();
   refreshRows();
  }
- toggle.onclick=()=>{
-  if(!allowed())return;
-  editMode=!editMode;controls();
- };
- const recoveryList=saveRecovery('history',()=>recoveryScope(cloud.state),draft=>{
+ window.addEventListener('notebook-mode',controls);
+ const recoveryList=saveRecovery('history',()=>recoveryScope(cloud),draft=>{
   if(allowed())edit(getData().records.some(r=>r.id===draft.id)?draft.id:null,draft);
  },allowed);
  cloud.onState(s=>{
   recoveryList.render();
-  const canEditRole=['admin','editor'].includes(s.role);
+  const canEditRole=cloud.can('edit');
   const next=JSON.stringify([s.ready!==false,s.connectionIssue,s.configured,s.user?.uid,s.role]);
   if(next===identity)return;
   identity=next;stop?.();loaded=false;editMode=false;document.getElementById('history-edit-result').textContent='';
@@ -40,7 +34,7 @@ export function historyEditor(getData,refresh,refreshRows=()=>{}){
   if(s.ready===false){feedback('共通保存の接続を確認しています…');return}
   if(s.connectionIssue){feedback(s.message);return}
   if(!s.configured){
-   feedback(localReady?'共通保存は設定されていません。追加・修正した記録はこの端末に保存します。':'端末内の記録を読み込めないため、端末内の編集を停止しています。');
+   feedback('共通保存が未設定のため保存できません。');
    return;
   }
   if(!s.role){feedback(s.user?'このアカウントには記録の編集権限がありません。':'記録を編集するには会員ログインが必要です。');return}
@@ -73,7 +67,7 @@ export function historyEditor(getData,refresh,refreshRows=()=>{}){
     const savedRevision=await cloud.save('history',{items},expected);
     done();
     if(revision>savedRevision)return true;
-   }else{writeRecords(items.filter(r=>!publicIds.has(r.id)));done()}
+   }else throw Error('共通保存に接続できないため保存できません。');
    getData().records=items;refresh();controls();return true;
   }catch(e){
    const message='保存できませんでした。'+e.message+' もう一度保存してください。';
@@ -88,7 +82,7 @@ export function historyEditor(getData,refresh,refreshRows=()=>{}){
   }
  }
  function edit(id,recovery){
-  if(!allowed()||(!cloud.state.configured&&id&&publicIds.has(id)))return;const data=getData(),existing=id?data.records.find(r=>r.id===id):null;if(id&&!existing)return;
+  if(!canEdit())return;const data=getData(),existing=id?data.records.find(r=>r.id===id):null;if(id&&!existing)return;
   document.getElementById('history-edit-result').textContent='';
   const record=recovery?.value||existing||{id:crypto.randomUUID(),date:new Date().toLocaleDateString('sv-SE'),kind:'その他公演',occasion:'',pieces:{},note:''};const expected=revision;
   dialog.innerHTML=`<form><h2>${existing?'記録を修正':'稽古・公演記録を追加'}</h2><div class="editor-bar"><div class="form-actions"><button type="submit">変更を保存する</button><button type="button" data-cancel>キャンセル</button></div><p role="alert" data-editor-status hidden></p></div><label>日付<input name="date" type="date" required value="${esc(record.date)}"></label><label>区分<select name="kind">${categoryOptions(record.kind,data.records.map(r=>r.kind))}</select></label><label>公演・稽古名<input name="occasion" required value="${esc(record.occasion)}"></label><p>各演者の演目を入力してください。演目未定の出席は「○」、記録なしは空欄にできます。</p>${data.names.map(n=>`<label>${esc(n)}<input data-piece="${esc(n)}" value="${esc(record.pieces[n]||'')}" placeholder="演目・○・空欄"></label>`).join('')}<label>注記<textarea name="note"></textarea></label>${existing?' <button type="button" data-delete>削除する</button>':''}</form>`;

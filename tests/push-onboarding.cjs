@@ -53,7 +53,7 @@ const cloud={state:{role:'viewer',provider:'apps-script'},push:async action=>{ca
  vm.runInContext(fs.readFileSync('cloud.js','utf8').replace(/^import .*\n/,'').replace(/export /g,''),ctx);
  const calls=[];
  ctx.load=action=>new Promise(resolve=>calls.push({action,resolve}));
- vm.runInContext('cloud.push=load;mountAccount();Object.assign(state,{ready:true,provider:"apps-script",role:"admin",user:{uid:"admin"}});emit()',ctx);
+ vm.runInContext('cloud.push=load;mountAccount();Object.assign(state,{ready:true,configured:true,provider:"apps-script",role:"admin",user:{uid:"admin"}});emit()',ctx);
  const d=window.document;
  d.querySelector('#settings-open').click();
  const report=d.querySelector('#push-report'),usage=d.querySelector('#usage-report');

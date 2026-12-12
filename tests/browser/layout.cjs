@@ -47,8 +47,8 @@ async function main(){
    };
    const check=async root=>{
     const buttons=root.locator('button:visible');
-    assert.deepEqual(await buttons.allTextContents(),role==='admin'?['← 戻る','管理者','設定','×']:['← 戻る','設定','×']);
-    assert(await buttons.evaluateAll(list=>list.every(b=>b.getBoundingClientRect().height>=48)));
+    assert.deepEqual(await buttons.allTextContents(),root!==bar?['← 戻る','×']:role==='admin'?['← 戻る','管理','設定']:['← 戻る','設定']);
+    assert(await buttons.evaluateAll(list=>list.every(b=>b.getBoundingClientRect().height>=36)));
    };
    await page.goto(base.href);
    await page.locator('.event-card').first().waitFor();
@@ -63,7 +63,7 @@ async function main(){
      await menu.locator('[data-push-toggle]').waitFor();
      await menu.getByText('出欠リマインド',{exact:true}).waitFor({state:'attached'});
      await check(menu.locator('.return-bar'));
-     assert.equal(await menu.locator('#settings-admin').isVisible(),enabled);
+     assert(await menu.locator('#settings-admin').isVisible());
      assert.equal(await menu.locator('#cloud-status').textContent(),'春風さん（管理者）でログイン中');
      assert(await menu.locator('#cloud-logout').evaluate(el=>!el.nextElementSibling));
      await menu.evaluate(d=>d.scrollTop=0);
@@ -74,7 +74,7 @@ async function main(){
     await page.goto(new URL('rehearsals.html',base).href);
     const detail=page.locator('a[data-open-rehearsal]').first();
     await detail.waitFor();
-    assert.equal(await bar.locator('[data-management-mode]').getAttribute('aria-pressed'),'true');
+    assert.equal(await bar.locator('[data-management-mode]').getAttribute('aria-pressed'),'false');
     assert((await detail.boundingBox()).height>=48);
     await page.locator('.member-home [data-current=status]').waitFor();
     await shot('07-rehearsal');

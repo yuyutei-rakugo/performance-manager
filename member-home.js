@@ -1,16 +1,15 @@
-import {attendanceSlot} from './meal-attendance.js?v=20261212-layout';
+import {attendanceSlot} from './meal-attendance.js?v=20261212-design';
 import {escapeHtml as esc} from './ui-text.js?v=20261208-final-review';
-import {cloud} from './cloud.js?v=20261212-layout';
+import {cloud} from './cloud.js?v=20261212-design';
 import {validRehearsal,validAttendance,japanDate,untilJapanMidnight,featuredRehearsal,rehearsalBadge,rehearsalDateTime} from './rehearsal-model.js?v=20261208-final-review';
-import {scheduleChangeBadge,rehearsalTitle,loadLegacyRoster} from './record-transfer.js?v=20261212-layout';
+import {scheduleChangeBadge,rehearsalTitle,loadLegacyRoster} from './record-transfer.js?v=20261212-design';
 const label=s=>s==='未回答'||!s?'未登録':s;
 export function mountMemberHome(){
  if(!location.pathname.endsWith('/rehearsals.html'))return;
  const panel=document.createElement('section');panel.className='member-home';panel.setAttribute('aria-label','次回の予定と自分の出欠');
  const tabs=document.querySelector('main .tabs');if(!tabs)return;tabs.after(panel);
  let practices=[],answers={},names=[],stopSchedule,stopAnswer,watching='',answerState='loading',response={},error='',generation=0,loadedPractices=false,scheduleError=false;
- function local(){try{const p=JSON.parse(localStorage.getItem('yuitei.rehearsals.v1')||'{"items":[],"attendance":{}}');if(!Array.isArray(p.items)||!p.items.every(validRehearsal)||!p.attendance||!Object.values(p.attendance).every(validAttendance))throw Error();practices=p.items;answers=p.attendance;error=''}catch{error='端末の予定を読み込めません。データ管理から保存済みの内容を確認してください。'}render()}
- function person(){return cloud.state.configured?cloud.state.stageName:localStorage.getItem('yuitei.attendance.person')||''}
+ function person(){return cloud.state.stageName||''}
  function plan(r){
   return `${scheduleChangeBadge(r,esc)}<h3>${rehearsalBadge(r,rehearsalTitle(r),esc)}</h3><p>${rehearsalDateTime(r,esc)}<br>会場：${esc(r.venue)}</p>`;
  }
@@ -31,7 +30,7 @@ export function mountMemberHome(){
   // Keep the actual buttons connected while polling updates the displayed answer.
   if(key!==renderedKey){
    renderedKey=key;renderedPlan=undefined;
-   panel.innerHTML=`<h2>次回の稽古</h2><div data-next-plan></div>${p&&expandedAttendance?attendanceSlot('rehearsal',p)+`<div class="event-actions"><a class="secondary" data-open-rehearsal="${esc(p.id)}" href="rehearsals.html?v=20261208-final-review&detail=${encodeURIComponent(p.id)}">詳細を見る</a></div>`:p?`<div class="quick-attendance">${!shared?`<label>自分の名前<select id="quick-person"><option value="">選んでください</option>${names.map(n=>`<option value="${esc(n)}" ${n===self?'selected':''}>${esc(n)}</option>`).join('')}</select></label><p class="muted">名前をこのブラウザに覚えます。共有端末では自分の名前に切り替えてください。現在は端末内保存で、本人認証・端末間の同期は未接続です。</p>`:''}<p>自分の回答${self?'（'+esc(self)+'）':''}：<strong></strong></p><p class="sync-warning" hidden>出欠を更新できませんでした。</p><div class="rsvp-buttons">${['出席','欠席','未定'].map(s=>`<button type="button" class="secondary" data-quick-status="${s}">${s}</button>`).join('')}</div><a class="secondary" data-open-rehearsal="${esc(p.id)}" href="rehearsals.html?v=20261208-final-review&detail=${encodeURIComponent(p.id)}">詳細を見る</a></div>`:''}<p class="save-feedback" role="status"></p>`;
+   panel.innerHTML=`<h2>次回の稽古</h2><div data-next-plan></div>${p&&expandedAttendance?attendanceSlot('rehearsal',p)+`<div class="event-actions"><a class="secondary" data-open-rehearsal="${esc(p.id)}" href="rehearsals.html?v=20261208-final-review&detail=${encodeURIComponent(p.id)}">詳細を見る</a></div>`:p?`<div class="quick-attendance"><p>自分の回答${self?'（'+esc(self)+'）':''}：<strong></strong></p><p class="sync-warning" hidden>出欠を更新できませんでした。</p><div class="rsvp-buttons">${['出席','欠席','未定'].map(s=>`<button type="button" class="secondary" data-quick-status="${s}">${s}</button>`).join('')}</div><a class="secondary" data-open-rehearsal="${esc(p.id)}" href="rehearsals.html?v=20261208-final-review&detail=${encodeURIComponent(p.id)}">詳細を見る</a></div>`:''}<p class="save-feedback" role="status"></p>`;
   }
   if(featuredId!==p?.id){
    featuredId=p?.id;
@@ -56,15 +55,13 @@ export function mountMemberHome(){
   panel.querySelector('.save-feedback').textContent=save?.message||(activeResponse.message||error);
   const detail=panel.querySelector('[data-open-rehearsal]');
   if(detail)detail.onclick=event=>{event.preventDefault();window.dispatchEvent(new CustomEvent('rehearsal-detail',{detail:{id:p.id}}))};
-  const picker=panel.querySelector('#quick-person');
-  if(picker)picker.onchange=event=>{try{localStorage.setItem('yuitei.attendance.person',event.target.value);window.dispatchEvent(new Event('member-person-changed'));render()}catch{error='名前を記憶できませんでした。ブラウザの保存設定を確認してください。';render()}};
   for(const b of panel.querySelectorAll('[data-quick-status]'))b.onclick=async()=>{
    if(!panel.contains(b)||activeResponse.busy||!canAnswer||!p||cloud.attendanceFeedback?.(p.id)?.phase==='pending')return;
    if(p.date<japanDate()){render();return}
    const status=b.dataset.quickStatus,version=generation;activeResponse.busy=true;activeResponse.message='保存しています…';render();
    try{if(cloud.state.configured){await cloud.respondAttendance(p.id,status);if(version!==generation)return;if(!cloud.attendanceFeedback&&watching===p.id){answers[p.id]={...answers[p.id],[self]:status};answerState='ready'}}
-    else{const stored=JSON.parse(localStorage.getItem('yuitei.rehearsals.v1')||'null');if(!stored||!Array.isArray(stored.items)||!stored.items.every(validRehearsal)||!stored.items.some(r=>r.id===p.id&&!r.archivedAt)||!stored.attendance||!Object.values(stored.attendance).every(validAttendance))throw Error('予定が変更されています。再読み込みしてから回答してください。');stored.attendance[p.id]={...stored.attendance[p.id],[self]:status};localStorage.setItem('yuitei.rehearsals.v1',JSON.stringify(stored));answers=stored.attendance;window.dispatchEvent(new Event('schedule-data-changed'))}
-    activeResponse.message=status+'で登録しました。'+(cloud.state.configured?'':'この端末に保存しました。');
+    else throw Error('共通保存に接続できないため保存できません。');
+    activeResponse.message=status+'で登録しました。';
    }catch(ex){if(version!==generation)return;activeResponse.message='保存できませんでした。'+ex.message+' 回答を選び直してお試しください。'}finally{if(version===generation){activeResponse.busy=false;render()}}
   };
  }
@@ -87,15 +84,8 @@ export function mountMemberHome(){
   stopSchedule?.();stopSchedule=null;stopAnswer?.();stopAnswer=null;
   watching='';answerState='loading';practices=[];answers={};names=[];
   loadedPractices=false;response={};error='';scheduleError=false;
-  if(!s.configured){
-   local();
-   try{
-    const roster=await loadLegacyRoster();
-    if(version!==generation)return;
-    names=roster;render();
-   }catch{if(version===generation){error='会員名を読み込めません。再読み込みしてください。';render()}}
-   return;
-  }
+  if(!s.configured){panel.hidden=true;return}
+  panel.hidden=false;
   if(s.stageName)names=[s.stageName];
   render();
   if(!s.role)return;
@@ -123,5 +113,5 @@ export function mountMemberHome(){
   if(save?.phase==='saved'&&cloud.state.provider==='apps-script'&&watching===id){delete answers[id];answerState='loading'}
   if(watching===id)render();
  });
- window.addEventListener('schedule-data-changed',()=>{if(!cloud.state.configured)local()});window.addEventListener('member-person-changed',()=>render());
+ window.addEventListener('member-person-changed',()=>render());
 }

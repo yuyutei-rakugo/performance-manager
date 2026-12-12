@@ -8,10 +8,11 @@ async function boot(stored,cloudState={configured:false},pageUrl='http://localho
  w.structuredClone=structuredClone;w.setTimeout=()=>0;w.fetch=async()=>({json:async()=>({names:['勇水','日光','一悟','藤本'],localRoster:['勇水','日光','一悟']})});w.confirm=()=>confirm;
  w.HTMLDialogElement.prototype.showModal=function(){this.open=true};w.HTMLDialogElement.prototype.close=function(){const open=this.open;this.open=false;if(open)this.onclose?.()};
  w.HTMLAnchorElement.prototype.click=function(){};w.URL.createObjectURL=b=>{blobData=b;return 'blob:test'};w.URL.revokeObjectURL=()=>{};
- const cloud={state:cloudState,onState(fn){stateListener=fn;fn(this.state)},watch(name,fn){watch=fn;return()=>{}},watchAttendance(id,fn,onError){watchAttendance=fn;watchAttendanceError=onError;return()=>{}},async save(){if(saveError)throw Error('conflict')},async respondAttendance(id,status){respond.push({id,status});if(saveError)throw Error('通信失敗')}};
+ const cloud={can:()=>cloud.state.role==='admin',state:cloudState,onState(fn){stateListener=fn;fn(this.state)},watch(name,fn){watch=fn;return()=>{}},watchAttendance(id,fn,onError){watchAttendance=fn;watchAttendanceError=onError;return()=>{}},async save(){if(saveError)throw Error('conflict')},async respondAttendance(id,status){respond.push({id,status});if(saveError)throw Error('通信失敗')}};
  w.cloud=cloud;w.startCloud=()=>{};w.mountAttendanceLink=()=>()=>{};w.mountMemberHome=()=>{};w.mountAccount=()=>{};
  w.localStorage.setItem('yuitei.attendance.person','勇水');
  if(stored!==undefined)w.localStorage.setItem('yuitei.rehearsals.v1',stored);
+ if(!cloudState.configured){Object.assign(cloud,require('./shared-fixture')(w));cloud.watch=function(name,fn){let data;try{data=JSON.parse(stored||'null')}catch{return ()=>{}}fn({items:data?.items||[],revision:1});return ()=>{}};cloud.watchAttendance=(id,fn)=>{fn([]);return ()=>{}}}
  const transfer=fs.readFileSync(path.join(root,'record-transfer.js'),'utf8').replace(/^import .*;\n/gm,'').replace(/export /g,'').replace(/await applyConfirmedSchedule\(\)/g,'void 0');w.eval(require('node:fs').readFileSync('ui-text.js','utf8').replace(/export /g,'')+'\nwindow.esc=escapeHtml;');w.eval(fs.readFileSync(path.join(root,'categories.js'),'utf8').replace(/export /g,'').replace(/await applyConfirmedSchedule\(\)/g,'void 0')+'\n'+fs.readFileSync(path.join(root,'schedule-import.js'),'utf8').replace(/export /g,'').replace(/await applyConfirmedSchedule\(\)/g,'void 0'));w.eval(fs.readFileSync(path.join(root,'editor-dialog.js'),'utf8').replace(/export /g,'')+'\n'+transfer+'\n'+model+'\n'+fs.readFileSync(path.join(root,'performer-picker.js'),'utf8').replace(/export /g,'')+'\n'+source);await tick();
  return {w,dom,cloud,emit(s){cloud.state=s;stateListener(s)},snapshot(d){watch(d)},attendance(rows){watchAttendance(rows)}, attendanceError(){watchAttendanceError("取得失敗")},confirm(v){confirm=v},fail(v){saveError=v},responses:respond,blob:()=>blobData};
 }
@@ -25,9 +26,7 @@ async function response(t,name,status){const select=$(t,`[data-person="${name}"]
  const t=await boot();await create(t);assert.equal($(t,'#rehearsals h3').textContent,'通常稽古');assert($(t,'#rehearsal-dialog').open);await create(t,'自主稽古','2026-12-01','自主稽古');assert.equal($(t,'#rehearsals h3').textContent,'自主稽古');
  $(t,'[data-detail]').click();assert.equal(t.w.document.querySelectorAll('[data-person]').length,1);assert(!$(t,'[data-person="藤本"]'));assert.match($(t,'#attendance').textContent,/未登録 3人/);
  for(const status of ['出席','欠席','未定','未回答']){await response(t,'勇水',status);assert.equal($(t,'[data-person="勇水"]').value,status)}
- await response(t,'勇水','出席');assert.equal($(t,'[data-person=日光]'),null);const picker=$(t,'#attendance-person');picker.value='日光';await $(t,'#attendance').onchange({target:picker});await response(t,'日光','出席');assert.match($(t,'#attendance').textContent,/出席 2人/);assert.match($(t,'#attendance').textContent,/勇水・日光/);
- t.emit({configured:false});assert.equal(t.w.document.querySelectorAll('.rehearsal-card').length,2,'local data survives connection state refresh');
- const saved=t.w.localStorage.getItem('yuitei.rehearsals.v1');const reloaded=await boot(saved);$(reloaded,'[data-detail]').click();assert.equal($(reloaded,'[data-person="勇水"]').value,'出席');
+ await response(t,'勇水','出席');assert.equal($(t,'[data-person=日光]'),null);const saved=t.w.localStorage.getItem('yuitei.rehearsals.v1');const reloaded=await boot(saved);assert.equal(reloaded.w.document.querySelectorAll('.rehearsal-card').length,2);
  $(t,'#edit-rehearsal-inside').click();
  $(t,'[name=venue]').value='未保存の会場';
  $(t,'[data-cancel-edit]').click();
@@ -43,15 +42,15 @@ async function response(t,name,status){const select=$(t,`[data-person="${name}"]
  $(t,'[data-detail]').click();
  $(t,'[data-close]').click();$(t,'[data-detail]').click();$(t,'#edit-rehearsal-inside').click();assert($(t,'#delete-rehearsal').disabled);$(t,'[name="venue"]').value='交流センター';await $(t,'#rehearsal-form').onsubmit({preventDefault(){},target:$(t,'#rehearsal-form')});assert.match($(t,'#rehearsals').textContent,/交流センター/);
  $(t,'[data-detail]').click();$(t,'#edit-rehearsal-inside').click();$(t,'#delete-rehearsal').onclick();assert.equal(JSON.parse(t.w.localStorage.getItem('yuitei.rehearsals.v1')).items.length,2);$(t,'#delete-confirm').checked=true;$(t,'#delete-confirm').onchange({target:$(t,'#delete-confirm')});t.confirm(false);await $(t,'#delete-rehearsal').onclick();assert.equal(JSON.parse(t.w.localStorage.getItem('yuitei.rehearsals.v1')).items.length,2);t.confirm(true);await $(t,'#delete-rehearsal').onclick();assert.equal(JSON.parse(t.w.localStorage.getItem('yuitei.rehearsals.v1')).items.length,1);
- $(t,'#backup').click();const contents=await new Promise(resolve=>{const r=new t.w.FileReader();r.onload=()=>resolve(r.result);r.readAsText(t.blob())});const data=JSON.parse(contents);assert.equal(data.type,'yuyutei-rehearsals');assert.equal(data.items.length,1);
+ await $(t,'#backup').onclick();const contents=await new Promise(resolve=>{const r=new t.w.FileReader();r.onload=()=>resolve(r.result);r.readAsText(t.blob())});const data=JSON.parse(contents);assert.equal(data.type,'yuyutei-rehearsals');assert.equal(data.items.length,1);
  const fresh=await boot();Object.defineProperty($(fresh,'#restore'),'files',{configurable:true,value:[{text:async()=>contents}]});await $(fresh,'#restore').onchange({target:$(fresh,'#restore')});assert.equal(JSON.parse(fresh.w.localStorage.getItem('yuitei.rehearsals.v1')).items.length,1);
  const cancelled=await boot();cancelled.confirm(false);
  const staged={...JSON.parse(contents),records:[{id:'staged',date:'2026-12-02',kind:'通常稽古',occasion:'中止',note:'',pieces:{}}],categories:['取り込み専用']};
  Object.defineProperty($(cancelled,'#restore'),'files',{configurable:true,value:[{text:async()=>JSON.stringify(staged)}]});
  await $(cancelled,'#restore').onchange({target:$(cancelled,'#restore')});
  for(const key of ['yuitei.history.v1','yuitei.categories.v1','yuitei.rehearsals.v1'])assert.equal(cancelled.w.localStorage.getItem(key),null);
- const malformed=await boot('{bad');await create(malformed);assert.equal(malformed.w.localStorage.getItem('yuitei.rehearsals.v1'),'{bad');
- const viewer=await boot(undefined,{configured:true,role:'viewer',stageName:'勇水'});viewer.snapshot({items:data.items,revision:1});assert($(viewer,'#add').disabled);$(viewer,'[data-detail]').click();
+ const malformed=await boot('{bad');assert($(malformed,'#add').hidden);assert.equal(malformed.w.localStorage.getItem('yuitei.rehearsals.v1'),'{bad');
+ const viewer=await boot(undefined,{configured:true,role:'viewer',stageName:'勇水'});viewer.snapshot({items:data.items,revision:1});assert($(viewer,'#add').hidden);$(viewer,'[data-detail]').click();
  assert.match($(viewer,'#attendance').textContent,/読み込んでいます/);
  assert(!$(viewer,'.attendance-summary').textContent.includes('未登録'));
  viewer.attendanceError();

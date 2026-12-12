@@ -1,5 +1,5 @@
 import {escapeHtml} from './ui-text.js?v=20261208-final-review';
-import {cloud} from './cloud.js?v=20261212-layout';
+import {cloud} from './cloud.js?v=20261212-design';
 
 const captions={date:'利用日',venue:'施設名',room:'部屋',start:'予約開始',end:'予約終了',issued:'発行日'};
 const request=(action,data={})=>cloud.reservation(action,data);
@@ -132,7 +132,7 @@ export function openReservationDocuments(){
  dialog.showModal();
  const onUnload=event=>{if(busy||draft.childElementCount){event.preventDefault();event.returnValue=''}};
  window.addEventListener('beforeunload',onUnload);
- const stop=cloud.onState(state=>{if(!state.role||state.user?.uid!==account)dialog.close()});
+ const stop=cloud.onState(state=>{if(!cloud.can('edit')||state.user?.uid!==account)dialog.close()});
  dialog.addEventListener('close',()=>{stop();window.removeEventListener('beforeunload',onUnload);dialog.remove()},{once:true});
  async function refresh(){
   if(busy||draft.childElementCount)return;

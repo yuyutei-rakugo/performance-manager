@@ -169,9 +169,8 @@ export function saveRecovery(kind,scope,restore,canRestore){
  };
 }
 
-export function recoveryScope(state){
- if(state.ready===false)return null;
- return state.configured?(state.user?.uid&&['admin','editor'].includes(state.role)?'member:'+state.user.uid:null):'device';
+export function recoveryScope(account){
+ return account.can('edit')&&account.state.user?.uid?'member:'+account.state.user.uid:null;
 }
 
 export function recoveredEditState(form,recovery,current){

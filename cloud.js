@@ -1,7 +1,7 @@
-import {loadCloudConfig} from './schedule-bootstrap.js?v=20261208-final-review';
+import {loadCloudConfig} from './schedule-bootstrap.js?v=20261212-design';
 // Configuration is enabled only after the Firebase project and access rules are ready.
 const listeners = new Set();
-const state = {ready:false, configured:false, connectionIssue:null, user:null, role:null,stageName:null, message:'共通保存は設定準備中です。現在はこの端末に保存します。'};
+const state = {ready:false, configured:false, connectionIssue:null, user:null, role:null,stageName:null, message:'共通保存への接続を確認しています。'};
 let api, auth, db, userWatch, roleWatch, pinClient;
 const watchers = new Set();
 const attendanceFeedback=new Map();
@@ -12,18 +12,35 @@ function publishAttendance(id,status,phase,message){
  window.dispatchEvent(new CustomEvent('attendance-save-state',{detail:{id}}));
  return feedback;
 }
+// Authorization and display mode are independent. The server rechecks every write.
+function can(operation,account=state){
+ if(!account.ready||!account.configured||!account.user||account.connectionIssue)return false;
+ if(operation==='admin')return account.role==='admin';
+ if(operation==='edit')return ['admin','editor'].includes(account.role);
+ if(operation==='editing')return can('edit',account)&&!document.body.classList.contains('standard-view');
+ return false;
+}
 const emit=()=>{
+ let warning=document.getElementById('connection-warning');
+ if(!warning&&state.ready&&(!state.configured||state.connectionIssue)){
+  warning=document.createElement('p');warning.id='connection-warning';warning.className='sync-warning';warning.setAttribute('role','alert');
+  document.querySelector('main')?.prepend(warning);
+ }
+ if(warning){warning.hidden=!!state.configured&&!state.connectionIssue;warning.textContent='共通保存に接続できないため保存できません。設定と通信をご確認ください。'}
  const identity=JSON.stringify([state.user?.uid,state.stageName]);
  if(identity!==attendanceIdentity){attendanceIdentity=identity;attendanceFeedback.clear()}
- document.body?.classList.toggle('member-view',!state.ready||(state.configured&&!['admin','editor'].includes(state.role)));listeners.forEach(fn=>fn({...state}));window.dispatchEvent(new CustomEvent('cloud-state',{detail:{...state}}));};
+ document.body?.classList.toggle('member-view',!can('edit'));listeners.forEach(fn=>fn({...state}));window.dispatchEvent(new CustomEvent('cloud-state',{detail:{...state,canEdit:can('edit'),administrator:can('admin')}}));};
 const errorMessage=e=>e?.code==='permission-denied'?'閲覧・編集の権限がありません。管理者に確認してください。':e?.message==='conflict'?'ほかの端末で更新されています。最新の内容を確認し、もう一度編集してください。':'通信または保存に失敗しました。接続を確認して再度お試しください。';
 export const cloud={
+ can,
  async reservation(action,data){
+  if(!can('editing'))throw Error('編集権限が必要です。');
   if(!pinClient||!state.role)throw Error('会員ログインが必要です。');
   try{return await pinClient.reservation(action,data)}
   catch(error){if(/この操作は利用できません/.test(error.message))throw Error('予約書類には共通保存の更新が必要です。');throw error}
  },
  async flyer(action,data){
+  if(action!=='flyerRead'&&!can('editing'))throw Error('編集権限が必要です。');
   if(!pinClient||!state.role)throw Error('会員ログインが必要です。');
   try{return await pinClient.flyer(action,data)}
   catch(error){if(/この操作は利用できません/.test(error.message))throw Error('掲示先を利用するには共通保存の更新が必要です。');throw error}
@@ -56,7 +73,7 @@ export const cloud={
  },
  attendanceFeedback(id){return attendanceFeedback.get(id)},
  async proxyAttendance(id,name,status){
-  if(!pinClient||state.role!=='admin'||!state.attendanceProxy)throw Error('管理者のみ操作できます。');
+  if(!pinClient||!can('edit')||!state.attendanceProxy)throw Error('編集者または管理者のみ操作できます。');
   return pinClient.proxyAttendance(id,name,status);
  },
  async respondAttendance(id,status){
@@ -75,23 +92,26 @@ export const cloud={
    throw error;
   }
  },
- async save(name,payload,revision){if(pinClient)return pinClient.save(name,payload,revision);
-  if(!['admin','editor'].includes(state.role))throw Error('編集を許可された会員のみ保存できます。');
+ async save(name,payload,revision){
+  if(!can(payload.dataManagement?'admin':'edit'))throw Error('保存権限がありません。');
+  if(pinClient)return pinClient.save(name,payload,revision);
+  if(!can('edit'))throw Error('編集を許可された会員のみ保存できます。');
   try{return await api.runTransaction(db,async tx=>{
    const ref=api.doc(db,'shared',name),snap=await tx.get(ref),actual=snap.exists()?snap.data().revision:0;
    if(actual!==revision)throw Error('conflict');
-   const next={...payload,revision:actual+1,updatedBy:auth.currentUser.uid,updatedAt:api.serverTimestamp()};tx.set(ref,next);return actual+1;
+   const {dataManagement,...fields}=payload;
+   const next={...fields,revision:actual+1,updatedBy:auth.currentUser.uid,updatedAt:api.serverTimestamp()};tx.set(ref,next);return actual+1;
   })}catch(e){throw Error(errorMessage(e))}
  }
 };
 export async function startCloud(){
  try{
   const config=await loadCloudConfig();
-  if(!config.enabled){state.ready=true;emit();return}
+  if(!config.enabled){state.ready=true;state.connectionIssue='configuration';state.message='共通保存が未設定のため保存できません。';emit();return}
   state.configured=true;state.provider=config.provider||'firebase';state.message='ログイン状態を確認しています。';emit();
   if(config.provider==='apps-script'){if(!/^https:\/\/script\.google\.com\/macros\/s\/[^/]+\/exec$/.test(config.endpoint||'')){
    state.connectionIssue='configuration';state.ready=true;state.message='共通保存の接続先設定を確認してください。';emit();return
-  }const {createPinClient}=await import('./pin-cloud.js?v=20261212-event');pinClient=createPinClient(config.endpoint,state,emit);await pinClient.start({recordUsage:true});return}
+  }const {createPinClient}=await import('./pin-cloud.js?v=20261212-design');pinClient=createPinClient(config.endpoint,state,emit);await pinClient.start({recordUsage:true});return}
   const base='https://www.gstatic.com/firebasejs/12.6.0/';
   const [app,authApi,store]=await Promise.all([import(base+'firebase-app.js'),import(base+'firebase-auth.js'),import(base+'firebase-firestore.js')]);
   api={...authApi,...store};const firebase=app.initializeApp(config.firebase);auth=api.getAuth(firebase);db=api.getFirestore(firebase);
@@ -147,14 +167,14 @@ export function mountAccount(){
  if(dataButton){
   dataButton.className='secondary';dataButton.hidden=true;
   menu.querySelector('.settings-actions').prepend(dataButton);
-  dataButton.addEventListener('click',()=>{if(!cloud.state.configured||cloud.state.role==='admin')menu.close()},true);
+  dataButton.addEventListener('click',()=>{if(can('admin'))menu.close()},true);
  }
  const title=menu.querySelector('h2'),status=menu.querySelector('#cloud-status');
  const pinTools=menu.querySelector('#settings-pin'),pinForm=pinTools.querySelector('form'),pinMessage=pinForm.querySelector('p');
  const logout=menu.querySelector('#cloud-logout'),admin=menu.querySelector('#settings-admin');
  menu.querySelector('[data-settings-close]').onclick=()=>menu.close();
  let loadPush,loadReminders,showReminders;
- const reminderAccount=()=>cloud.state.ready&&cloud.state.role==='admin'&&cloud.state.provider==='apps-script'&&
+ const reminderAccount=()=>can('admin')&&cloud.state.provider==='apps-script'&&
   cloud.state.attendanceReminderRevision===1?cloud.state.user?.uid:null;
  settings.onclick=()=>{
   menu.showModal();
@@ -266,9 +286,9 @@ export function mountAccount(){
    usageRows.append(details);
  });
  cloud.onState(s=>{
-  const administrator=s.role==='admin';
-  title.textContent=administrator&&!document.body.classList.contains('standard-view')?'管理者設定':'設定';
-  if(dataButton)dataButton.hidden=!s.ready||s.configured&&!administrator;
+  const administrator=can('admin',s);
+  title.textContent='設定';
+  if(dataButton)dataButton.hidden=!administrator;
   admin.hidden=!s.ready||!administrator;
   const reportAccount=s.ready&&administrator&&s.provider==='apps-script'?s.user?.uid:null;
   showReport(reportAccount);
@@ -291,6 +311,10 @@ export function mountAccount(){
   if(!cloud.state.user&&/[?&]attendance=/.test(location.search)){
    if(!loginRequested){loginRequested=true;showPinLogin()}
    return;
+  }
+  if(hash==='#data'&&can('admin')){
+   history.replaceState(history.state,'',location.pathname+location.search);
+   dataButton?.click();return;
   }
   if(hash==='#settings'){
    history.replaceState(history.state,'',location.pathname+location.search);

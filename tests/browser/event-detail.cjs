@@ -62,6 +62,7 @@ const plan={id:'event-test',title:'冬の落語会',date:'2026-12-20',time:'14:0
    if(role!=='viewer'){
     if(role==='admin')await shot('normal');
     await mode.click();
+    if(role==='editor')await shot('editor');
     assert(await dialog.locator('[data-edit]').isVisible());
     await mode.click();assert(!await dialog.locator('[data-edit]').isVisible());await mode.click();
    }
@@ -86,6 +87,7 @@ const plan={id:'event-test',title:'冬の落語会',date:'2026-12-20',time:'14:0
     event.date='2026-12-12';await go();await dialog.getByText('本日開催').waitFor();
     await dialog.locator('.event-meal').waitFor();await shot('today');
     event.date='2026-12-11';event.meal.state='none';event.performers=[];await go();
+    if(role!=='viewer')await mode.click();
     assert.equal(await dialog.locator('#event-program,notebook-attendance,#audience-form').count(),0);
    }else{
     if(role==='admin')await shot('admin');
@@ -100,6 +102,7 @@ const plan={id:'event-test',title:'冬の落語会',date:'2026-12-20',time:'14:0
     assert.equal(await dialog.locator('notebook-attendance').count(),0);
     event.date='2026-12-12';await go();assert.equal(await dialog.locator('#audience-form').count(),0);
     event.date='2026-12-11';await go();
+    await mode.click();
     await dialog.getByLabel('来場者数（人）').fill('0');
     await dialog.getByLabel('一言メモ').fill('雨天');
     await dialog.getByText('記録を保存',{exact:true}).click();

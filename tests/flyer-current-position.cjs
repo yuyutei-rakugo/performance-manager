@@ -28,7 +28,7 @@ button.onclick();request.success(position);
 assert.deepEqual(layers.map(x=>x.radius),[42,9]);
 assert.equal(layers[1].fillColor,'#2e86de');
 button.onclick();
-assert.equal(attempts,3);
+assert.equal(attempts,4);
 close();
 open();request.success(position);
 assert.deepEqual(moves.at(-1),[35.74,140.82,true]);

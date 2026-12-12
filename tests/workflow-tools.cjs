@@ -5,7 +5,7 @@ const tick=()=>new Promise(r=>setImmediate(r));
  const w=new JSDOM(fs.readFileSync('index.html','utf8'),{url:'https://example.test/',runScripts:'outside-only'}).window;
  w.structuredClone=structuredClone;w.confirm=()=>true;w.setTimeout=()=>0;
  w.mountAttendanceLink=()=>()=>{};w.mountMemberHome=w.mountAccount=w.startCloud=()=>{};
- w.cloud={state:{configured:false,ready:true},onState(fn){fn(this.state)}};
+ w.cloud=require('./shared-fixture')(w);
  w.HTMLDialogElement.prototype.showModal=function(){this.open=true};w.HTMLDialogElement.prototype.close=function(){this.open=false};
  const source={id:'tool-fixture',title:'定期落語会',kind:'定期落語会',date:'2099-01-01',time:'14:00',venue:'和室',memo:'管理用',performers:[],checklist:[{label:'会場予約',done:true,assignees:['勇水'],dueDate:'2098-12-01'},{label:'広報申込み',done:false,excluded:true,assignees:['勇水'],dueDate:''},{label:'番組表',done:false,assignees:['勇水'],dueDate:''}]};
  w.localStorage.setItem('yuitei.events.v1',JSON.stringify([source]));w.fetch=async()=>({ok:true,json:async()=>({names:['勇水','ぐう'],records:[]})});

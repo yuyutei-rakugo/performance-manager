@@ -71,7 +71,7 @@ async function main(){
           case 'flyerResolveGoogleLink':
             return request.url.endsWith('/example')?ok({name:'',address:''}):ok({name:'石毛呉服店',address:'千葉県銚子市飯沼町1-25'});
           case 'flyerSave':{
-            assert(['admin','viewer'].includes(role),'authenticated members can save flyer records');
+            assert(['admin','editor'].includes(role));
             assert.equal(request.eventId,docs.events.items[0].id);
             if(failFlyer){failFlyer=false;return answer({ok:false,error:'模擬掲示先保存失敗'})}
             if(request.id){
@@ -84,7 +84,7 @@ async function main(){
           }
           case 'reservationList':return ok({documents:reservationRows,schedules:[],canReview:false});
           case 'reservationAdd':{
-            assert.equal(role,'viewer');assert(request.photo.startsWith('/9j/'));
+            assert.equal(role,'editor');assert(request.photo.startsWith('/9j/'));
             if(failReservation){failReservation=false;return answer({ok:false,error:'模擬写真保存失敗'})}
             reservationRows.push({id:'test-photo',fields:request.fields,status:'確認待ち',reasons:['候補なし']});
             return ok({documents:reservationRows,schedules:[],canReview:false});
@@ -199,6 +199,7 @@ async function main(){
     await page.locator('#event-dialog .progress').getByText('対象外 1件',{exact:true}).waitFor();
     await page.locator('#event-dialog [data-dismiss]').click();
     await page.goto(new URL('rehearsals.html',base).href);
+    await page.locator('body > nav [data-management-mode]').click();
     await page.locator('#add').click();
     const rehearsal=page.locator('#rehearsal-form');
     await rehearsal.locator('[name=title]').selectOption('その他');
@@ -249,7 +250,7 @@ async function main(){
     let releaseRead;
     delayedHistory=new Promise(resolve=>{releaseRead=resolve});
     await page.goto(new URL('history.html',base).href);
-    await page.locator('#history-edit-status').getByText('共通の記録を読み込んでいます…').waitFor();
+    await page.locator('#history-edit-status').getByText('共通の記録を読み込んでいます…').waitFor({state:'attached'});
     assert(await page.locator('#history-add').isDisabled());
     delayedHistory=null;
     releaseRead();
@@ -258,13 +259,13 @@ async function main(){
     await historyRow.waitFor();
     assert.equal(await historyRow.locator('[data-record-edit]').count(),0);
     const readingHeight=(await historyRow.boundingBox()).height;
-    await page.getByRole('button',{name:'記録を編集する',exact:true}).click();
+    await page.locator('body > nav [data-management-mode]').click();
     assert((await historyRow.boundingBox()).height>readingHeight);
-    await page.getByRole('button',{name:'編集を終了',exact:true}).click();
+    await page.locator('body > nav [data-management-mode]').click();
     assert.equal(await historyRow.locator('[data-record-edit]').count(),0);
     assert.equal((await historyRow.boundingBox()).height,readingHeight);
 
-    await page.getByRole('button',{name:'記録を編集する',exact:true}).click();
+    await page.locator('body > nav [data-management-mode]').click();
     await page.locator('[data-record-edit=history-old]').click();
     const history=page.locator('.record-dialog[open] form');
     await history.getByRole('button',{name:'＋ 区分を追加'}).click();
@@ -317,6 +318,7 @@ async function main(){
     }
 
     await page.goto(base.href);
+    await page.locator('body > nav [data-management-mode]').click();
     await page.locator('[data-event]').click();
     await page.locator('[data-edit]').click();
     await form.locator('[name=piece]').fill('番組表の復元');
@@ -324,6 +326,7 @@ async function main(){
     await page.locator('#event-dialog').getByText('番組表の復元').waitFor();
 
     await page.goto(new URL('rehearsals.html',base).href);
+    await page.locator('body > nav [data-management-mode]').click();
     await page.locator('[data-detail], [data-open-rehearsal]').first().click();
     await page.locator('#edit-rehearsal-inside').click();
     await rehearsal.locator('[name=venue]').fill('稽古の復元');
@@ -340,6 +343,7 @@ async function main(){
     let warned=false;
     page.once('dialog',async message=>{warned=message.type()==='beforeunload';await message.accept()});
     await page.reload();
+    await page.locator('body > nav [data-management-mode]').click();
     interrupted.release('fail');
     assert(warned);
     const uncertain=page.locator('.save-recovery').filter({hasText:/保存結果を確認できませんでした|Failed to fetch/});
@@ -355,6 +359,7 @@ async function main(){
     await rehearsal.locator('button.primary').click();await committed.sent;
     page.once('dialog',message=>message.accept());
     await page.reload();
+    await page.locator('body > nav [data-management-mode]').click();
     committed.release();
     await uncertain.getByRole('button',{name:'入力を復元する'}).click();
     await rehearsal.getByText(/保存先の内容が変わっています/).waitFor();
@@ -362,7 +367,7 @@ async function main(){
     assert.equal(docs.rehearsals.items[0].notes,'応答が届く前に確定した更新');
 
     await page.goto(new URL('history.html',base).href);
-    await page.getByRole('button',{name:'記録を編集する',exact:true}).click();
+    await page.locator('body > nav [data-management-mode]').click();
     await page.locator('[data-record-edit=history-old]').click();
     await history.locator('[name=note]').fill('記録の復元');
     await failAfterClose('history',history,history.locator('[data-cancel]'),'[name=note]','記録の復元');
@@ -377,6 +382,14 @@ async function main(){
     assert(!await viewer.locator('#new-event').isVisible());
     assert.equal(await viewer.locator('#event-dialog [data-done],#event-dialog input[type=checkbox]').count(),0);
     assert(await viewer.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+    assert(!await viewer.locator('[data-add-flyer]').isVisible());
+    assert(!await viewer.locator('.reservation-launch').isVisible());
+    await viewer.locator('[data-flyers]').click();
+    await viewer.locator('.flyer-tools summary').click();
+    assert(await viewer.locator('[data-refresh]').isVisible());
+    await viewer.locator('[data-updated]').filter({hasText:'最終取得'}).waitFor();
+    assert(!await viewer.locator('[data-add]').isVisible());
+    assert(!await viewer.locator('[data-carry]').isVisible());
     const rehearsalId=docs.rehearsals.items[0].id;
     attendance.set(rehearsalId,[{stageName:'別の会員',status:'出席'}]);
     await viewer.goto(new URL('rehearsals.html',base).href);
@@ -393,6 +406,7 @@ async function main(){
     assert.equal(await viewer.locator('#attendance [data-person]').count(),1);
     const recordsBeforeDelete=structuredClone(docs.history);
     await page.goto(new URL('rehearsals.html',base).href);
+    await page.locator('body > nav [data-management-mode]').click();
     await page.locator('[data-detail], [data-open-rehearsal]').first().click();
     await page.locator('#edit-rehearsal-inside').click();
     await page.getByText('この稽古を削除する').click();
@@ -412,6 +426,7 @@ async function main(){
     attendance.set(todayPractice.id,[{stageName:'試験会員',status:'出席'}]);
     await page.clock.setFixedTime(new Date('2026-11-21T08:01:00Z'));
     await page.goto(new URL('rehearsals.html',base).href);
+    await page.locator('body > nav [data-management-mode]').click();
     await page.locator('.member-home').getByText('今日の稽古').waitFor();
     await page.locator('[data-open-rehearsal]').click();
     const durations=page.locator('.practice-table td.duration-value');
@@ -528,7 +543,7 @@ async function main(){
     const editorPage=await session('editor');
     await editorPage.goto(new URL('history.html',base).href);
     await editorPage.locator('body > nav [data-management-mode]').click();
-    await editorPage.getByRole('button',{name:'記録を編集する',exact:true}).click();
+
     await editorPage.locator('[data-record-edit=history-old]').waitFor();
 
     const checklistViewer=await session('viewer');
@@ -546,11 +561,12 @@ async function main(){
     docs.events.items[0].checklist=committedTasks;
     docs.events.revision++;
 
-    const invited=await session('viewer');
+    const invited=await session('editor');
     const invitation=new URL(base);
     invitation.searchParams.set('detail',docs.events.items[0].id);
     await invited.goto(invitation.href);
     await invited.locator('#event-dialog[open] #event-heading').getByText('翌日の公演').waitFor();
+    await invited.locator('#event-dialog [data-management-mode]').click();
 
     await invited.locator('[data-add-flyer]').click();
     const flyerPanel=invited.getByRole('dialog',{name:'チラシ配布・掲示',exact:true});
@@ -577,17 +593,17 @@ async function main(){
     assert.equal(await flyerForm.locator('[name=lat]').inputValue(),'35.5');
     assert.equal(await flyerForm.locator('[name=name]').inputValue(),'');
     await flyerForm.locator('[name=name]').fill('新施設');
-    await flyerForm.getByRole('button',{name:'この場所で登録'}).click();
+    await flyerForm.getByRole('button',{name:'この位置を使う'}).click();
     await invited.evaluate(()=>{
       Object.defineProperty(navigator,'geolocation',{configurable:true,value:{getCurrentPosition:(_,fail)=>fail({code:1})}});
     });
-    await flyerForm.getByRole('button',{name:'いまいる場所で登録'}).click();
+    await flyerForm.getByRole('button',{name:'現在地から登録'}).click();
     await flyerForm.getByText('現在地を取得できません。地図で指定できます。',{exact:true}).waitFor();
     assert.equal(await flyerForm.locator('[name=lat]').inputValue(),'35.5');
     await invited.evaluate(()=>{
       navigator.geolocation.getCurrentPosition=success=>success({coords:{latitude:35.8,longitude:140.8}});
     });
-    await flyerForm.getByRole('button',{name:'いまいる場所で登録'}).click();
+    await flyerForm.getByRole('button',{name:'現在地から登録'}).click();
     await flyerForm.locator('.flyer-inline-map .leaflet-currentPosition-pane canvas').waitFor();
     assert.equal(await flyerForm.locator('[name=lat]').inputValue(),'35.8');
     await invited.evaluate(()=>{delete navigator.geolocation});
@@ -606,6 +622,7 @@ async function main(){
     // Manual map opens immediately beside its sole button, not below all fallback fields.
     await flyerForm.locator('.flyer-place-fallback').evaluate(el=>el.open=true);
     assert(!await flyerForm.getByRole('button',{name:'地図上で位置を指定',exact:true}).isVisible());
+    await flyerForm.getByRole('button',{name:'Googleマップのリンクを貼る'}).click();
     const popupPromise=invited.context().waitForEvent('page');
     await flyerForm.getByRole('button',{name:'Googleマップで探す',exact:true}).click();
     const mapSearchPage=await popupPromise;await mapSearchPage.waitForLoadState();
@@ -767,9 +784,10 @@ async function main(){
     await invited.getByRole('button',{name:'変更を破棄して一覧に戻る',exact:true}).click();
     if(!await postalCard.locator('.flyer-row-details').isVisible())await postalCard.locator('.flyer-card-name').click();
     await postalCard.getByRole('button',{name:'メモ・詳細を編集',exact:true}).click();
-    assert(!await flyerForm.getByLabel('施設名',{exact:true}).isVisible());
+    assert(await flyerForm.getByLabel('施設名',{exact:true}).isVisible());
     const originalLocation=structuredClone(postal.location);
     await flyerForm.getByRole('radio',{name:'掲示済み',exact:true}).check();
+    await flyerForm.locator('.flyer-place-fallback').evaluate(el=>el.open=true);
     await flyerForm.getByLabel('自由メモ（任意）').fill('掲示しました');
     await flyerForm.getByRole('button',{name:'保存する',exact:true}).click();
     await flyerForm.waitFor({state:'hidden'});

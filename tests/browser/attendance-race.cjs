@@ -158,6 +158,7 @@ async function main(){
   await p.locator('.quick-attendance strong').getByText('欠席',{exact:true}).waitFor();
 
   await p.reload();
+    await p.locator('body > nav [data-management-mode]').click();
   await p.locator('.quick-attendance strong').getByText('欠席',{exact:true}).waitFor();
   const other=await session(names[0]);
   await other.p.locator('.quick-attendance strong').getByText('欠席',{exact:true}).waitFor();
@@ -208,7 +209,7 @@ async function main(){
   await p.locator('#rehearsal-dialog [data-dismiss]').click();
   await show(p);
   await p.locator('#practice-section tbody tr').getByText(/芝浜/).waitFor();
-  await p.reload();await show(p);
+  await p.reload();await p.locator('body > nav [data-management-mode]').click();await show(p);
   await p.locator('#practice-section tbody tr').getByText(/芝浜/).waitFor();
   await p.locator('#edit-practices').click();
   assert.equal(await editor.locator('[name=piece]').last().inputValue(),'芝浜');

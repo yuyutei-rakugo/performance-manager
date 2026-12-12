@@ -17,6 +17,7 @@ export function mountCategories(host,extra=()=>[]){
   dialog.addEventListener('cancel',event=>{event.preventDefault();cancel()});
   function draw(){
    box.replaceChildren();const heading=document.createElement('h2');heading.textContent='区分の整理';box.append(heading);
+   const note=document.createElement('p');note.textContent='区分の並び順はこの端末だけに反映されます。';box.append(note);
    const bar=document.createElement('div');bar.className='editor-bar';const actions=document.createElement('div');actions.className='form-actions';bar.append(actions);box.append(bar);
    const message=document.createElement('p');message.setAttribute('role','status');message.textContent=JSON.stringify(names)===original?'編集中':'未保存の変更があります。';bar.append(message);
    const save=document.createElement('button');save.type='button';save.className='primary';save.textContent='変更を保存する';actions.append(save);
