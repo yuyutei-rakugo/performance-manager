@@ -562,7 +562,7 @@ aside[aria-label="通知からの移動"]:not([hidden]) {
  [data-management-mode][aria-pressed=true]{background:#8e1c32;color:white;border-color:#8e1c32}
  dialog .dialog-head{position:static}
  dialog .editor-bar:not(.flyer-save-footer){top:53px}
- .standard-view :is(#data-open,#settings-admin,#push-report,#usage-report,.settings-dialog details:has([data-global]),.admin-panel,#new-event,#add,.manage-categories,[data-edit],.event-small-actions,#transfer-event,#unarchive-event,#audience-form,#history-edit-mode,#history-add,.edit-record,.record-edit-actions,#edit-rehearsal-inside,#duplicate-rehearsal,#copy-invite,#edit-practices,[data-manage],[data-proxy],[data-proxy-form],[data-restore-flyer],[data-flyer-migration],.save-recovery){display:none!important}
+ .standard-view :is(.reservation-launch,[data-add-flyer],.event-transfer,#new-event,#add,.manage-categories,[data-edit],.event-small-actions,#transfer-event,#unarchive-event,#audience-form,#history-add,.edit-record,.record-edit-actions,#edit-rehearsal-inside,#duplicate-rehearsal,#copy-invite,#edit-practices,[data-manage],[data-proxy],[data-proxy-form],[data-restore-flyer],[data-flyer-migration],.save-recovery){display:none!important}
  .standard-view #history-edit-status:not(.sync-warning){display:none}
  .record-filters>summary{padding:12px 0;cursor:pointer}
  .leaflet-tooltip.current-label{color:#134571;font-weight:700;padding:2px 5px}
@@ -642,4 +642,43 @@ aside[aria-label="通知からの移動"]:not([hidden]) {
  .dialog-body .check-row.task-summary{display:flex;flex-wrap:wrap;gap:8px}
  .dialog-body .task-summary>*{min-width:0;max-width:100%;overflow-wrap:anywhere}
  .dialog-body .task-summary small{flex-basis:100%}
+}
+
+@media screen{
+ body.has-modal>.return-bar{visibility:hidden}
+ body .return-bar,body .return-bar:has([data-management-mode][hidden]){
+  display:flex;align-items:center;gap:6px;background:#16324f;padding:6px 8px;min-height:48px
+ }
+ body .return-bar button,body dialog .return-bar button,
+ body .return-bar :is(#settings-open,[data-open-settings],[data-management-mode][aria-pressed=false]),
+ body>.return-bar button:first-child,body>.return-bar button:last-child{
+  flex:0 0 auto;width:auto;min-width:40px;min-height:36px;padding:5px 12px;
+  border:1px solid #ffffff90;border-radius:9px;background:#ffffff1f;color:white;font-size:14px;line-height:1.2
+ }
+ body .return-bar button[data-management-mode],body .return-bar:not(:has([data-management-mode]:not([hidden]))) :is(#settings-open,[data-open-settings]){flex:1}
+ body .return-bar button[data-management-mode][aria-pressed=true]{background:#b85450;border-color:#b85450}
+ body .return-bar [data-dismiss]{margin-left:auto}
+ body .return-bar.compact-bar{justify-content:space-between}
+ body :is(.primary,.event-actions .primary):not(:disabled){background-color:#b85450;border-color:#b85450}
+ body dialog .editor-bar:not(.flyer-save-footer),body .schedule-editor .editor-bar .form-actions{top:49px}
+ body .flyer-map{font-size:.78rem;font-weight:400;text-decoration:underline}
+ body .flyer-editor button.link-assist{display:block;margin:8px auto;font-size:.82rem;background:transparent;border:0;text-decoration:underline;color:#325e85}
+ .flyer-editor .flyer-location-buttons{grid-template-columns:1fr 1fr}
+ .flyer-editor .flyer-location-buttons button:last-child{grid-column:auto}
+ .flyer-editor .place-search-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:6px;margin:6px 0}
+ .flyer-editor .place-search-row select{min-width:0;width:100%}
+ .flyer-editor .place-search-row button{max-width:9em}
+ .standard-view .flyer-dialog :is([data-add],.flyer-quick,[data-add-from-search],[data-edit-flyer],[data-find-flyer],.flyer-actions:has([data-carry])){display:none!important}
+ .standard-view .record-edit-panel:has(#history-edit-result:empty){display:none}
+}
+.place-search-row{display:flex;align-items:end;gap:8px;flex-wrap:wrap}
+.place-search-row>div{flex:1;min-width:120px}
+.flyer-item a[aria-label*="Google"],button.link-assist{font-size:13px;background:none;color:#435d74;border:0;text-decoration:underline;padding:4px}
+@media screen and (max-width:480px){
+ body dialog .return-bar{gap:4px;padding-inline:4px;flex-wrap:wrap}
+ body dialog .return-bar button:not([hidden]){padding-inline:4px;font-size:13px;min-width:32px}
+}
+@media screen{
+ body dialog .return-bar button[data-dismiss]{color:white;background:#ffffff1f;border-color:#ffffff90}
+ body .return-bar button.secondary:hover{background:#ffffff35;color:white}
 }

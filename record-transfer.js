@@ -1,4 +1,4 @@
-import {cloud} from './cloud.js?v=20261212-layout';
+import {cloud} from './cloud.js?v=20261212-design';
 let legacyRoster;
 export function loadLegacyRoster({force=false}={}){
  if(force)legacyRoster=null;
@@ -22,18 +22,18 @@ export function loadLegacyRoster({force=false}={}){
 export const historyKey='yuitei.history.v1';
 export const validRecord=r=>r&&typeof r.id==='string'&&typeof r.date==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(r.date)&&typeof r.kind==='string'&&typeof r.occasion==='string'&&typeof r.note==='string'&&r.pieces&&typeof r.pieces==='object'&&!Array.isArray(r.pieces)&&Object.values(r.pieces).every(v=>typeof v==='string');
 export function readRecords(){const raw=JSON.parse(localStorage.getItem(historyKey)||'{"version":1,"items":[]}');if(raw.version!==1||!Array.isArray(raw.items)||!raw.items.every(validRecord))throw Error('保存済みの記録を読み込めません。上書きを停止しています。');return raw.items;}
-export function writeRecords(items){if(!Array.isArray(items)||items.length>500||!items.every(validRecord))throw Error('記録の形式を確認してください。');readRecords();localStorage.setItem(historyKey,JSON.stringify({version:1,items}));}
-export function mergedRecords(incoming){
+export function mergedRecords(incoming,existing=[]){
  if(!Array.isArray(incoming)||!incoming.every(validRecord))throw Error('記録の形式を確認してください。');
- const map=new Map(readRecords().map(record=>[record.id,record]));
+ const map=new Map(existing.map(record=>[record.id,record]));
  incoming.forEach(record=>map.set(record.id,record));
  if(map.size>500)throw Error('追加記録は500件までです。');
  return [...map.values()];
 }
-export function mergeRecords(incoming){
- const items=mergedRecords(incoming);
- localStorage.setItem(historyKey,JSON.stringify({version:1,items}));
- return items;
+export async function importRecords(incoming){
+ if(!cloud.can('admin'))throw Error('管理者のみ操作できます。');
+ const history=await cloud.readShared('history');
+ const items=mergedRecords(incoming,history?.items||[]);
+ await cloud.save('history',{items,dataManagement:true},history?.revision||0);
 }
 export function validPerformer(p){return p&&['name','stageName','piece'].every(k=>typeof p[k]==='string')&&p.stageName.trim()&&p.piece.trim()&&Number.isFinite(p.minutes)&&p.minutes>0&&p.minutes<=1440&&(p.type===undefined||['performance','break'].includes(p.type))&&(p.endTime===undefined||p.endTime===''||typeof p.endTime==='string'&&/^([01]\d|2[0-3]):[0-5]\d$/.test(p.endTime));}
 export function timeline(start,people){if(!start)return people.map(p=>({...p,begin:'時間未定',end:p.endTime||'時間未定'}));let total=(Number(start.slice(0,2))*60+Number(start.slice(3)))*60;const label=seconds=>{const days=Math.floor(seconds/86400);seconds%=86400;const hours=Math.floor(seconds/3600),minutes=Math.floor(seconds%3600/60),secs=seconds%60;return (days?'翌'+(days>1?days:'')+'日 ':'')+String(hours).padStart(2,'0')+':'+String(minutes).padStart(2,'0')+(secs?':'+String(secs).padStart(2,'0'):'')};return people.map(p=>{const begin=label(total),previous=total;total+=Math.round((Number(p.minutes)||0)*60);if(p.endTime){total=Math.floor(previous/86400)*86400+(Number(p.endTime.slice(0,2))*60+Number(p.endTime.slice(3)))*60;if(total<previous)total+=86400;}return {...p,begin,end:label(total)}});}
@@ -56,7 +56,6 @@ export function toRecord(type,source,names=[],responses={}){const pieces=Object.
 
  return {id:`transferred:${type}:${source.id}`,date:source.date,kind:type==='event'?(source.kind||'その他公演'):(source.title==='師匠稽古'?'師匠稽古':source.title==='自主稽古'?'自主稽古':source.title==='通常稽古'?'通常稽古':'その他'),occasion:type==='event'?source.title:rehearsalTitle(source),pieces,note:[`会場：${source.venue}`,`開始：${source.time||'時間未定'}`,source.memo||source.notes||'',...lines].filter(Boolean).join('\n'),sourceType:type,sourceId:source.id,sourceData:structuredClone(source),attendance:type==='rehearsal'?structuredClone(responses):{},transferredAt:new Date().toISOString()};
 }
-export async function transferRecord(record){if(!validRecord(record))throw Error('記録の形式を確認してください。');if(!cloud.state.configured){mergeRecords([record]);return}if(!['admin','editor'].includes(cloud.state.role))throw Error('記録を移すには編集権限が必要です。');let stop;const doc=await new Promise((resolve,reject)=>{stop=cloud.watch('history',resolve,reject)});stop?.();const items=doc?.items||[];if(!items.every(validRecord))throw Error('共通記録の形式を確認してください。');const map=new Map(items.map(r=>[r.id,r]));map.set(record.id,record);if(map.size>500)throw Error('記録は500件までです。');await cloud.save('history',{items:[...map.values()]},doc?.revision||0);}
 
 export function draftTask(label){return {label,done:false,excluded:false,assignees:[],dueDate:''}}
 
@@ -76,7 +75,7 @@ export async function copyScheduleInvite(type,source,report){
  const text=scheduleInvite(type,source);
  try{if(!navigator.clipboard?.writeText)throw Error();await navigator.clipboard.writeText(text);report('案内文をコピーしました。LINEに貼り付けて送ってください。')}
  catch{
-  const prompt=document.createElement('dialog');prompt.innerHTML='<div class="dialog-body"><h2>LINE案内文</h2><p>案内文を長押し、または全選択してコピーしてください。</p><textarea aria-label="LINE案内文" rows="10" readonly></textarea><button type="button">閉じる</button></div>';
+  const prompt=document.createElement('dialog');prompt.className='compact-confirm';prompt.innerHTML='<div class="dialog-body"><h2>LINE案内文</h2><p>案内文を長押し、または全選択してコピーしてください。</p><textarea aria-label="LINE案内文" rows="10" readonly></textarea><button type="button">閉じる</button></div>';
   prompt.querySelector('textarea').value=text;prompt.querySelector('button').onclick=()=>prompt.close();prompt.addEventListener('close',()=>prompt.remove(),{once:true});document.body.append(prompt);prompt.showModal();prompt.querySelector('textarea').select();
  }
 }

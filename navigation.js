@@ -1,6 +1,6 @@
 // Each modal and nested editor owns one same-document history entry.
 (()=>{
- const key='yuitei.management';
+ let modeLabel='';
  let owner='',active=false,depth=0,stack=[],moving=false;
  const toggle=()=>{
   if(!owner)return;
@@ -14,27 +14,23 @@
    d.querySelector('#audience-form').reset();
   }
   active=!active;
-  try{sessionStorage.setItem(key,active?owner:'')}catch{}
   apply();
+  window.dispatchEvent(new CustomEvent('notebook-mode',{detail:active}));
  };
  function apply(){
   document.body.classList.toggle('standard-view',!active);
   for(const b of document.querySelectorAll('[data-management-mode]')){
-   b.hidden=!owner;b.setAttribute('aria-pressed',String(active));
-  }
-  for(const el of document.querySelectorAll('#settings-title')){
-   const label=active&&owner.endsWith(':admin')?'管理者設定':'設定';
-   if(el.textContent!==label)el.textContent=label;
+   b.hidden=!owner;const label=modeLabel+(active?'中':'');if(b.textContent!==label)b.textContent=label;b.setAttribute('aria-pressed',String(active));
   }
  }
  window.addEventListener('cloud-state',({detail:s})=>{
-  owner=s.ready&&s.user?.uid&&['editor','admin'].includes(s.role)?s.user.uid+':'+s.role:'';
-  active=false;
-  try{
-   if(s.ready&&!owner)sessionStorage.removeItem(key);
-   active=!!owner&&sessionStorage.getItem(key)===owner;
-  }catch{}
+  const next=s.canEdit?s.user.uid+':'+s.role:'';
+  if(next!==owner)active=false;
+  owner=next;modeLabel=s.administrator?'管理':'編集';
   apply();
+ });
+ window.addEventListener('pageshow',event=>{
+  if(event.persisted){active=false;apply();window.dispatchEvent(new CustomEvent('notebook-mode',{detail:false}))}
  });
  function bar(dialog){
   const row=document.createElement('nav');
@@ -51,7 +47,7 @@
    if(opener)opener.click();
    else location.assign('./#settings');
   };
-  row.lastChild.before(settings);
+  if(!location.pathname.endsWith('/connect.html'))row.lastChild.before(settings);
   const leave=back=>{
    if(!dialog){
     const link=document.querySelector('.attendance-destination:not([hidden]) [data-back]');
@@ -62,6 +58,15 @@
   };
   row.firstChild.onclick=()=>leave(true);
   row.lastChild.onclick=()=>leave(false);
+  if(!dialog)row.lastChild.remove();
+  if(dialog?.matches('.settings-dialog,#data-dialog,.record-dialog:not(#event-dialog):not(#rehearsal-dialog),.pin-login-dialog,.discard-dialog,.compact-confirm,.reservation-dialog,.flyer-editor')||
+     dialog?.querySelector('form:not(#audience-form):not(notebook-attendance form)')||
+     !dialog&&location.pathname.endsWith('/admin.html')){
+   row.querySelector('[data-management-mode]').remove();
+  }
+  if(dialog?.matches('.settings-dialog,.discard-dialog,.compact-confirm,.pin-login-dialog,#data-dialog')){
+   settings.remove();row.classList.add('compact-bar');
+  }
   return row;
  }
  function changedInputs(dialog){
@@ -98,6 +103,7 @@
     apply();
    }
   }
+  document.body.classList.toggle("has-modal",dialogs.size>0);
   stack=[];
   for(const d of dialogs){
    stack.push(d);

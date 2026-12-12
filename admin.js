@@ -1,23 +1,15 @@
 import {escapeHtml as esc,errorMessage} from './ui-text.js?v=20261208-final-review';
 import {previewFlyerMigration} from './flyer-migration.js?v=20261208-final-review';
-import {cloud,startCloud,mountAccount} from './cloud.js?v=20261212-layout';
-import {toRecord,readRecords,mergeRecords} from './record-transfer.js?v=20261212-layout';
+import {cloud,startCloud,mountAccount} from './cloud.js?v=20261212-design';
+import {toRecord,readRecords} from './record-transfer.js?v=20261212-design';
 let backupExpected='',backupOwner='',backupBusy=false;
 const $=id=>document.getElementById(id),status=$('admin-status');let docs={},past=[],members=[],accountGeneration=0,archiveBusy=false;
 const today=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Tokyo'}).format(new Date());
 const read=async name=>(await cloud.readShared(name))||{items:[],revision:0};
-function readLocalArchiveDocuments(){
- return [
-  {items:JSON.parse(localStorage.getItem('yuitei.events.v1')||'[]')},
-  JSON.parse(localStorage.getItem('yuitei.rehearsals.v1')||'{"items":[],"attendance":{}}'),
-  {items:readRecords()},
- ];
-}
 async function refresh(){
  const generation=accountGeneration;
- const [events,rehearsals,history]=cloud.state.configured
-  ? await Promise.all(['events','rehearsals','history'].map(read))
-  : readLocalArchiveDocuments();
+ if(!cloud.can('admin'))return;
+ const [events,rehearsals,history]=await Promise.all(['events','rehearsals','history'].map(read));
  if(generation!==accountGeneration)return;
  docs={events,rehearsals,history};
  const date=today();
@@ -44,25 +36,8 @@ $('archive-selected').onclick=async()=>{
  const snapshot=docs,generation=accountGeneration;
  archiveBusy=true;button.disabled=true;
  try{
-  if(!cloud.state.configured){
-   const keys=['yuitei.events.v1','yuitei.rehearsals.v1','yuitei.history.v1'],backup=keys.map(key=>localStorage.getItem(key));
-   const events=JSON.parse(backup[0]||'[]'),rehearsals=JSON.parse(backup[1]||'{"items":[],"attendance":{}}');
-   if(JSON.stringify(events)!==JSON.stringify(snapshot.events.items)||JSON.stringify(rehearsals.items)!==JSON.stringify(snapshot.rehearsals.items)){
-    throw Error('予定が更新されています。「一覧を更新」で確認してから移してください。');
-   }
-   const records=selected.map(p=>toRecord(p.type,p.source,Object.keys(rehearsals.attendance?.[p.source.id]||{}),p.type==='rehearsal'?(rehearsals.attendance?.[p.source.id]||{}):{}));
-   const archivedAt=new Date().toISOString();
-   const archived=(type,items)=>{
-    const ids=new Set(selected.filter(p=>p.type===type).map(p=>p.source.id));
-    return items.map(item=>ids.has(item.id)?{...item,archivedAt}:item);
-   };
-   try{
-    mergeRecords(records);
-    localStorage.setItem(keys[0],JSON.stringify(archived('event',events)));
-    localStorage.setItem(keys[1],JSON.stringify({...rehearsals,items:archived('rehearsal',rehearsals.items)}));
-   }catch(error){keys.forEach((key,i)=>backup[i]===null?localStorage.removeItem(key):localStorage.setItem(key,backup[i]));throw error}
-   feedback.textContent=selected.length+'件をこの端末の稽古・公演記録へ移しました。';
-  }else{
+  if(!cloud.can('admin'))return;
+  {
    const revisions=Object.fromEntries(Object.entries(snapshot).map(([key,doc])=>[key,doc.revision]));
    const names=(await cloud.roster()).map(member=>member.name);
    const transfers=await Promise.all(selected.map(async p=>{
@@ -111,11 +86,10 @@ $('member-form').onsubmit=async e=>{
  finally{memberBusy=false;b.disabled=false;for(const child of f.children)child.inert=false}
 };
 $('migrate-local').onclick=async()=>{const b=$('migrate-local');b.disabled=true;try{if(!confirm('この端末の予定・記録・出欠を共通保存へ追加しますか？'))return;const response=await fetch('./history-data.json?v=20261208-final-review');if(!response.ok)throw Error('原記録を読み込めません。');const history=await response.json(),events=JSON.parse(localStorage.getItem('yuitei.events.v1')||'[]'),rehearsals=JSON.parse(localStorage.getItem('yuitei.rehearsals.v1')||'{"items":[],"attendance":{}}');await cloud.importLocal({documents:{events,rehearsals:rehearsals.items,history:[...new Map([...history.records,...readRecords()].map(record=>[record.id,record])).values()]},attendance:rehearsals.attendance});$('migrate-result').textContent='共通保存へ追加しました。別のスマホでも確認してください。';await refreshAfterSave(refresh,$('migrate-result'))}catch(e){$('migrate-result').textContent=errorMessage(e,'取り込めませんでした。')}finally{b.disabled=false}};
-$('pin-form').onsubmit=async e=>{e.preventDefault();const f=e.target,b=f.querySelector('button');if(b.disabled)return;b.disabled=true;f.elements.pin.disabled=true;f.querySelector('p').textContent='保存中…';try{await cloud.changePin(f.elements.pin.value);f.reset();f.querySelector('p').textContent='保存しました。新しい番号でログインしてください。'}catch(error){f.querySelector('p').textContent='保存できませんでした。'+error.message}finally{b.disabled=false;f.elements.pin.disabled=false}};
-$('data-open').onclick=()=>$('data-dialog').showModal();$('data-close').onclick=()=>$('data-dialog').close();
-cloud.onState(s=>{const flyerPanel=$('flyer-settings');flyerPanel.hidden=!(s.configured&&s.provider==='apps-script'&&s.role==='admin');$('flyer-plan').replaceChildren();backupOwner=s.user?.uid||'';backupExpected='';$('backup-panel').open=false;$('migration-panel').open=false;$('backup-panel').hidden=!(s.configured&&s.provider==='apps-script'&&s.role==='admin');$('backup-choice').replaceChildren(new Option('一覧を確認してください',''));$('backup-restore').disabled=true;$('backup-status').textContent='';accountGeneration++;memberDirty=false;$('member-form').hidden=true;$('member-feedback').textContent='';docs={};past=[];members=[];$('past-items').replaceChildren();$('member-list').replaceChildren();$('member-form').reset();$('pin-form').reset();if($('data-dialog').open)$('data-dialog').close();const ready=s.configured&&s.provider==='apps-script';$('admin-tools').hidden=s.ready===false||s.configured&&(!ready||s.role!=='admin');$('member-tools').hidden=!ready||s.role!=='admin';$('pin-form').querySelector('button').disabled=!ready||!s.user;if(s.ready===false)return;if(!s.configured){status.textContent='現在は端末内保存です。下で選んだ予定を、この端末の記録へ移せます。共通保存と会員・管理者の認証はまだ設定されていません。';refresh().catch(e=>status.textContent=e.message)}else if(!ready)status.textContent='この接続では管理者機能を利用できません。';else if(!s.user)status.textContent='登録名と暗証番号でログインしてください。';else if(s.role!=='admin')status.textContent='会員としてログインしています。管理者の操作は利用できません。';else{status.textContent=s.stageName+'：管理者としてログイン中';Promise.all([refresh(),refreshMembers()]).catch(e=>status.textContent=e.message)}});mountAccount();startCloud();
+$('data-open').onclick=()=>location.assign('./#data');
+cloud.onState(s=>{const flyerPanel=$('flyer-settings');flyerPanel.hidden=!(s.configured&&s.provider==='apps-script'&&cloud.can('admin'));$('flyer-plan').replaceChildren();backupOwner=s.user?.uid||'';backupExpected='';$('backup-panel').open=false;$('migration-panel').open=false;$('backup-panel').hidden=!(s.configured&&s.provider==='apps-script'&&cloud.can('admin'));$('backup-choice').replaceChildren(new Option('一覧を確認してください',''));$('backup-restore').disabled=true;$('backup-status').textContent='';accountGeneration++;memberDirty=false;$('member-form').hidden=true;$('member-feedback').textContent='';docs={};past=[];members=[];$('past-items').replaceChildren();$('member-list').replaceChildren();$('member-form').reset();const ready=s.configured&&s.provider==='apps-script';$('admin-tools').hidden=s.ready===false||!ready||!cloud.can('admin');$('member-tools').hidden=!ready||!cloud.can('admin');if(s.ready===false)return;if(!s.configured){status.textContent='共通保存に接続できないため保存できません。'}else if(!ready)status.textContent='この接続では管理者機能を利用できません。';else if(!s.user)status.textContent='登録名と暗証番号でログインしてください。';else if(!cloud.can('admin'))status.textContent='会員としてログインしています。管理者の操作は利用できません。';else{status.textContent=s.stageName+'：管理者としてログイン中';Promise.all([refresh(),refreshMembers()]).catch(e=>status.textContent=e.message)}});mountAccount();startCloud();
 
-function backupAllowed(){return cloud.state.configured&&cloud.state.provider==='apps-script'&&cloud.state.role==='admin'}
+function backupAllowed(){return cloud.state.configured&&cloud.state.provider==='apps-script'&&cloud.can('admin')}
 function showBackups(result){
  backupExpected=result.expected;
  $('backup-choice').replaceChildren(new Option('日時を選んでください',''),...result.backups.map(row=>new Option(new Date(row.createdAt).toLocaleString('ja-JP',{timeZone:'Asia/Tokyo'}),row.id)));
