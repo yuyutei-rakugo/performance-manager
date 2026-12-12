@@ -8,15 +8,16 @@ export function startEditor(dialog,form){
  const editor={form,pending:false,committed:false,dirty:()=>snapshot()!==baseline};
  editors.set(dialog,editor);
  const status=form.querySelector('[data-editor-status]');
+ const editing=status?.dataset.editing||'編集中';
  const changed=()=>{
   if(editor.pending||editor.committed||editors.get(dialog)!==editor)return;
   const dirty=editor.dirty();
-  if(status){status.hidden=false;status.dataset.savePhase=dirty?'dirty':'ready';status.textContent=dirty?'未保存':'編集中'}
+  if(status){status.hidden=false;status.dataset.savePhase=dirty?'dirty':'ready';status.textContent=dirty&&!status.dataset.editing?'未保存':editing}
   const feedback=form.querySelector('[data-save-feedback]');
   if(feedback)feedback.textContent=dirty?'内容を確認して保存してください。':'入力後、このボタンで保存します。';
  };
  form.addEventListener('input',changed);form.addEventListener('change',changed);
- if(status&&!status.textContent){status.hidden=false;status.dataset.savePhase='ready';status.textContent='編集中'}
+ if(status&&!status.textContent){status.hidden=false;status.dataset.savePhase='ready';status.textContent=editing}
  const actions=form.querySelector('.editor-bar .form-actions');
  if(actions){for(const button of actions.querySelectorAll('button')){
   if(button.type==='submit'){

@@ -1,6 +1,6 @@
 import {searchRegionalPlaces} from './regional-places.js?v=20261208-final-review';
-import {loadStyles} from './flyer-map.js?v=20261208-final-review';
-import {map, tileLayer, circleMarker, marker, divIcon, control} from './vendor/leaflet/leaflet-src.esm.js';
+import {loadStyles,showCurrentPosition} from './flyer-map.js?v=20261212-simple';
+import {map, tileLayer, marker, divIcon, control} from './vendor/leaflet/leaflet-src.esm.js';
 
 const clean=value=>String(value||'').normalize('NFKC').toLowerCase().replace(/\s+/g,'');
 const valid=xy=>Array.isArray(xy)&&xy.length===2&&xy.every(Number.isFinite)&&Math.abs(xy[1])<=90&&Math.abs(xy[0])<=180;
@@ -14,12 +14,17 @@ export function placeCandidates(features,name,region){
   return [{name:p.name,address,lat:g.coordinates[1],lng:g.coordinates[0]}];
  }).slice(0,6);
 }
-export async function searchPlaces(name,region){
+export async function searchPlaces(name,region,{includeNeighbors=false,signal}={}){
  let localError;
- try{const rows=await searchRegionalPlaces(name,region);if(rows.length)return rows}catch(error){localError=error}
+ const areas=includeNeighbors?[...new Set([region,'神栖市','銚子市'])]:[region];
+ const matches=await Promise.all(areas.map(async area=>{
+  try{return await searchRegionalPlaces(name,area)}catch(error){localError=error;return []}
+ }));
+ if(matches.some(rows=>rows.length))return matches.flat().slice(0,12);
+ signal?.throwIfAborted();
  const url=new URL('https://photon.komoot.io/api/');
  url.search=new URLSearchParams({q:name+' '+region,limit:12});
- const response=await fetch(url,{referrerPolicy:'no-referrer',signal:AbortSignal.timeout(10000)});
+ const response=await fetch(url,{referrerPolicy:'no-referrer',signal:signal?AbortSignal.any([signal,AbortSignal.timeout(10000)]):AbortSignal.timeout(10000)});
  if(!response.ok)throw localError||Error('検索先に接続できません。');
  return placeCandidates((await response.json()).features,name,region);
 }
@@ -37,16 +42,17 @@ export function showPlaceCandidates(host,candidates,choose){
  }
 }
 export async function mountPlacePicker(host,initial,choose,options={}){
+ host.textContent='地図を読み込み中…';
  await loadStyles();
  if(!host.isConnected)return ()=>{};
  const canvas=document.createElement('div');canvas.className='flyer-map-canvas';canvas.setAttribute('aria-label','施設の位置を地図で指定');
  const feedback=document.createElement('p');feedback.textContent='地図を拡大し、施設の位置を押してください。';
  const submit=document.createElement('button');submit.type='button';submit.className='secondary';submit.textContent=options.submitLabel||'この位置を使う';submit.disabled=true;
  host.replaceChildren(feedback,canvas,...(options.readOnly||options.inline?[]:[submit]));
- const view=map(canvas,{scrollWheelZoom:false,maxZoom:21,zoomControl:false}).setView(initial||[35.85,140.72],initial?16:11);
+ const view=map(canvas,{preferCanvas:true,scrollWheelZoom:false,maxZoom:21,zoomControl:false}).setView(initial||[35.85,140.72],initial?16:11);
  control.zoom({zoomInTitle:'拡大',zoomOutTitle:'縮小'}).addTo(view);
- const tileOptions={attribution:'<a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank" rel="noopener noreferrer">地理院タイル</a> | © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors</a>',maxNativeZoom:18,maxZoom:21,referrerPolicy:'no-referrer'};
- const standard=tileLayer('https://cyberjapandata.gsi.go.jp/xyz/std/{z}/{x}/{y}.png',tileOptions).addTo(view);
+ const tileOptions={attribution:'<a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank" rel="noopener noreferrer">地理院タイル</a> | © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors</a>',updateWhenIdle:true,keepBuffer:1,maxNativeZoom:17,maxZoom:21,referrerPolicy:'no-referrer'};
+ const standard=tileLayer('https://cyberjapandata.gsi.go.jp/xyz/pale/{z}/{x}/{y}.png',tileOptions).addTo(view);
  const aerial=tileLayer('https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/{z}/{x}/{y}.jpg',tileOptions);
  let background=standard;
  const tileWarning=document.createElement('p');tileWarning.className='flyer-tile-warning';tileWarning.setAttribute('role','status');tileWarning.hidden=true;tileWarning.textContent='地図の背景を取得できませんでした。地図を閉じて開き直すと再試行できます。施設だけ先に登録しても構いません。';host.prepend(tileWarning);
@@ -80,25 +86,20 @@ export async function mountPlacePicker(host,initial,choose,options={}){
  };
  if(initial)setMarker(initial);
  if(initial){submit.disabled=!!options.requireMove;feedback.textContent='赤いピンを指で動かすか、正しい場所を押してください。拡大・縮小は＋／−で操作できます。'}
- const locate=document.createElement('button');locate.type='button';locate.className='secondary';locate.textContent='現在地の周辺を表示';
+ const locate=document.createElement('button');locate.type='button';locate.className='secondary';locate.textContent='現在地へ戻る';
  if(!options.readOnly)host.insertBefore(locate,canvas);
  if(options.readOnly){feedback.textContent='この場所で登録します。違う場合だけ「場所を変更」を押してください。';canvas.setAttribute('aria-label','登録する施設の場所')}
- let active=true;
- locate.onclick=()=>{
-  if(!navigator.geolocation){feedback.textContent='この端末では現在地を取得できません。';return}
-  locate.disabled=true;
-  navigator.geolocation.getCurrentPosition(({coords})=>{
-   if(!active)return;
-   view.setView([coords.latitude,coords.longitude],17);
-   circleMarker([coords.latitude,coords.longitude],{radius:7,color:'#fff',weight:2,fillColor:'#075cc3',fillOpacity:1,interactive:false}).addTo(view);
-   feedback.textContent='青い点が現在地です。施設の場所を押して赤いピンを置いてください。';locate.disabled=false;
-  },()=>{if(active){feedback.textContent='現在地を取得できません。地図を動かして指定できます。';locate.disabled=false}},{timeout:10000,maximumAge:30000});
- };
+ const status=document.createElement('p');status.dataset.locationResult='';status.setAttribute('role','status');
+ host.insertBefore(status,canvas);
+ const stopLocation=showCurrentPosition(view,locate,status,(xy,automatic)=>{
+  if(!automatic||!selected)view.setView(xy,17,{animate:false});
+  else if(!view.getBounds().pad(-.1).contains(xy))view.fitBounds([xy,selected],{padding:[45,45],maxZoom:16,animate:false});
+ },options.userPosition);
  view.on('click',({latlng})=>{
   if(options.readOnly)return;
   setMarker([latlng.lat,latlng.lng]);
   placed(latlng);
  });
  submit.onclick=()=>choose(selected);
- return ()=>{active=false;view.remove()};
+ return ()=>{stopLocation();view.remove()};
 }

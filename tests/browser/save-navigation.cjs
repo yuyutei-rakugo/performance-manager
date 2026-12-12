@@ -546,7 +546,7 @@ async function main(){
     await invited.goto(invitation.href);
     await invited.locator('#event-dialog[open] #event-heading').getByText('翌日の公演').waitFor();
 
-    await invited.locator('[data-flyers]').click();
+    await invited.locator('[data-add-flyer]').click();
     const flyerPanel=invited.getByRole('dialog',{name:'チラシ配布・掲示',exact:true});
     const flyerForm=invited.getByRole('dialog',{name:'掲示先を編集',exact:true});
     await mkdir('test-artifacts',{recursive:true});
@@ -555,14 +555,45 @@ async function main(){
     await invited.route('https://msearch.gsi.go.jp/**',route=>route.fulfill({json:[]}));
     let tiles=0;
     await invited.route('https://cyberjapandata.gsi.go.jp/xyz/**',route=>{tiles++;return route.fulfill({status:404,body:''})});
+    await flyerForm.getByLabel('施設名',{exact:true}).waitFor();
+    assert(await flyerForm.getByRole('radio',{name:'未依頼'}).isChecked());
+    assert.equal(tiles,0);
+    assert.equal(await flyerForm.locator('details').count(),1);
+    await flyerForm.getByText('まだ保存されていません',{exact:true}).waitFor();
+    await flyerForm.screenshot({path:'test-artifacts/88-add.png'});
+    await flyerForm.getByRole('button',{name:'Googleマップのリンクを貼る'}).click();
+    await flyerForm.getByLabel('Googleマップの共有リンク（任意）').fill('https://www.google.com/maps/place/新施設/@35,140,17z');
+    await flyerForm.locator('.flyer-confirmation .flyer-map-canvas').waitFor();
+    assert.equal(await flyerForm.locator('[name=name]').inputValue(),'新施設');
+    assert.equal(await flyerForm.locator('[name=lat]').inputValue(),'35');
+    await flyerForm.getByLabel('Googleマップの共有リンク（任意）').fill('https://maps.google.com/?q=35.5,140.5');
+    await flyerForm.locator('.flyer-confirmation .flyer-map-canvas').waitFor();
+    assert.equal(await flyerForm.locator('[name=lat]').inputValue(),'35.5');
+    assert.equal(await flyerForm.locator('[name=name]').inputValue(),'');
+    await flyerForm.locator('[name=name]').fill('新施設');
+    await flyerForm.getByRole('button',{name:'この場所で登録'}).click();
+    await invited.evaluate(()=>{
+      Object.defineProperty(navigator,'geolocation',{configurable:true,value:{getCurrentPosition:(_,fail)=>fail({code:1})}});
+    });
+    await flyerForm.getByRole('button',{name:'いまいる場所で登録'}).click();
+    await flyerForm.getByText('現在地を取得できません。地図で指定できます。',{exact:true}).waitFor();
+    assert.equal(await flyerForm.locator('[name=lat]').inputValue(),'35.5');
+    await invited.evaluate(()=>{
+      navigator.geolocation.getCurrentPosition=success=>success({coords:{latitude:35.8,longitude:140.8}});
+    });
+    await flyerForm.getByRole('button',{name:'いまいる場所で登録'}).click();
+    await flyerForm.locator('.flyer-inline-map .leaflet-currentPosition-pane canvas').waitFor();
+    assert.equal(await flyerForm.locator('[name=lat]').inputValue(),'35.8');
+    await invited.evaluate(()=>{delete navigator.geolocation});
+    assert.equal(flyerRows.length,0);
+    await flyerForm.getByRole('button',{name:'一覧に戻る',exact:true}).click();
+    await invited.getByRole('button',{name:'変更を破棄して一覧に戻る',exact:true}).click();
     await flyerPanel.getByLabel('登録済みの施設を探す',{exact:true}).fill('未収録の試験施設');
     await flyerPanel.getByRole('button',{name:'検索する',exact:true}).click();
     await flyerPanel.getByRole('button',{name:'「未収録の試験施設」を新しく追加',exact:true}).click();
     assert.equal(await flyerForm.getByLabel('施設名',{exact:true}).inputValue(),'未収録の試験施設');
     assert.equal(await flyerForm.locator('button[type=submit]').count(),1,'one save button');
     assert(!await flyerForm.getByLabel('住所',{exact:true}).isVisible(),'optional address stays hidden');
-    assert(await flyerForm.getByLabel('Googleマップの共有リンク（任意）').isVisible());
-    assert.deepEqual(await flyerForm.locator('.flyer-share-link > button').allTextContents(),['Googleマップで探す','貼り付け','リンクから場所を確認']);
     await flyerForm.locator('.flyer-place-fallback').evaluate(el=>el.open=true);
     await flyerForm.getByLabel('施設名',{exact:true}).fill('未収録の試験施設');
     await invited.context().route('https://www.google.com/maps/**',route=>route.fulfill({contentType:'text/html',body:'<h1>Map search handoff fixture</h1>'}));
@@ -575,9 +606,9 @@ async function main(){
     const externalQuery=new URL(mapSearchPage.url()).searchParams.get('query');
     assert.equal(externalQuery,'未収録の試験施設 神栖市');
     await mapSearchPage.close();
-    await flyerForm.getByRole('button',{name:'地図を開いて場所を指定',exact:true}).click();
+    await flyerForm.getByRole('button',{name:'地図で指定',exact:true}).click();
     await flyerForm.locator('.flyer-inline-map .flyer-map-canvas').waitFor();
-    assert(await flyerForm.locator('.flyer-inline-map').evaluate(el=>el.previousElementSibling?.textContent==='地図を閉じる'));
+    await flyerForm.getByRole('button',{name:'地図を閉じる',exact:true}).waitFor();
     await flyerForm.locator('.flyer-inline-map .flyer-tile-warning').waitFor();
     const manualBounds=await flyerForm.locator('.flyer-inline-map .flyer-map-canvas').boundingBox();
     const manualSave=await flyerForm.getByRole('button',{name:'登録する',exact:true}).boundingBox();
@@ -587,7 +618,7 @@ async function main(){
     await flyerForm.screenshot({path:'test-artifacts/facility-manual-map-mobile.png'});
     await flyerForm.getByRole('button',{name:'地図を閉じる',exact:true}).click();
     assert.equal(await flyerForm.locator('.flyer-inline-map .flyer-map-canvas').count(),0);
-    await flyerForm.getByRole('button',{name:'地図を開いて場所を指定',exact:true}).click();
+    await flyerForm.getByRole('button',{name:'地図で指定',exact:true}).click();
     const manualCanvas=flyerForm.locator('.flyer-inline-map .flyer-map-canvas');
     await manualCanvas.click({position:{x:110,y:100}});
     assert.notEqual(await flyerForm.locator('[name=lat]').inputValue(),'','a manual tap stages coordinates');
@@ -598,7 +629,7 @@ async function main(){
     await flyerForm.locator('.flyer-place-fallback').evaluate(el=>el.open=true);
     await flyerForm.locator('.flyer-place-fallback').evaluate(el=>el.open=true);
     await flyerForm.getByRole('button',{name:'施設名で場所を検索',exact:true}).click();
-    await flyerForm.getByText(/老舗でも未収録/).waitFor();
+    await flyerForm.getByText(/候補がありません/).waitFor();
     await flyerForm.screenshot({path:'test-artifacts/facility-search-mobile.png'});
     failFlyer=true;
     await flyerForm.getByRole('button',{name:'登録する',exact:true}).click();
@@ -615,9 +646,9 @@ async function main(){
     assert.equal(await flyerForm.getByLabel('施設名',{exact:true}).inputValue(),'未収録の試験施設');
     await flyerForm.locator('.flyer-place-fallback').evaluate(el=>el.open=true);
     await invited.evaluate(()=>Object.defineProperty(navigator,'clipboard',{configurable:true,value:{readText:async()=> 'https://maps.app.goo.gl/example'}}));
+    await flyerForm.getByRole('button',{name:'Googleマップのリンクを貼る'}).click();
     await flyerForm.getByRole('button',{name:'貼り付け',exact:true}).click();
     assert.equal(await flyerForm.getByLabel('Googleマップの共有リンク（任意）').inputValue(),'https://maps.app.goo.gl/example');
-    await flyerForm.getByRole('button',{name:'リンクから場所を確認',exact:true}).click();
     await flyerForm.getByText(/施設の位置を読み取れませんでした/).waitFor();
     assert.equal(await flyerForm.locator('[name=lat]').inputValue(),'');
     await flyerForm.getByRole('button',{name:'保存する',exact:true}).click();
@@ -628,8 +659,8 @@ async function main(){
     await flyerPanel.getByRole('button',{name:'すべての施設に戻る',exact:true}).click();
 
     await flyerPanel.getByRole('button',{name:'場所を設定する（任意）',exact:true}).click();
+    await flyerForm.getByRole('button',{name:'Googleマップのリンクを貼る'}).click();
     await flyerForm.getByLabel('Googleマップの共有リンク（任意）').fill('https://maps.app.goo.gl/j9k7ZsgZdyYVzWJZA?g_st=ac');
-    await flyerForm.getByRole('button',{name:'リンクから場所を確認',exact:true}).click();
     await flyerForm.getByText('千葉県銚子市飯沼町1-25',{exact:true}).waitFor();
     await flyerForm.locator('.flyer-confirmation .flyer-map-canvas').waitFor();
     await flyerForm.getByRole('button',{name:'施設名を「石毛呉服店」に変更',exact:true}).click();
@@ -660,8 +691,6 @@ async function main(){
     await flyerPanel.getByRole('button',{name:'施設を追加',exact:true}).click();
     await flyerForm.locator('.flyer-place-fallback').evaluate(el=>el.open=true);
     await flyerForm.getByLabel('施設名',{exact:true}).fill('矢田部郵便局');
-    await flyerForm.locator('.flyer-place-fallback').evaluate(el=>el.open=true);
-    await flyerForm.getByRole('button',{name:'施設名で場所を検索',exact:true}).click();
     await flyerForm.getByRole('button',{name:'この施設を選ぶ',exact:true}).first().click();
     await flyerForm.getByRole('heading',{name:'この施設ですか？',exact:true}).waitFor();
     const confirmationMap=flyerForm.locator('.flyer-confirmation .flyer-map-canvas');
@@ -720,17 +749,18 @@ async function main(){
     await flyerForm.getByRole('button',{name:'登録済み・一覧で見る',exact:true}).click();
     await flyerForm.waitFor({state:'hidden'});assert.equal(flyerRows.length,2);
     const postalCard=flyerPanel.locator('[data-venue-id="'+postal.id+'"]');
-    await postalCard.locator('summary').click();
+    await postalCard.locator('.flyer-card-name').click();
     await postalCard.getByRole('button',{name:'場所を登録・変更',exact:true}).click();
     await flyerForm.locator('.flyer-adjust-pin').waitFor();
     assert.equal(Number(await flyerForm.locator('[name=lat]').inputValue()),adjustedLatitude);
+    await flyerForm.getByRole('button',{name:'Googleマップのリンクを貼る'}).click();
     await flyerForm.getByLabel('Googleマップの共有リンク（任意）').fill('https://maps.app.goo.gl/j9k7ZsgZdyYVzWJZA?g_st=ac');
-    await flyerForm.getByRole('button',{name:'リンクから場所を確認',exact:true}).click();
     await flyerForm.getByRole('heading',{name:'この施設ですか？',exact:true}).waitFor();
     assert.equal(Number(await flyerForm.locator('[name=lat]').inputValue()),adjustedLatitude,'link lookup never replaces a saved pin');
     await flyerForm.getByRole('button',{name:'一覧に戻る',exact:true}).click();
     await invited.getByRole('button',{name:'変更を破棄して一覧に戻る',exact:true}).click();
-    await postalCard.getByRole('button',{name:'状況を変更',exact:true}).click();
+    if(!await postalCard.locator('.flyer-row-details').isVisible())await postalCard.locator('.flyer-card-name').click();
+    await postalCard.getByRole('button',{name:'メモ・詳細を編集',exact:true}).click();
     assert(!await flyerForm.getByLabel('施設名',{exact:true}).isVisible());
     const originalLocation=structuredClone(postal.location);
     await flyerForm.getByRole('radio',{name:'掲示済み',exact:true}).check();
@@ -744,9 +774,26 @@ async function main(){
     await flyerPanel.getByRole('button',{name:'すべての施設に戻る',exact:true}).click();
 
     // The map gets its own visible area; unresolved places remain an optional disclosure.
+    await flyerPanel.getByRole('button',{name:'掲示済み',exact:true}).first().click();
+    assert.equal(await flyerPanel.locator('[data-count]').textContent(),'1施設');
+    await flyerPanel.getByRole('button',{name:'すべて',exact:true}).click();
+    await flyerPanel.screenshot({path:'test-artifacts/88-list.png'});
+    await invited.context().grantPermissions(['geolocation']);
+    await invited.context().setGeolocation({latitude:postal.location.lat-.00065,longitude:postal.location.lng+.00085,accuracy:45});
     await flyerPanel.getByRole('button',{name:'地図で見る',exact:true}).click();
     await flyerPanel.getByRole('button',{name:'矢田部郵便局 掲示済み',exact:true}).waitFor();
     assert(!await flyerPanel.locator('[data-list]').isVisible());
+    await flyerPanel.locator('[data-location-result][data-located=true]').waitFor({state:'attached'});
+    await flyerPanel.locator('.flyer-chips').evaluate(el=>el.scrollIntoView({block:'start'}));
+    await flyerPanel.locator('.leaflet-currentPosition-pane canvas').waitFor();
+    assert.equal(await flyerPanel.locator('[data-map-count]').textContent(),'ピン1件・場所未登録1件');
+    await flyerPanel.screenshot({path:'test-artifacts/88-map.png'});
+    await flyerPanel.locator('.flyer-map-canvas').click();
+    const card=flyerPanel.locator('[data-pin-details]');
+    await card.getByLabel('メモ',{exact:true}).fill('地図から変更');
+    await card.getByRole('button',{name:'依頼済み',exact:true}).click();
+    await card.getByRole('button',{name:'依頼済み',pressed:true}).waitFor();
+    assert.equal(flyerRows.find(row=>row.id===postal.id).memo,'地図から変更');
     assert(!await flyerPanel.locator('[data-unlocated]').evaluate(el=>el.open));
     await flyerPanel.locator('[data-unlocated] > summary').click();
     await flyerPanel.getByRole('button',{name:'未収録の試験施設の場所を登録',exact:true}).click();
@@ -754,6 +801,9 @@ async function main(){
     await flyerPanel.getByRole('button',{name:'一覧に戻る',exact:true}).click();
     assert(await flyerPanel.locator('[data-list]').isVisible());
     assert(tiles>0);
+    await postalCard.getByRole('button',{name:'掲示済み',exact:true}).click();
+    await postalCard.getByRole('button',{name:'掲示済み',pressed:true}).waitFor();
+    assert.equal(flyerRows.find(row=>row.id===postal.id).memo,'地図から変更');
 
     // Verified Marutake reference is available through its different spelling too.
     const marutakeLocation={address:'',mapUrl:'https://maps.app.goo.gl/g2AV4mKkUri1t9MS9'};

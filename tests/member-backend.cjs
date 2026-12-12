@@ -253,7 +253,9 @@ sandbox.UrlFetchApp.fetch=(url,options)=>{
  redirects++;assert.equal(options.followRedirects,false);
  return {getAllHeaders:()=>({location:url.endsWith('/valid')?ordinaryMap:'https://example.test/maps'}),getResponseCode:()=>302};
 };
-assert.equal(call('flyerResolveGoogleLink',{token,url:'https://maps.app.goo.gl/valid'}).lat,35.75);
+const expandedLink=call('flyerResolveGoogleLink',{token,url:'https://maps.app.goo.gl/valid'});
+assert.equal(expandedLink.lat,35.75);
+assert.equal(expandedLink.expandedUrl,ordinaryMap);
 expectError(call('flyerResolveGoogleLink',{token,url:'https://maps.app.goo.gl/invalid'}),/共有リンク/);
 expectError(call('flyerResolveGoogleLink',{token,url:'https://maps.app.goo.gl@example.test/maps'}),/共有リンク/);
 assert.equal(redirects,2);
