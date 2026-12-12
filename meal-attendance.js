@@ -1,5 +1,5 @@
 import {attendanceLink,attendanceShareText,copyAttendanceText} from './attendance-link.js?v=20261208-final-review';
-import {cloud} from './cloud.js?v=20261212-event';
+import {cloud} from './cloud.js?v=20261212-layout';
 import {escapeHtml as esc} from './ui-text.js?v=20261208-final-review';
 
 const states={none:'開催なし',considering:'開催検討中',planned:'開催予定・出欠確認あり',cancelled:'開催中止'};

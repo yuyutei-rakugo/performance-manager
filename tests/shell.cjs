@@ -18,7 +18,7 @@ for(const name of ['index.html','rehearsals.html','history.html']){
  const settings=query('#settings-open');
  for(const role of ['viewer','editor','admin']){
   w.testState({configured:true,ready:true,provider:'apps-script',role,user:{uid:'test'}});
-  assert.equal(settings.textContent,role==='admin'?'管理者設定':'設定');
+  assert.equal(settings.textContent,'設定');
   assert.equal(query('#settings-admin').hidden,role!=='admin');
   assert.equal(query('#data-open').hidden,role!=='admin');
  }

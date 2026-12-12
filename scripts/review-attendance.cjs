@@ -339,7 +339,7 @@ async function capacity(browser){
   chars=1200000;
   await page.locator('#backup-list').click();
   await status.getByText(/上限に近づいて/).waitFor();
-  await page.getByRole('button',{name:'管理者設定',exact:true}).click();
+  await page.getByRole('button',{name:'設定',exact:true}).click();
   const report=page.locator('#usage-report');
   await report.getByText('利用状況',{exact:true}).click();
   await report.getByText('44％',{exact:false}).waitFor();

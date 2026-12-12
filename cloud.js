@@ -120,9 +120,9 @@ export function mountAccount(){
   <button type="button" class="secondary" data-install>ホーム画面に追加</button>
   <button type="button" class="secondary" data-share>LINEで共有</button>
   <a class="secondary" id="settings-admin" href="./admin.html?v=20261208-final-review" hidden>管理者ページ</a>
-  <button type="button" class="secondary" id="cloud-logout" hidden>ログアウト</button>
+
  </div>
- <section data-push-settings hidden><h3>公演の通知を受け取る</h3><p>下のボタンを押し、確認画面で「許可」を選んでください。登録後にテスト通知を送ります。通知を押して開いた日時と高座名は、設定確認のため管理者に表示されます。</p><button type="button" class="secondary" data-push-toggle>通知を受け取る</button> <button type="button" class="secondary" data-push-test hidden>テスト通知を送る</button><p role="status"></p></section>
+ <section data-push-settings hidden><h3>公演の通知を受け取る</h3><p>「通知を受け取る」を押して許可します。</p><button type="button" class="secondary" data-push-toggle>通知を受け取る</button> <button type="button" class="secondary" data-push-test hidden>テスト通知を送る</button><p role="status"></p></section>
  <details id="push-report" hidden><summary>通知の配信状況</summary><p role="status"></p><div data-push-devices></div></details>
  <details id="usage-report" hidden><summary>利用状況</summary><p class="usage-report-summary" role="status"></p><div data-usage-rows></div></details>
  <details class="quick-help"><summary>帳面の使い方</summary>
@@ -133,14 +133,17 @@ export function mountAccount(){
  <h3>ホーム画面に追加</h3><p>AndroidはChromeのメニューから「ホーム画面に追加」→「インストール」。iPhoneはSafariの共有メニューから「ホーム画面に追加」を選びます。</p>
  <h3>反映されない時</h3><p>通信を確認し、編集内容を保存してから帳面を開き直してください。出欠は「出欠一覧を更新」でも確認できます。困った時は勇水さんへ。暗証番号をLINEのグループには送らないでください。</p>
  <h3>利用状況について</h3><p>帳面の運用改善のため、利用回数と最終利用日時を集計しています。個々の操作履歴は記録しません。</p></details>
- <details id="settings-pin" hidden><summary>暗証番号を変更</summary><form><label>新しい暗証番号（数字4桁）<input name="pin" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="new-password" required></label><button type="submit" class="primary">変更を保存する</button><p role="status"></p></form></details></div>`;
+ <details id="settings-pin" hidden><summary>暗証番号を変更</summary><form><label>新しい暗証番号（数字4桁）<input name="pin" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="new-password" required></label><button type="submit" class="primary">変更を保存する</button><p role="status"></p></form></details><button type="button" class="secondary" id="cloud-logout" hidden>ログアウト</button></div>`;
  document.body.append(menu);
  const settings=document.createElement('button'),login=document.createElement('button');
  settings.type=login.type='button';settings.id='settings-open';login.id='cloud-login';
  settings.className=login.className='data-button';
  settings.textContent='設定';login.textContent='会員ログイン';login.hidden=true;
  settings.setAttribute('aria-haspopup','dialog');
- actions.append(login,settings);
+ actions.append(login);
+ const slot=document.querySelector('body > .return-bar [data-open-settings]');
+ if(slot)slot.replaceWith(settings);
+ else actions.append(settings);
  if(dataButton){
   dataButton.className='secondary';dataButton.hidden=true;
   menu.querySelector('.settings-actions').prepend(dataButton);
@@ -264,7 +267,7 @@ export function mountAccount(){
  });
  cloud.onState(s=>{
   const administrator=s.role==='admin';
-  settings.textContent=title.textContent=administrator?'管理者設定':'設定';
+  title.textContent=administrator&&!document.body.classList.contains('standard-view')?'管理者設定':'設定';
   if(dataButton)dataButton.hidden=!s.ready||s.configured&&!administrator;
   admin.hidden=!s.ready||!administrator;
   const reportAccount=s.ready&&administrator&&s.provider==='apps-script'?s.user?.uid:null;
@@ -277,7 +280,9 @@ export function mountAccount(){
   if(!s.user)menu.querySelector('[data-push-settings]').hidden=true;
   pinTools.hidden=!s.user||s.provider!=='apps-script';
   if(pinTools.hidden){pinTools.open=false;pinForm.reset();pinMessage.textContent=''}
-  status.textContent=s.message;
+  const name=s.stageName||s.user?.email;
+  const role={admin:'管理者',editor:'編集者',viewer:'会員'}[s.role];
+  status.textContent=name&&role&&s.ready&&!s.connectionIssue?name+'さん（'+role+'）でログイン中':s.message;
  });
  let routeBusy=false, loginRequested=false;
  async function openNotificationRoute(){
@@ -285,6 +290,11 @@ export function mountAccount(){
   const hash=location.hash;
   if(!cloud.state.user&&/[?&]attendance=/.test(location.search)){
    if(!loginRequested){loginRequested=true;showPinLogin()}
+   return;
+  }
+  if(hash==='#settings'){
+   history.replaceState(history.state,'',location.pathname+location.search);
+   if(!menu.open)settings.click();
    return;
   }
   if(hash!=='#notifications'&&!/^#push-open=[a-zA-Z0-9-]{36}$/.test(hash))return;
