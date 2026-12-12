@@ -1,4 +1,4 @@
-import {cloud} from './cloud.js?v=20261208-final-review';
+import {cloud} from './cloud.js?v=20261212-event';
 let legacyRoster;
 export function loadLegacyRoster({force=false}={}){
  if(force)legacyRoster=null;

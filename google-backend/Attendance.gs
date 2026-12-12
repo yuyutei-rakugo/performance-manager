@@ -78,7 +78,7 @@ function attendanceReport_(db,actor,plan){
  const own=attendanceMemberRow_(rows,actor);
  return {checkedAttendanceSave:1,own:{...(rehearsal?{status:attendanceValue_(own,'status')}:{}),...(manage||plan.meal.state==='planned'?{mealStatus:own?.mealStatus||'未回答'}:{}),comment:own?.comment||''},
   ...(rehearsal?{present:people.filter(row=>!row.former&&row.status==='出席').map(row=>row.name)}:{}),
-  mealPresent:plan.meal.state!=='planned'?[]:people.filter(row=>row.mealStatus==='出席').map(row=>row.name),
+  mealPresent:(!rehearsal&&!manage)||plan.meal.state!=='planned'?[]:people.filter(row=>row.mealStatus==='出席').map(row=>row.name),
   ...(manage?{people,mealHistory:hasMealResponses_(rows)}:{}), meal:plan.meal, mealGeneration:plan.item.mealGeneration||0, archived:!!plan.item.archivedAt, writable:!attendancePaused_()&&attendanceEligible_(plan.item)};
 }
 function attendanceEligible_(item){

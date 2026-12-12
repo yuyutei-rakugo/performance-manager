@@ -72,6 +72,7 @@ async function main(){
   assert.equal(attendanceReads,0);
   eventPlan={...event,meal};eventRevision++;
   await user.page.reload();
+  await user.page.locator('[data-event=quality-event]').click();
   await user.page.locator('[data-field=mealStatus]').first().waitFor();
   assert.equal(await user.page.locator('[data-field=status]').count(),0);
   console.log('PASS no event attendance request without a meal, explicit reload fetches new event meal setting');

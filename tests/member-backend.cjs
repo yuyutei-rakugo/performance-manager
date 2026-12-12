@@ -6,6 +6,25 @@ sandbox.initializeOwner();assert.equal(properties.OWNER_PIN,undefined);assert.th
 const remembered=call('login',{name:'勇水',pin:'2468',remember:true});const sessionKey='SESSION_'+sandbox.digest_(remembered.token);assert(JSON.parse(properties[sessionKey]).expires>Date.now()+29*24*60*60*1000);let rememberedState=JSON.parse(properties[sessionKey]);rememberedState.expires=Date.now()+10000;properties[sessionKey]=JSON.stringify(rememberedState);assert(call('session',{token:remembered.token,remember:true}).ok);assert(JSON.parse(properties[sessionKey]).expires>Date.now()+29*24*60*60*1000);rememberedState=JSON.parse(properties[sessionKey]);rememberedState.expires=Date.now()-1;properties[sessionKey]=JSON.stringify(rememberedState);expectError(call('session',{token:remembered.token,remember:true}),/期限/);console.log('PASS remembered 30-day lifetime, active renewal and expired-session rejection');
 assert(call('memberSave',{token,member:{name:'ぐう',role:'viewer',active:true,pin:'1357'}}).ok);const member=call('login',{name:'ぐう',pin:'1357'});assert(member.ok);expectError(call('memberSave',{token:member.token,member:{name:'勝手な管理者',role:'admin',active:true,pin:'5678'}}),/管理者/);expectError(call('save',{token:member.token,name:'events',items:[],revision:0}),/編集権限/);expectError(call('attendanceSave',{token:member.token,id:'__proto__',status:'出席'}),/ID/);
 expectError(call('attendanceSave',{token:member.token,id:'missing-practice',status:'出席'}),/予定が見つかりません/);
+expectError(call('eventDelivery',{token:member.token}),/編集権限/);
+assert.deepEqual(call('eventDelivery',{token}),{ok:true,run:null});
+const originalEvents=JSON.parse(files[properties.DB_FILE_ID]);
+const scoped=structuredClone(originalEvents);
+scoped.shared.events={revision:4,items:[{id:'task-test',date:'2099-01-01',title:'テスト',time:'14:00',venue:'会館',memo:'',performers:[],checklist:[
+ {label:'自分',done:false,assignees:['ぐう']},{label:'他の会員',done:false,assignees:['勇水']},{label:'除外',done:false,excluded:true,assignees:['ぐう']}
+]}]};
+files[properties.DB_FILE_ID]=JSON.stringify(scoped);
+const taskChange={token:member.token,id:'task-test',revision:4,index:0,done:true};
+for(const index of [1,2,-1])expectError(call('eventTask',{...taskChange,index}),/担当/);
+expectError(call('save',{token:member.token,name:'events',items:scoped.shared.events.items,revision:4}),/権限/);
+assert.equal(call('eventTask',{...taskChange,assignees:['他人']}).revision,5);
+expectError(call('eventTask',taskChange),/最新/);
+const tasksAfter=call('read',{token,name:'events'}).doc.items;
+assert.deepEqual(tasksAfter[0].checklist[0],{label:'自分',done:true,assignees:['ぐう']});
+expectError(call('save',{token,name:'events',items:[{...tasksAfter[0],audienceCount:0}],revision:5}),/翌日/);
+expectError(call('save',{token,name:'events',items:[{...tasksAfter[0],audienceCount:-1}],revision:5}),/来場者/);
+files[properties.DB_FILE_ID]=JSON.stringify(originalEvents);
+console.log('PASS task ownership, revision, delivery scope and post-show restrictions');
 const fixtureDb=JSON.parse(files[properties.DB_FILE_ID]);
 fixtureDb.shared.rehearsals={items:[{id:'practice-1',title:'通常稽古',date:'2026-11-21',time:'17:00',venue:'和室'}],revision:0};
 files[properties.DB_FILE_ID]=JSON.stringify(fixtureDb);

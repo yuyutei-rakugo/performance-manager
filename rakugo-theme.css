@@ -523,3 +523,37 @@ aside[aria-label="通知からの移動"]:not([hidden]) {
 .flyer-dialog [data-map-panel] .flyer-map-canvas{height:clamp(220px,36dvh,380px)}
 .flyer-dialog .flyer-map-actions{margin:4px 0}
 .flyer-dialog .flyer-map-actions button{min-height:44px;padding:5px 10px}
+
+/* 公演・稽古・記録で共通の操作と状態 */
+@media screen{
+ :root{--done:#176640;--pending:#a61c30;--neutral:#545e69;--requested:#1859a0}
+ :is(.event-card,.member-home,.block,.quick-attendance,.flyer-item,.record-edit-panel,#year-records details){background:white;border:1px solid var(--line);border-radius:14px}
+ :is(.event-card,.member-home,.block,.quick-attendance,#year-records) :is(h2,h3,legend){font-size:1.1rem;font-weight:700;line-height:1.45}
+ body :is(button,.primary,.secondary,.danger,.flyer-choice),body .flyer-dialog button,body .flyer-editor button,body .event-small-actions button{min-height:48px}
+ .event-small-actions:empty,.save-feedback:empty{display:none}
+ .show-today{display:grid;gap:4px;font-size:1.18rem;font-weight:700}
+ .show-today strong{color:var(--pending);font-size:1.35rem}
+ .show-today~#event-program{font-size:1.1rem}
+ .delivery-line{display:block;margin:6px 0;color:var(--muted);font-size:.8rem}
+ .event-meal{padding:12px;margin:12px 0}
+ .event-meal .attendance-group{min-width:0;margin:0}
+ .event-meal .rsvp-buttons{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+ .event-meal .rsvp-buttons button{font-size:1.1rem;padding:8px 2px;min-height:52px}
+ .event-meal .attendance-feedback{font-size:.88rem;margin:4px 0}
+ .event-meal .attendance-feedback:empty{display:none}
+ notebook-attendance .rsvp-buttons button[aria-pressed=true][value=出席],.rsvp-buttons button[aria-pressed=true][data-quick-status=出席]{background:var(--done);border-color:transparent;color:white}
+ notebook-attendance .rsvp-buttons button[aria-pressed=true][value=欠席],.rsvp-buttons button[aria-pressed=true][data-quick-status=欠席]{background:var(--pending);border-color:transparent;color:white}
+ notebook-attendance .rsvp-buttons button[aria-pressed=true][value=未定],.rsvp-buttons button[aria-pressed=true][data-quick-status=未定]{background:var(--neutral);border-color:transparent;color:white}
+ .task-summary.is-complete .task-status{color:var(--done)}
+ .task-summary.is-pending .task-status{color:var(--pending)}
+ .task-summary [data-own-task]{grid-column:1/-1}
+ .member-home [data-next-plan] h3{font-size:1.35rem}
+ .past-rehearsals{margin-top:24px}
+ #year-records details{margin:6px 0}
+ #year-records summary{cursor:pointer;padding:12px;min-height:48px;white-space:nowrap;overflow:auto}
+ #year-records .memo{padding:12px;white-space:pre-wrap;overflow-wrap:anywhere}
+ #year-records h3{margin:20px 0 8px}
+ #audience-form label{margin-bottom:8px}
+ .meal-settings input[type=checkbox]{width:22px;height:22px;vertical-align:middle;margin-right:8px}
+}
+@media print{#year-records{display:none}}

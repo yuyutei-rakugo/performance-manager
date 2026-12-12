@@ -1,6 +1,6 @@
-import {attendanceSlot} from './meal-attendance.js?v=20261208-final-review';
+import {attendanceSlot} from './meal-attendance.js?v=20261212-event';
 import {escapeHtml as esc} from './ui-text.js?v=20261208-final-review';
-import {cloud} from './cloud.js?v=20261208-final-review';
+import {cloud} from './cloud.js?v=20261212-event';
 import {validRehearsal,validAttendance,japanDate,untilJapanMidnight,featuredRehearsal,rehearsalBadge,rehearsalDateTime} from './rehearsal-model.js?v=20261208-final-review';
 import {scheduleChangeBadge,rehearsalTitle,loadLegacyRoster} from './record-transfer.js?v=20261208-final-review';
 const label=s=>s==='未回答'||!s?'未登録':s;

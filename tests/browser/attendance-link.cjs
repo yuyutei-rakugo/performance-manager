@@ -102,7 +102,9 @@ async function main(){
   await page.reload();
   await destination.getByText(/回答の受付状態を確認できません/).waitFor();
   assert.equal(await destination.locator('[data-submit]').count(),0);
-  await page.locator('.event-card notebook-attendance [data-submit]').first().waitFor();
+  await page.locator('[data-event=event-one]').click();
+  await page.locator('#event-dialog [data-field=mealStatus]').first().waitFor();
+  await page.locator('#event-dialog [data-close]').click();
   const currentModule=readFileSync(require.resolve('../../meal-attendance.js'),'utf8');
   const oldModule=execFileSync('git',['show','db325697440b7a02ec3f7859ab145477b0319a13:meal-attendance.js'],{encoding:'utf8'})
    .replace(/(attendance-link|cloud)\.js\?v=[\w-]+/g,(_,name)=>
