@@ -81,8 +81,7 @@ async function test(){
     assert.equal(own.comment,'通信中に追加した入力');
     assert.equal(own.status,'未回答');
     assert.equal(own.mealStatus,'出席');
-    await card.locator('summary').click();
-    await card.getByText('食事会：模擬会員').waitFor();
+    assert.equal(await card.locator('summary:visible').count(),0,'一般会員には打ち上げの回答一覧を表示しない');
     assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
     assert.deepEqual(failures,[]);
     await mkdir('test-artifacts',{recursive:true});
