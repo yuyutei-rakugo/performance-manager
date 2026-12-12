@@ -1,7 +1,7 @@
 import {mountAttendanceLink} from './attendance-link.js?v=20261208-final-review';
-import {attendanceEdits,attendanceLinkForm,attendanceSlot,mountMealEditor,mealFormValues} from './meal-attendance.js?v=20261208-final-review';
+import {attendanceEdits,attendanceLinkForm,attendanceSlot,mountMealEditor,mealFormValues} from './meal-attendance.js?v=20261212-event';
 import {escapeHtml as esc} from './ui-text.js?v=20261208-final-review';
-import {performanceCountdown} from './performance-countdown.js?v=20261208-final-review';
+import {performanceCountdown,japanDay} from './performance-countdown.js?v=20261208-final-review';
 import {openFlyerVenues} from './flyer-venues.js?v=20261212-simple';
 import {startEditor,finishEditor,hasEditorDraft,leaveEditor,guardEditor,editorState,saveRecovery,recoveryScope,recoveredEditState} from './editor-dialog.js?v=20261212-simple';
 import {performerPicker,updatePerformerPickers,readPerformer,showPerformerRoster} from './performer-picker.js?v=20261208-final-review';
@@ -9,7 +9,7 @@ import {applyConfirmedSchedule} from './schedule-bootstrap.js?v=20261208-final-r
 import {readCategories,saveCategories,validCategories,categoryOptions,mountCategories,mountCategoryAdder} from './categories.js?v=20261208-final-review';
 import {mountScheduleImport} from './schedule-import.js?v=20261208-final-review';
 import {loadLegacyRoster,scheduleChange,scheduleChangeBadge,preparationTemplates,draftTask,duplicateSchedule,copyScheduleInvite,validPerformer,timeline,formatDuration,toRecord,transferRecord,readRecords,mergeRecords,mergedRecords} from './record-transfer.js?v=20261208-final-review';
-import {cloud,startCloud,mountAccount} from './cloud.js?v=20261208-final-review';
+import {cloud,startCloud,mountAccount} from './cloud.js?v=20261212-event';
 'use strict';
 
 const key = 'yuitei.events.v1';
@@ -138,7 +138,7 @@ function progressMarkup(event) {
 let nextEventId, countdownTimer;
 function card(event,featured=false,countdownText='') {
   const [year, mon, day] = event.date.split('-');
-  return `<article class="event-card${featured?' featured-performance':''}"><div class="date-badge" aria-hidden="true"><small>${Number(mon)}月</small><strong>${Number(day)}</strong></div><div>${featured?'<h2 class="next-event-label">次回の公演</h2>':''}<h3>${esc(event.title)}</h3>${scheduleChangeBadge(event,esc)}<div class="meta"><span>${featured?esc(dateLabel(event.date)):year+'/'+mon+'/'+day} ${esc(event.time||'時間未定')}</span><span>＠ ${esc(event.venue)}</span></div></div>${featured?`<p class="performance-countdown" role="status">${esc(countdownText)}</p>`:''}${cloud.state.mealAttendance?attendanceSlot('event',event):''}${progressMarkup(event)}<div class="event-actions"><button class="secondary" data-event="${esc(event.id)}" aria-label="${esc(event.title)}の詳細">詳細を見る</button></div></article>`;
+  return `<article class="event-card${featured?' featured-performance':''}"><div class="date-badge" aria-hidden="true"><small>${Number(mon)}月</small><strong>${Number(day)}</strong></div><div>${featured?'<h2 class="next-event-label">次回の公演</h2>':''}<h3>${esc(event.title)}</h3>${scheduleChangeBadge(event,esc)}<div class="meta"><span>${featured?esc(dateLabel(event.date)):year+'/'+mon+'/'+day} ${esc(event.time||'時間未定')}</span><span>＠ ${esc(event.venue)}</span></div></div>${featured?`<p class="performance-countdown" role="status">${esc(countdownText)}</p>`:''}${progressMarkup(event)}<div class="event-actions"><button class="secondary" data-event="${esc(event.id)}" aria-label="${esc(event.title)}の詳細">詳細を見る</button></div></article>`;
 }
 const updateAttendanceLink=mountAttendanceLink('event',{
  state:()=>cloud.state,items:()=>events,loaded:()=>cloudLoaded,failed:()=>cloudLoadError,
@@ -187,16 +187,51 @@ function renderDetails(id,message='') {
   const event = events.find(item => item.id === id);
   if (!event) {eventDialog.close();return}
   eventDialog.dataset.eventId=id;
-  const rows=timeline(event.time,event.performers);
-  const program=rows.length?`<div class="program-scroll event-program-layout"><table class="program-table event-program-table" role="table" aria-label="出演順・演目"><colgroup><col class="program-order"><col class="program-performer"><col><col class="program-duration"><col class="program-end"></colgroup><thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">順</th><th scope="col" role="columnheader">演者・仲入り</th><th scope="col" role="columnheader">ネタ・演し物</th><th scope="col" role="columnheader" class="duration-value">持ち<wbr>時間</th><th scope="col" role="columnheader">終了<wbr>予定</th></tr></thead><tbody role="rowgroup">${rows.map((p,i)=>`<tr role="row"><td role="cell">${i+1}</td><td role="cell">${esc(p.type==='break'?'仲入り':p.stageName)}</td><td role="cell">${esc(p.piece)}</td><td role="cell" class="duration-value"><span class="program-mobile-label" aria-hidden="true">持ち時間</span><span>${formatDuration(Number.isFinite(p.minutes)?p.minutes*60:null).replace('分','分<wbr>')}</span></td><td role="cell"><span class="program-mobile-label" aria-hidden="true">終了予定</span><span>${p.end}</span></td></tr>`).join('')}</tbody></table></div>`:'<p class="muted">出演者は未登録です。</p>';
+  const day=japanDay(Date.now()),isToday=event.date===day;
+  const detailRevision=cloudRevision;
+  const rows=event.performers.some(p=>p.type!=='break'&&p.stageName?.trim())?timeline(event.time,event.performers):[];
+  const program=rows.length?`<div class="program-scroll event-program-layout"><table class="program-table event-program-table" role="table" aria-label="出演順・演目"><colgroup><col class="program-order"><col class="program-performer"><col><col class="program-duration"><col class="program-end"></colgroup><thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">順</th><th scope="col" role="columnheader">演者・仲入り</th><th scope="col" role="columnheader">ネタ・演し物</th><th scope="col" role="columnheader" class="duration-value">持ち<wbr>時間</th><th scope="col" role="columnheader">終了<wbr>予定</th></tr></thead><tbody role="rowgroup">${rows.map((p,i)=>`<tr role="row"><td role="cell">${i+1}</td><td role="cell">${esc(p.type==='break'?'仲入り':p.stageName)}</td><td role="cell">${esc(p.piece)}</td><td role="cell" class="duration-value"><span class="program-mobile-label" aria-hidden="true">持ち時間</span><span>${formatDuration(Number.isFinite(p.minutes)?p.minutes*60:null).replace('分','分<wbr>')}</span></td><td role="cell"><span class="program-mobile-label" aria-hidden="true">終了予定</span><span>${p.end}</span></td></tr>`).join('')}</tbody></table></div>`:'';
 
+  const programBlock=rows.length?`<section class="block" id="event-program"><h3>出演順・演目</h3>${program}${rows.length?'<button type="button" class="secondary" id="print-program">番組表を印刷</button>':''}</section>`:'';
+  const afterShow=editable()&&event.date<day&&!event.archivedAt;
   eventDialog.innerHTML = `<div class="dialog-body"><div class="dialog-head"><h2 id="event-heading">${esc(event.title)}</h2><button type="button" data-close="event-dialog" aria-label="閉じる">×</button></div>
-    ${scheduleChangeBadge(event,esc)}<p>${dateLabel(event.date)} ${esc(event.time||'時間未定')}<br>会場　${esc(event.venue)}<br>区分　${esc(event.kind||'その他公演')}</p>
+    ${scheduleChangeBadge(event,esc)}<p class="${isToday?'show-today':''}">${isToday?'<strong>本日開催</strong> ':''}${dateLabel(event.date)} ${esc(event.time||'時間未定')}<br>会場　${esc(event.venue)}<br>区分　${esc(event.kind||'その他公演')}</p>
+    ${isToday?programBlock:''}
+    ${cloud.state.mealAttendance&&event.meal?.state==='planned'?attendanceSlot('event',event):''}
     ${cloud.state.provider==='apps-script'&&cloud.state.role?'<div class="event-flyer-actions"><button type="button" class="primary" data-flyers>チラシ配布・掲示</button><button type="button" class="secondary" data-add-flyer>掲示先を追加</button></div>':''}
-    <div class="event-small-actions">${editable()?'<button class="secondary" data-edit>編集する</button><button type="button" class="secondary" data-duplicate>予定を複製</button>':''}<button type="button" class="secondary" data-copy-invite>LINE案内文をコピー</button></div><p class="save-feedback" role="status">${esc(message)}</p>
-    <section class="block" id="event-program"><h3>出演順・演目</h3>${program}${rows.length?'<button type="button" class="secondary" id="print-program">番組表を印刷</button>':''}</section>
-    <section class="block"><h3>準備チェックリスト</h3>${progressMarkup(event)}${event.checklist.map(item => `<div class="check-row task-summary ${item.excluded?'is-excluded':item.done?'is-complete':'is-pending'}"><span class="task-status">${item.excluded?'対象外':item.done?'✓ 完了':'未完了'}</span><strong>${esc(item.label)}</strong><small>担当：${esc((item.assignees||[]).join('・')||'未設定')} ／ 完了予定：${esc(item.dueDate||'未設定')}</small></div>`).join('')}</section>
+    <div class="event-small-actions">${editable()?'<button class="secondary" data-edit>編集する</button><button type="button" class="secondary" data-duplicate>予定を複製</button><button type="button" class="secondary" data-copy-invite>LINE案内文をコピー</button>':''}</div><p class="save-feedback" role="status">${esc(message)}</p>
+    ${isToday?'':programBlock}
+    <section class="block"><h3>準備チェックリスト</h3>${progressMarkup(event)}${event.checklist.map((item,index) => `<div class="check-row task-summary ${item.excluded?'is-excluded':item.done?'is-complete':'is-pending'}"><span class="task-status">${item.excluded?'対象外':item.done?'✓ 完了':'未完了'}</span><strong>${esc(item.label)}</strong><small>担当：${esc((item.assignees||[]).join('・')||'未設定')} ／ 完了予定：${esc(item.dueDate||'未設定')}</small>${cloud.state.eventTools&&!event.archivedAt&&!item.excluded&&item.assignees?.includes(cloud.state.stageName)?`<button type="button" class="secondary" data-own-task="${index}">${item.done?'未完了に戻す':'完了にする'}</button>`:''}</div>`).join('')}</section>
+    ${afterShow?`<form class="block" id="audience-form"><h3>公演後の記録</h3><label>来場者数（人）<input type="number" name="count" min="0" step="1" max="9007199254740991" value="${esc(event.audienceCount??'')}"></label><label>一言メモ<input name="note" maxlength="300" placeholder="天候・反響など" value="${esc(event.audienceNote)}"></label><button class="secondary">記録を保存</button><p role="status"></p></form>`:''}
     <section class="block"><h3>メモ</h3><p class="memo">${esc(event.memo) || 'メモはありません。'}</p></section><section class="block" hidden><button type="button" class="primary" id="transfer-event" ${editable()?'':'disabled'}>${event.archivedAt?'記録を更新する':'終了して記録へ移す'}</button><p class="muted">終了した内容を記録に保存します。元データは転記済みの一覧に残ります。</p>${event.archivedAt?'<button type="button" class="secondary" id="unarchive-event">公演一覧に戻す</button>':''}</section></div>`;
+  const current=()=>eventDialog.open&&eventDialog.dataset.eventId===id&&!$('event-form');
+  for(const button of eventDialog.querySelectorAll('[data-own-task]'))button.onclick=async()=>{
+   const index=Number(button.dataset.ownTask),done=!event.checklist[index].done;
+   button.disabled=true;
+   try{
+    const result=await cloud.push('eventTask',{id,index,done,revision:detailRevision});
+    if(cloudRevision===detailRevision&&events.includes(event)){
+     event.checklist[index].done=done;cloudRevision=result.revision;render();
+     if(current())renderDetails(id,'準備項目を保存しました。');
+    }
+   }catch(error){
+    button.disabled=false;
+    if(button.isConnected)eventDialog.querySelector('.save-feedback').textContent='保存できませんでした。'+error.message;
+   }
+  };
+  const audience=$('audience-form');
+  if(audience)audience.onsubmit=async e=>{
+   e.preventDefault();
+   const updated={...event,audienceNote:audience.elements.note.value.trim()};
+   if(audience.elements.count.value==='')delete updated.audienceCount;
+   else updated.audienceCount=Number(audience.elements.count.value);
+   const feedback=audience.querySelector('[role=status]');
+   if(detailRevision!==cloudRevision){feedback.textContent='最新の予定を確認してください。';return}
+   audience.querySelector('button').disabled=true;
+   const ok=await save(events.map(item=>item.id===id?updated:item),detailRevision,error=>feedback.textContent=error);
+   audience.querySelector('button').disabled=false;
+   if(ok&&current())renderDetails(id,'公演後の記録を保存しました。');
+  };
   if($('print-program'))$('print-program').onclick=()=>{
     document.body.classList.add('print-program');
     window.addEventListener('afterprint',()=>document.body.classList.remove('print-program'),{once:true});
@@ -207,7 +242,7 @@ function renderDetails(id,message='') {
   eventDialog.querySelector('[data-edit]')?.addEventListener('click',()=>renderForm(events.find(item=>item.id===id)));
   eventDialog.querySelector('[data-add-flyer]')?.addEventListener('click',()=>openFlyerVenues(event,true));
   eventDialog.querySelector('[data-flyers]')?.addEventListener('click',()=>openFlyerVenues(event));
-  eventDialog.querySelector('[data-copy-invite]').onclick=()=>copyScheduleInvite('event',event,notify);
+  eventDialog.querySelector('[data-copy-invite]')?.addEventListener('click',()=>copyScheduleInvite('event',event,notify));
   eventDialog.querySelector('[data-duplicate]')?.addEventListener('click',()=>{const value=duplicateSchedule('event',event);renderForm(null,{value,duplicated:true});notify('日時を確認して保存してください。演目と出欠は引き継ぎません。')});
   showEvent();
 }
@@ -286,6 +321,14 @@ function renderForm(existing,recovery) {
     <section class="block"><h3>出演順・演目</h3><p class="muted">会員を選ぶか、「ゲスト演者を入力」から高座名を入力できます。終了予定は開演時刻と持ち時間から計算します。</p><p class="muted" role="status" data-roster-status></p><button type="button" class="secondary" data-roster-retry hidden>名簿を更新</button><div id="performers"></div><div class="entry-actions"><button type="button" class="secondary" id="add-performer">＋ 出演者を追加</button> <button type="button" class="secondary" id="add-break">＋ 仲入りを追加</button></div></section>
     <section class="block"><h3>準備チェックリスト</h3>${!existing?'<p class="muted">最新のリストの項目をコピーしました。完了・対象外・担当者・完了予定日はリセットしています。</p>':''}<div id="task-rows"></div><button type="button" class="secondary" id="add-task">＋ 末尾に項目を追加</button></section>
     <section class="block"><label>公演メモ<textarea name="memo" rows="4"></textarea></label></section>${existing?'<section class="delete-zone"><button type="button" class="secondary" id="show-delete" aria-expanded="false" aria-controls="delete-confirmation">この公演を削除する…</button><div id="delete-confirmation" hidden><p>削除すると、この公演の出演者・準備リスト・メモも削除されます。</p><label><input type="checkbox" id="confirm-delete">この公演を削除することを確認しました</label><button type="button" class="danger" id="delete-event" disabled>公演を削除する</button></div></section>':''}</form></div>`;
+  if(cloud.state.eventTools&&existing){
+   const status=document.createElement('small');status.className='delivery-line';
+   $('event-form').querySelector('.fields').after(status);
+   status.textContent='通知の配信状況を確認中…';
+   cloud.push('eventDelivery').then(({run})=>{
+    status.textContent=run?'直近の定期通知（全体） '+new Date(run.at).toLocaleString('ja-JP',{timeZone:'Asia/Tokyo'})+' 受付'+run.accepted+'件・失敗'+run.failed+'件':'定期通知の配信記録はありません。';
+   }).catch(()=>status.textContent='通知の配信状況を取得できませんでした。');
+  }
   mountCategoryAdder($('event-form').elements.kind,()=>events.map(e=>e.kind));
   $('event-form').elements.memo.value = event.memo;
   const taskRows=$('task-rows');

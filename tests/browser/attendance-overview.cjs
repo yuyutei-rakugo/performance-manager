@@ -59,6 +59,12 @@ async function main(){
     assert(await page.locator('main .tabs').isVisible());
     await page.screenshot({path:`test-artifacts/attendance-overview-collapsed-${width}.png`});
     await summary.click();
+    if(width===390){
+     for(let repeat=0;repeat<2;repeat++){
+      await page.reload();
+      await panel.locator('details[open] li').first().waitFor();
+     }
+    }
     assert.equal(await panel.getByText('稽古 未定',{exact:true}).isVisible(),width===320);
     await page.addStyleTag({content:'html { font-size: 200% !important; }'});
     assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));

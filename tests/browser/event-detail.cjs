@@ -1,0 +1,104 @@
+const assert=require('node:assert/strict');
+const {mkdir}=require('node:fs/promises');
+const {chromium,devices}=require('playwright');
+const base=new URL(process.env.AUDIT_URL||'http://127.0.0.1:8151/');
+assert.equal(base.hostname,'127.0.0.1');
+const endpoint='https://script.google.com/macros/s/mock-event/exec';
+const plan={id:'event-test',title:'冬の落語会',date:'2026-12-20',time:'14:00',venue:'市民会館　小ホール',memo:'',kind:'定期落語会',
+ performers:[{name:'',stageName:'春風',piece:'時そば',minutes:15},{name:'',stageName:'小梅',piece:'芝浜',minutes:25}],
+ checklist:[{label:'受付の準備',assignees:['春風'],done:false},{label:'音響を確認',assignees:['小梅'],done:true}],
+ meal:{state:'planned',name:'打ち上げ',details:'終演後、駅前に集合'}};
+(async()=>{
+ await mkdir('test-artifacts/event89',{recursive:true});
+ const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH});
+ try{
+  for(const role of ['viewer','admin','editor']){
+   const page=await browser.newPage({...devices['Pixel 7'],viewport:{width:390,height:844},serviceWorkers:'block'});
+   const errors=[];
+   page.on('pageerror',e=>errors.push(e.message));
+   page.setDefaultTimeout(8000);
+   await page.clock.setFixedTime(new Date('2026-12-12T04:05:00Z'));
+   await page.addInitScript(()=>localStorage.setItem('yuitei.session','test'));
+   let event=structuredClone(plan),answer='未回答',fail=false,revision=1,delivery=0;
+   await page.route('**/cloud-config.json',route=>route.fulfill({json:{enabled:true,provider:'apps-script',endpoint}}));
+   await page.route(endpoint,route=>{
+    const req=route.request().postDataJSON();
+    const send=data=>route.fulfill({headers:{'access-control-allow-origin':'*'},json:{ok:true,...data}});
+    const member={id:'test',role,name:'春風',mealAttendance:true,mealAttendanceRevision:2,eventTools:true};
+    switch(req.action){
+     case 'session':return send({member});
+     case 'usageRecord':return send({});
+     case 'roster':return send({members:[member]});
+     case 'read':return send({doc:{items:req.name==='events'?[event]:[],revision}});
+     case 'eventDelivery':delivery++;return send({run:{at:'2026-12-10T12:00:00Z',accepted:3,failed:1}});
+     case 'save':assert.notEqual(role,'viewer');event=req.items[0];return send({revision:++revision});
+     case 'eventTask':assert.equal(req.index,0);event.checklist[0].done=req.done;revision++;return send({revision,doc:{revision,items:[event]}});
+     case 'planAttendanceRead':
+     case 'planAttendanceSaveChecked':{
+      if(req.action==='planAttendanceSaveChecked'){
+       assert.equal(req.status,undefined);assert.equal(req.expected.mealStatus,answer);
+       if(fail)return send({ok:false,error:'通信失敗'});
+       answer=req.mealStatus;
+      }
+      const own={mealStatus:answer,comment:''};
+      return send({own,meal:event.meal,mealPresent:[],mealGeneration:0,checkedAttendanceSave:1,
+       ...(role==='viewer'?{}:{people:[{...member,...own,changes:[]}]})});
+     }
+     default:throw Error(req.action);
+    }
+   });
+   const dialog=page.locator('#event-dialog');
+   const go=async()=>{if(page.url()!=='about:blank')await page.evaluate(()=>sessionStorage.removeItem('yuitei.session.views.v1'));await page.goto(new URL('?detail=event-test',base).href);await dialog.locator('#event-heading').waitFor()};
+   const shot=async name=>{
+    await page.evaluate(()=>document.fonts.ready);
+    assert(await dialog.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+    await page.screenshot({path:'test-artifacts/event89/'+name+'.png'});
+   };
+   await go();
+   await dialog.locator('.event-meal').waitFor();
+   assert.equal(await dialog.locator('[data-submit],[data-field=status],#audience-form').count(),0);
+   assert.equal(await dialog.locator('[data-edit],[data-duplicate],[data-copy-invite]').count(),role==='viewer'?0:3);
+   assert.equal(await dialog.locator('[data-manage]').count(),role==='viewer'?0:1);
+   assert.equal(await dialog.locator('[data-own-task]').count(),1);
+   if(role==='viewer'){
+    await shot('member');
+    await dialog.getByRole('button',{name:'出席',exact:true}).click();
+    await dialog.getByText('保存済み 13:05',{exact:true}).waitFor();
+    await shot('saved');
+    fail=true;
+    await dialog.getByRole('button',{name:'欠席',exact:true}).click();
+    await dialog.getByText('保存できませんでした。もう一度押してください').waitFor();
+    assert.equal(await dialog.locator('[aria-pressed=true][data-field]').getAttribute('value'),'出席');
+    fail=false;await dialog.getByRole('button',{name:'未定',exact:true}).click();
+    await dialog.getByText('保存済み 13:05',{exact:true}).waitFor();
+    await dialog.locator('[data-own-task]').click();
+    await dialog.getByText('未完了に戻す').waitFor();
+    assert.equal(delivery,0);
+    event.date='2026-12-12';await go();await dialog.getByText('本日開催').waitFor();
+    await dialog.locator('.event-meal').waitFor();await shot('today');
+    event.date='2026-12-11';event.meal.state='none';event.performers=[];await go();
+    assert.equal(await dialog.locator('#event-program,notebook-attendance,#audience-form').count(),0);
+   }else{
+    if(role==='admin')await shot('admin');
+    await dialog.locator('[data-edit]').click();
+    await dialog.getByText(/受付3件・失敗1件/).waitFor();
+    const toggle=dialog.getByLabel('打ち上げの出欠を取る');
+    assert(await toggle.isChecked());
+    await toggle.uncheck();
+    await dialog.locator('#event-form button[type=submit]').click();
+    await dialog.locator('[data-edit]').waitFor();
+    assert.equal(event.meal.state,'none');
+    assert.equal(await dialog.locator('notebook-attendance').count(),0);
+    event.date='2026-12-12';await go();assert.equal(await dialog.locator('#audience-form').count(),0);
+    event.date='2026-12-11';await go();
+    await dialog.getByLabel('来場者数（人）').fill('0');
+    await dialog.getByLabel('一言メモ').fill('雨天');
+    await dialog.getByText('記録を保存',{exact:true}).click();
+    await dialog.getByText('公演後の記録を保存しました。').waitFor();
+    assert.equal(event.audienceCount,0);assert.equal(event.audienceNote,'雨天');
+   }
+   assert.deepEqual(errors,[]);await page.close();
+  }
+  console.log('PASS event permissions, meal one-tap success, rollback and change, empty panels, JST, assigned task and audience');
+ }finally{await browser.close()}
+})().catch(e=>{console.error(e);process.exitCode=1});

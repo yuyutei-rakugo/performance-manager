@@ -91,7 +91,7 @@ export async function startCloud(){
   state.configured=true;state.provider=config.provider||'firebase';state.message='ログイン状態を確認しています。';emit();
   if(config.provider==='apps-script'){if(!/^https:\/\/script\.google\.com\/macros\/s\/[^/]+\/exec$/.test(config.endpoint||'')){
    state.connectionIssue='configuration';state.ready=true;state.message='共通保存の接続先設定を確認してください。';emit();return
-  }const {createPinClient}=await import('./pin-cloud.js?v=20261208-final-review');pinClient=createPinClient(config.endpoint,state,emit);await pinClient.start({recordUsage:true});return}
+  }const {createPinClient}=await import('./pin-cloud.js?v=20261212-event');pinClient=createPinClient(config.endpoint,state,emit);await pinClient.start({recordUsage:true});return}
   const base='https://www.gstatic.com/firebasejs/12.6.0/';
   const [app,authApi,store]=await Promise.all([import(base+'firebase-app.js'),import(base+'firebase-auth.js'),import(base+'firebase-firestore.js')]);
   api={...authApi,...store};const firebase=app.initializeApp(config.firebase);auth=api.getAuth(firebase);db=api.getFirestore(firebase);
@@ -195,29 +195,49 @@ export function mountAccount(){
    panel.hidden=!account;
   };
  }
+ const reportLine=(parent,tag,text)=>{
+  const line=document.createElement(tag);
+  line.textContent=text;
+  parent.append(line);
+  return line;
+ };
+ const reportTime=value=>new Date(value).toLocaleString('ja-JP',{timeZone:'Asia/Tokyo'});
  const showReport=mountReport('#push-report','pushReport','[data-push-devices]',
   '確認できませんでした。閉じてから開き直してください。',(result,reportStatus,devices)=>{
    const mode={off:'停止',pilot:'管理者テスト',members:'会員向け'}[result.mode];
-   const time=value=>new Date(value).toLocaleString('ja-JP',{timeZone:'Asia/Tokyo'});
    const run=result.lastRun, test=result.lastTest;
-   reportStatus.textContent=[
-    mode+'。登録端末 '+result.registered+'／'+result.limit+'台。',
-    run?'定期配信 '+time(run.at)+'。受付 '+run.accepted+'件、再試行予定 '+run.retry+'件、失敗 '+run.failed+'件、失効 '+run.expired+'件。':'定期配信の記録はまだありません。',
-    test?'テスト '+time(test.at)+'。'+(test.accepted?'通知サービスが受付。':'通知サービスの受付を確認できませんでした。'):'',
-    '端末に届いたかは、端末の通知欄で確認してください。',
-   ].filter(Boolean).join(' ');
-   for(const device of result.devices||[]){
-    const row=document.createElement('p');
-    row.textContent=device.name+'：'+(device.registered?'登録済み':'未登録')+'／'+(device.testAt?(device.accepted?'テスト受付済み':'テスト受付未確認')+' '+time(device.testAt):'テスト未実施')+'／'+(device.openedAt?'通知を開いた日時 '+time(device.openedAt):'開封未確認');
-    devices.append(row);
+   reportStatus.textContent=mode+' ・ 登録端末 '+result.registered+'／'+result.limit+'台';
+   if(run){
+    reportLine(devices,'p','定期配信　'+reportTime(run.at));
+    reportLine(devices,'p',`通知サービス受付 ${run.accepted}件 ／ 再試行予定 ${run.retry}件 ／ 失敗 ${run.failed}件 ／ 失効 ${run.expired}件`);
+   }else reportLine(devices,'p','定期配信の記録はまだありません。');
+   if(test)reportLine(devices,'p','最終テスト　'+reportTime(test.at)+' ・ '+(test.accepted?'通知サービス受付済み':'通知サービス受付未確認'));
+   reportLine(devices,'p','端末への到達は端末の通知欄で確認してください。');
+   if(!result.devices?.length)return;
+   const details=document.createElement('details');
+   reportLine(details,'summary','会員・端末別の登録とテスト結果');
+   const list=document.createElement('ul');
+   list.className='settings-report-list';
+   const totals=new Map(),numbers=new Map();
+   for(const device of result.devices){
+    if(device.registered)totals.set(device.name,(totals.get(device.name)||0)+1);
    }
+   for(const device of result.devices){
+    let name=device.name;
+    if(device.registered&&totals.get(name)>1){
+     const number=(numbers.get(name)||0)+1;
+     numbers.set(name,number);
+     name+=`（端末 ${number}）`;
+    }
+    const row=document.createElement('li');
+    reportLine(row,'strong',name+' ・ '+(device.registered?'登録済み':'未登録'));
+    reportLine(row,'span',device.testAt?(device.accepted?'テスト受付済み':'テスト受付未確認')+' '+reportTime(device.testAt):'テスト未実施');
+    reportLine(row,'span','テスト通知の開封 '+(device.openedAt?reportTime(device.openedAt):'未確認'));
+    list.append(row);
+   }
+   details.append(list);
+   devices.append(details);
  });
- function reportLine(parent,tag,text){
-  const node=document.createElement(tag);
-  node.textContent=text;
-  parent.append(node);
-  return node;
- }
  const showUsage=mountReport('#usage-report','usageReport','[data-usage-rows]',
   '利用状況を取得できませんでした。閉じてから開き直してください。',(result,usageStatus,usageRows)=>{
    const rate=count=>result.total?Math.round(count/result.total*100)+'％':'—';

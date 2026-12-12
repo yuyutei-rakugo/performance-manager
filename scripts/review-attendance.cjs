@@ -154,14 +154,14 @@ async function capture(browser,width,role,engine){
    const checkColor=async(field,value,color)=>page.waitForFunction(([selector,expected])=>
     getComputedStyle(document.querySelector(selector)).backgroundColor===expected,
     [`[data-field="${field}"][value="${value}"]`,color],{timeout:2000});
-   await checkColor('status','出席','rgb(38, 115, 77)');
-   await checkColor('mealStatus','未定','rgb(168, 117, 22)');
+   await checkColor('status','出席','rgb(23, 102, 64)');
+   await checkColor('mealStatus','未定','rgb(84, 94, 105)');
    await shot('06-unsaved');
    await send();
    await card.getByText('自分の回答：未定',{exact:true}).waitFor();
    await shot('04-present-meal-undecided');
    await button('status','欠席').click();
-   await checkColor('status','欠席','rgb(183, 70, 70)');
+   await checkColor('status','欠席','rgb(166, 28, 48)');
    await button('mealStatus','出席').click();
    fail=true;
    await send();

@@ -1,4 +1,4 @@
-import {cloud} from './cloud.js?v=20261208-final-review';
+import {cloud} from './cloud.js?v=20261212-event';
 import {attendanceLink} from './attendance-link.js?v=20261208-final-review';
 
 const panel=document.getElementById('attendance-overview');
@@ -51,7 +51,7 @@ if(panel){
    try{
     const stored=sessionStorage.getItem(expansionKey);
     wantsExpanded=!!member&&stored===member;
-    if(stored&&(member||signedOut))
+    if(stored&&(member||signedOut)&&!wantsExpanded)
      sessionStorage.removeItem(expansionKey);
    }catch{}
   }

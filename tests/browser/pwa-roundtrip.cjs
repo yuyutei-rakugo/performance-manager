@@ -24,8 +24,11 @@ async function main(){
   if(!url.pathname.startsWith(prefix)||!/^\w[\w.-]*$/.test(file))return res.writeHead(404).end();
   if(file==='cloud-config.json')return json({enabled:true,provider:'apps-script',endpoint});
   try{
-   if(!candidate&&!oldFiles.has(file))oldFiles.set(file,execFileSync('git',['show',baseline+':'+file],{stdio:['ignore','pipe','ignore']}));
-   const content=candidate?readFileSync(file):oldFiles.get(file);
+   // A late registration.update() from the preceding page can arrive after
+   // candidate changes. Serve worker bytes matching the requested version.
+   const current=file==='sw.js'?url.search===new URL(readFileSync('install.js','utf8').match(/\.\/sw\.js\?v=[\w-]+/)[0],url).search:candidate;
+   if(!current&&!oldFiles.has(file))oldFiles.set(file,execFileSync('git',['show',baseline+':'+file],{stdio:['ignore','pipe','ignore']}));
+   const content=current?readFileSync(file):oldFiles.get(file);
    res.writeHead(200,{'Content-Type':mime[file.split('.').pop()]||'application/octet-stream','Cache-Control':'no-store'}).end(content);
   }catch{res.writeHead(404).end()}
  });
@@ -70,7 +73,13 @@ async function main(){
    assert(answerReads>=step+1);
    const script=next?readFileSync('install.js','utf8'):oldFiles.get('install.js').toString();
    const worker=new URL(script.match(/\.\/sw\.js\?v=[\w-]+/)[0],origin).href;
-   await page.waitForFunction(expected=>navigator.serviceWorker.controller?.scriptURL===expected,worker);
+   console.log('Checking worker',step,worker);
+   await page.waitForFunction(async expected=>{
+    const registration=await navigator.serviceWorker.getRegistration();
+    return navigator.serviceWorker.controller?.scriptURL===expected&&
+     registration?.active?.scriptURL===expected&&registration.active.state==='activated'&&
+     !registration.installing&&!registration.waiting;
+   },worker);
    const manifestLink=await page.locator('link[rel=manifest]').getAttribute('href');
    const manifest=await (await context.request.get(new URL(manifestLink,origin).href)).json();
    assert.deepEqual(manifest,baselineManifest);

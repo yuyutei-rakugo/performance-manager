@@ -114,7 +114,7 @@ export function createPinClient(endpoint,state,emit){
   try{sessionStorage.setItem(identityKey,JSON.stringify({token,endpoint,member,checkedAt:Date.now()}))}catch{}
  }
  function clear(){state.attendanceOverview=null;state.attendanceOverviewError=false;latestOverviewTime=0;latestOverviewRequest=0;completedOverviewWrite=0;try{sessionStorage.removeItem(identityKey);sessionStorage.removeItem(viewKey)}catch{}views.clear();epoch++;rosterRequest=null;for(const entry of streams.values()){stopTimer(entry);entry.closed=true}streams.clear();pending.clear();attendanceWrites.clear()}
- function identity(member){state.connectionIssue=null;state.user=member?{uid:member.id,email:member.name}:null;state.stageName=member?.name||null;state.role=member?.role||null;state.owner=!!member?.owner;state.attendanceProxy=member?.attendanceProxy===true;state.attendanceReminderRevision=member?.attendanceReminderRevision;state.mealAttendanceRevision=member?.mealAttendanceRevision;state.mealAttendance=member?.mealAttendance===true&&member.mealAttendanceRevision===2;state.ready=true;state.message=member?'共通保存：'+member.name+'（'+({admin:'管理者',editor:'編集可',viewer:'会員'}[member.role])+'）':'登録名と4桁の暗証番号でログインしてください。';emit()}
+ function identity(member){state.connectionIssue=null;state.user=member?{uid:member.id,email:member.name}:null;state.eventTools=member?.eventTools===true;state.stageName=member?.name||null;state.role=member?.role||null;state.owner=!!member?.owner;state.attendanceProxy=member?.attendanceProxy===true;state.attendanceReminderRevision=member?.attendanceReminderRevision;state.mealAttendanceRevision=member?.mealAttendanceRevision;state.mealAttendance=member?.mealAttendance===true&&member.mealAttendanceRevision===2;state.ready=true;state.message=member?'共通保存：'+member.name+'（'+({admin:'管理者',editor:'編集可',viewer:'会員'}[member.role])+'）':'登録名と4桁の暗証番号でログインしてください。';emit()}
  function signOut(){
   if(readStorage(localStorage)===token)removeStorage(localStorage);
   if(readStorage(sessionStorage)===token)removeStorage(sessionStorage);
@@ -283,7 +283,11 @@ export function createPinClient(endpoint,state,emit){
    }catch(error){if(!error.sessionInvalid)throw error}
   },
   async login(name,pin,keep=true){const result=await call('login',{name,pin,remember:keep});clear();token=result.token;remember=keep;persist();rememberMember(result.member);identity(result.member);if(trackForeground)recordVisibleUsage();void reconcileDeviceSubscription(epoch)},
-  push(action,data){return call(action,data,true)},
+  async push(action,data){
+   const result=await call(action,data,true);
+   if(action==='eventTask'&&result.doc)confirmed('read',{name:'events'},result.doc);
+   return result;
+  },
   async logout(){
    const unsubscribe=deviceSubscription().then(sub=>sub?.unsubscribe());
    const request=call('logout');signOut();
