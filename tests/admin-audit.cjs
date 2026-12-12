@@ -14,7 +14,7 @@ w.mountAccount=()=>{};
 w.startCloud=()=>{};
 w.fetch=async()=>({ok:true,json:async()=>({records:[record]})});
 w.HTMLDialogElement.prototype.close=function(){this.open=false};
-w.cloud={
+w.cloud={can:()=>true,
  state:{configured:true,ready:true,user:{},provider:'apps-script',role:'admin',stageName:'管理者',owner:true},
  onState(fn){fn(this.state)},
  async readShared(name){

@@ -52,7 +52,7 @@ async function main() {
       await page.goto(notebook);
     await page.locator('body > nav [data-management-mode]').click();
       await page.getByRole('button',{name:'設定',exact:true}).click();
-      const dialog = page.getByRole('dialog',{name:'管理者設定'});
+      const dialog = page.getByRole('dialog',{name:'設定'});
       await dialog.getByText('出欠リマインド',{exact:true}).waitFor();
       assert.equal(requests.filter(action => action === 'attendanceReminderAdmin').length,0);
       await dialog.getByText('出欠リマインド',{exact:true}).click();

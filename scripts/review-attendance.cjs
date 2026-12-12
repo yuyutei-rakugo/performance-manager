@@ -326,7 +326,7 @@ async function capacity(browser){
  });
  try{
   await page.goto(new URL('admin.html',base).href);
-    await page.locator('body > nav [data-management-mode]').click();
+
   const backup=page.locator('#backup-panel');
   await backup.waitFor();
   assert.equal(await backup.locator('#backup-list').isVisible(),false);
