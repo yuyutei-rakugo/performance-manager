@@ -78,6 +78,7 @@ async function main(){
   console.log('PASS no event attendance request without a meal, explicit reload fetches new event meal setting');
 
   await admin.page.goto(new URL('rehearsals.html',base).href);
+    await admin.page.locator('body > nav [data-management-mode]').click();
   const first=admin.page.locator('.member-home notebook-attendance');
   await first.locator('[data-manage]>summary').click();
   await first.locator('[name=memberId]').selectOption('viewer');
@@ -88,7 +89,11 @@ async function main(){
   assert.equal(await detail.locator('[name=status]').inputValue(),'未定');
   await detail.locator('[name=mealStatus]').selectOption('欠席');
   assert.equal(await first.locator('[name=mealStatus]').inputValue(),'欠席');
-  await admin.page.locator('dialog[open] [data-close]').click();
+  const prompt=admin.page.waitForEvent('dialog').then(async dialog=>{
+   assert.equal(dialog.message(),'保存されていません。戻りますか');await dialog.accept();
+  });
+  await admin.page.locator('dialog[open] [data-dismiss]').click();
+  await prompt;
   await first.getByRole('button',{name:'代理回答を保存する'}).click();
   await first.locator('td[data-answer=未定]').waitFor();
   assert.equal(member.status,'未定');
@@ -97,49 +102,51 @@ async function main(){
   await user.page.goto(new URL('rehearsals.html',base).href);
   const card=user.page.locator('.member-home notebook-attendance');
   await card.locator('[data-field=status][value=欠席]').click();
-  await card.locator('[data-field=mealStatus][value=未定]').click();
+  await card.getByText(/保存済み /).waitFor();
   await admin.page.locator('[data-open-rehearsal]').first().click();
   await admin.page.locator('#edit-rehearsal-inside').click();
   await admin.page.locator('[name=mealState]').selectOption('cancelled');
   await admin.page.locator('dialog[open]').getByRole('button',{name:'変更を保存する'}).click();
   await admin.page.locator('dialog[open]').getByRole('heading',{level:2}).filter({hasText:'通常稽古'}).waitFor();
   assert.equal(schedule.meal.state,'cancelled');
-  await card.getByRole('button',{name:'回答を保存する'}).click();
+  await card.locator('[data-field=mealStatus][value=未定]').click();
   await card.getByText(/食事会の未保存の選択を取り消しました/).waitFor();
   assert.equal(member.status,'欠席');
   assert.equal(member.mealStatus,'欠席');
   assert.equal(await card.locator('[data-field=mealStatus]').count(),0);
   assert.equal(await card.locator('[data-current=mealStatus]').count(),0);
-  assert.equal(await card.locator('[data-submit]').textContent(),'✓ 保存済み');
+  assert.equal(await card.locator('[data-submit]').count(),0);
   console.log('PASS featured edit saves meal cancellation; shared proxy form; stale hidden draft preserves saved meal and main write');
-  await card.locator('[data-field=status][value=出席]').click();
   member.status='未定';
-  await card.getByRole('button',{name:'回答を保存する'}).click();
+  await card.locator('[data-field=status][value=出席]').click();
+
   await card.getByText(/ほかの画面で回答が変更されました/).waitFor();
-  assert.match(await card.locator('[data-current=status]').textContent(),/未定.*未保存：出席/);
+  assert.match(await card.locator('[data-current=status]').textContent(),/自分の回答：未定/);
   assert.equal(member.status,'未定');
-  await card.getByRole('button',{name:'回答を保存する'}).click();
-  await card.getByRole('button',{name:'✓ 保存済み'}).waitFor();
+  await card.locator('[data-field=status][value=出席]').click();
+  await card.getByText(/保存済み /).waitFor();
+
   assert.equal(member.status,'出席');
-  console.log('PASS stale same-field conflict displays refreshed value, preserves draft and requires explicit resave');
+  console.log('PASS stale same-field conflict displays refreshed value, restores selection and allows a new tap');
   oldBackend=true;
   await card.locator('[data-field=status][value=欠席]').click();
-  await card.getByRole('button',{name:'回答を保存する'}).click();
+
   await card.getByText(/共通保存がこの版の出欠保存に対応していません/).waitFor();
   assert.equal(member.status,'出席');
-  assert.match(await card.locator('[data-current=status]').textContent(),/未保存：欠席/);
+  assert.equal(await card.locator('[value=欠席]').first().getAttribute('aria-pressed'),'false');
   await user.page.reload();
   await card.locator('[data-field=status][value=未定]').click();
-  await card.getByRole('button',{name:'回答を保存する'}).click();
+
   await card.getByText(/共通保存がこの版の出欠保存に対応していません/).waitFor();
   assert.equal(member.status,'出席');
-  assert.match(await card.locator('[data-current=status]').textContent(),/未保存：未定/);
+  assert.equal(await card.locator('[value=未定]').first().getAttribute('aria-pressed'),'false');
   oldBackend=false;
-  await card.getByRole('button',{name:'回答を保存する'}).click();
-  await card.getByRole('button',{name:'✓ 保存済み'}).waitFor();
+  await card.locator('[data-field=status][value=未定]').click();
+  await card.getByText(/保存済み /).waitFor();
+
   assert.equal(member.status,'未定');
   assert.equal(legacyWrites,0);
-  console.log('PASS old backend and post-read rollback reject checked writes, draft retries after backend upgrade');
+  console.log('PASS old backend and post-read rollback reject checked writes, new tap after backend upgrade');
   assert.deepEqual(errors,[]);
  }finally{await browser.close()}
 }

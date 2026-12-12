@@ -32,9 +32,10 @@ export function showCurrentPosition(view,button,status,onPosition,known){
    if(!coords){status.textContent='位置情報の許可・通信をご確認ください。';return}
    status.textContent='';
    const xy=[coords.latitude,coords.longitude];
-   const style={pane:'currentPosition',interactive:false,color:'#0869df'};
+   const style={pane:'currentPosition',interactive:false,color:'#2e86de'};
    if(coords.accuracy>0)circle(xy,{...style,radius:coords.accuracy,weight:1,opacity:.5,fillOpacity:.14}).addTo(view);
    point=circleMarker(xy,{...style,radius:9,color:'#fff',weight:3,fillColor:style.color,fillOpacity:1}).addTo(view);
+   point.bindTooltip('現在地',{permanent:true,direction:'top',offset:[0,-10],className:'current-label'});
    status.dataset.located='true';
    onPosition(xy,automatic);
   }

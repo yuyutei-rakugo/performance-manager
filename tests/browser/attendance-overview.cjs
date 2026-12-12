@@ -77,14 +77,14 @@ async function main(){
     if(width===320){
      await panel.getByRole('link',{name:/打ち上げ 未回答.*回答を開く/}).click();
      const form=page.locator('.attendance-destination notebook-attendance');
-     await form.getByRole('button',{name:'回答を保存する'}).waitFor();
+     await form.locator('[data-field=mealStatus]').first().waitFor();
      await page.screenshot({path:'test-artifacts/attendance-destination-320.png'});
      await form.locator('[data-field=mealStatus][value=出席]').click();
-     const save=form.getByRole('button',{name:'回答を保存する'});
-     await save.click();
+     const save=form.locator('[data-field=mealStatus][value=出席]');
+
      await form.getByText(/模擬通信失敗/).waitFor();
      assert(await panel.getByText('未回答 2件').isVisible());
-     assert.equal(await form.locator('[data-field=mealStatus][value=出席]').getAttribute('aria-pressed'),'true');
+     assert.equal(await save.getAttribute('aria-pressed'),'false');
      const oldRead=new Promise(resolve=>{oldReadStarted=resolve;delayRead=true});
      await page.clock.fastForward(61000);
      await oldRead;

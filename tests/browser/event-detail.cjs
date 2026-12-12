@@ -56,6 +56,15 @@ const plan={id:'event-test',title:'冬の落語会',date:'2026-12-20',time:'14:0
    };
    await go();
    await dialog.locator('.event-meal').waitFor();
+   const mode=dialog.locator('[data-management-mode]');
+   assert.equal(await mode.isVisible(),role!=='viewer');
+   assert.equal(await dialog.locator('[data-edit]:visible').count(),0);
+   if(role!=='viewer'){
+    if(role==='admin')await shot('normal');
+    await mode.click();
+    assert(await dialog.locator('[data-edit]').isVisible());
+    await mode.click();assert(!await dialog.locator('[data-edit]').isVisible());await mode.click();
+   }
    assert.equal(await dialog.locator('[data-submit],[data-field=status],#audience-form').count(),0);
    assert.equal(await dialog.locator('[data-edit],[data-duplicate],[data-copy-invite]').count(),role==='viewer'?0:3);
    assert.equal(await dialog.locator('[data-manage]').count(),role==='viewer'?0:1);

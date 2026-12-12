@@ -526,9 +526,9 @@ aside[aria-label="通知からの移動"]:not([hidden]) {
 
 /* 公演・稽古・記録で共通の操作と状態 */
 @media screen{
- :root{--done:#176640;--pending:#a61c30;--neutral:#545e69;--requested:#1859a0}
- :is(.event-card,.member-home,.block,.quick-attendance,.flyer-item,.record-edit-panel,#year-records details){background:white;border:1px solid var(--line);border-radius:14px}
- :is(.event-card,.member-home,.block,.quick-attendance,#year-records) :is(h2,h3,legend){font-size:1.1rem;font-weight:700;line-height:1.45}
+ :root{--done:#176640;--pending:#a61c30;--neutral:#545e69;--requested:#e67e22}
+ :is(.event-card,.member-home,.block,.quick-attendance,.flyer-item,.record-edit-panel){background:white;border:1px solid var(--line);border-radius:14px}
+ :is(.event-card,.member-home,.block,.quick-attendance) :is(h2,h3,legend){font-size:1.1rem;font-weight:700;line-height:1.45}
  body :is(button,.primary,.secondary,.danger,.flyer-choice),body .flyer-dialog button,body .flyer-editor button,body .event-small-actions button{min-height:48px}
  .event-small-actions:empty,.save-feedback:empty{display:none}
  .show-today{display:grid;gap:4px;font-size:1.18rem;font-weight:700}
@@ -549,11 +549,23 @@ aside[aria-label="通知からの移動"]:not([hidden]) {
  .task-summary [data-own-task]{grid-column:1/-1}
  .member-home [data-next-plan] h3{font-size:1.35rem}
  .past-rehearsals{margin-top:24px}
- #year-records details{margin:6px 0}
- #year-records summary{cursor:pointer;padding:12px;min-height:48px;white-space:nowrap;overflow:auto}
- #year-records .memo{padding:12px;white-space:pre-wrap;overflow-wrap:anywhere}
- #year-records h3{margin:20px 0 8px}
  #audience-form label{margin-bottom:8px}
  .meal-settings input[type=checkbox]{width:22px;height:22px;vertical-align:middle;margin-right:8px}
 }
-@media print{#year-records{display:none}}
+@media screen{
+ .return-bar{position:sticky;top:0;z-index:1200;display:flex;align-items:center;justify-content:space-between;gap:6px;padding:4px 10px;background:white;border-bottom:1px solid var(--line)}
+ body>.return-bar{background:#102c46}
+ body>.return-bar button:first-child,body>.return-bar button:last-child{background:transparent;border:0;color:white}
+ .return-bar button{padding:5px 10px;min-height:44px;min-width:44px;width:auto;font-weight:600}
+ .return-bar [data-dismiss]{font-size:1.4rem}
+ [data-management-mode]{font-size:.86rem;background:white;color:#233951;border:1px solid #adb6bf}
+ [data-management-mode][aria-pressed=true]{background:#8e1c32;color:white;border-color:#8e1c32}
+ dialog .dialog-head{position:static}
+ dialog .editor-bar:not(.flyer-save-footer){top:53px}
+ .standard-view :is(#data-open,#settings-admin,#push-report,#usage-report,.settings-dialog details:has([data-global]),.admin-panel,#new-event,#add,.manage-categories,[data-edit],.event-small-actions,#transfer-event,#unarchive-event,#audience-form,#history-edit-mode,#history-add,.edit-record,.record-edit-actions,#edit-rehearsal-inside,#duplicate-rehearsal,#copy-invite,#edit-practices,[data-manage],[data-proxy],[data-proxy-form],[data-restore-flyer],[data-flyer-migration],.save-recovery){display:none!important}
+ .standard-view #history-edit-status:not(.sync-warning){display:none}
+ .record-filters>summary{padding:12px 0;cursor:pointer}
+ .leaflet-tooltip.current-label{color:#134571;font-weight:700;padding:2px 5px}
+ .attendance-feedback{font-size:.86rem}
+}
+@media print{.return-bar,.record-filters{display:none!important}}

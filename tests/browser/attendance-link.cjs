@@ -22,7 +22,7 @@ async function main(){
  const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH});
  try{
   let expired=false,closed=false,ineligible=false,unreachable=false,writes=0;
-  let deepReads=0,date=practice.date,role='viewer',oldGas=false;
+  let comment='',deepReads=0,date=practice.date,role='viewer',oldGas=false;
   const errors=[];
   const context=await browser.newContext({viewport:{width:320,height:850},serviceWorkers:'block'});
   const page=await context.newPage();
@@ -47,10 +47,11 @@ async function main(){
       if(unreachable)return route.abort();
      }
      return reply({checkedAttendanceSave:1,...(!oldGas?{access:{state:closed?'closed':'open'}}:{}),writable:!closed,meal,
-      own:{status:'未回答',mealStatus:'未定',comment:''},present:[],mealPresent:[],...(role==='admin'?{people:[]}:{})});
+      own:{status:'未回答',mealStatus:'未定',comment},present:[],mealPresent:[],...(role==='admin'?{people:[]}:{})});
     case 'planAttendanceSaveFromLink':
      if(oldGas)return reply({ok:false,error:'この操作は利用できません。'});
-     writes++;return reply({});
+     writes++;comment=req.comment;
+     return reply({checkedAttendanceSave:1,access:{state:'open'},own:{status:'未回答',mealStatus:'未定',comment},present:[],mealPresent:[]});
     case 'planAttendanceSaveChecked':writes++;return reply({});
     default:return reply({ok:false,error:'試験対象外'});
    }
@@ -70,7 +71,9 @@ async function main(){
   await destination.getByText('2099/12/13　師匠稽古',{exact:true}).waitFor();
   await destination.locator('[data-current=mealStatus]').getByText('自分の回答：未定').waitFor();
   assert.equal(deepReads,1);
-  await destination.locator('[data-field=status][value=出席]').click();
+  await destination.locator('textarea').fill('移動中の入力');
+  await destination.locator('textarea').blur();
+  await destination.getByText(/保存済み /).waitFor();
   await page.evaluate(url=>{
    const link=document.createElement('a');
    link.href=url;
@@ -81,11 +84,11 @@ async function main(){
   },route('rehearsal',second.id));
   await destination.getByText('2099/12/14　師匠稽古',{exact:true}).waitFor();
   await page.goBack();
-  await destination.getByText('未保存：出席',{exact:false}).waitFor();
+  assert.equal(await destination.locator('textarea').inputValue(),'移動中の入力');
   await destination.getByRole('button',{name:'帳面に戻る'}).click();
   await destination.waitFor({state:'hidden'});
-  assert.equal(writes,0);
-  console.log('PASS signed-out and legacy links resume after login, latest answer displayed, same-page route and back protect drafts');
+  assert.equal(writes,1);
+  console.log('PASS signed-out and legacy links resume after login, latest answer displayed, same-page route and back preserve auto-saved comments');
 
   page.once('dialog',dialog=>dialog.accept());
   await page.goto(route('event',event.id));
@@ -104,7 +107,7 @@ async function main(){
   assert.equal(await destination.locator('[data-submit]').count(),0);
   await page.locator('[data-event=event-one]').click();
   await page.locator('#event-dialog [data-field=mealStatus]').first().waitFor();
-  await page.locator('#event-dialog [data-close]').click();
+  await page.locator('#event-dialog [data-dismiss]').click();
   const currentModule=readFileSync(require.resolve('../../meal-attendance.js'),'utf8');
   const oldModule=execFileSync('git',['show','db325697440b7a02ec3f7859ab145477b0319a13:meal-attendance.js'],{encoding:'utf8'})
    .replace(/(attendance-link|cloud)\.js\?v=[\w-]+/g,(_,name)=>
@@ -118,12 +121,12 @@ async function main(){
   await destination.locator('[data-submit]').waitFor();
   await page.unroute('**/meal-attendance.js?*',oldFrontend);
   await page.reload();
-  await destination.locator('[data-submit]').waitFor();
+  await destination.locator('[data-field=mealStatus]').first().waitFor();
   oldGas=true;
   await destination.locator('[data-field=mealStatus][value=出席]').click();
-  await destination.locator('[data-submit]').click();
+
   await destination.getByText(/共通保存がこの版の出欠保存に対応していません/).waitFor();
-  assert.equal(writes,0,'old GAS activated after form load must reject the dedicated save action');
+  assert.equal(writes,1,'old GAS activated after form load must reject the dedicated save action');
   oldGas=false;
   console.log('PASS mixed old/new attendance form and GAS capabilities, rollback after read');
   ineligible=true;
@@ -149,12 +152,13 @@ async function main(){
   date='2099-12-21';
   await login();
   await destination.getByText('2099/12/21　師匠稽古',{exact:true}).waitFor();
-  assert.equal(writes,0);
+  assert.equal(writes,1);
   console.log('PASS event meal only, closed, inaccessible, invalid, missing, failed fetch retry, renewed session and rescheduled link');
 
   role='admin';
   await page.evaluate(()=>sessionStorage.clear());
   await page.reload();
+  await page.locator("body > nav [data-management-mode]").click();
   await destination.locator('[data-manage] > summary').click();
   await destination.getByText('出欠の回答をお願いする',{exact:true}).click();
   await context.grantPermissions(['clipboard-read','clipboard-write'],{origin:base.origin});

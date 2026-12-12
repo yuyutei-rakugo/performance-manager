@@ -1,14 +1,14 @@
 import {mountAttendanceLink} from './attendance-link.js?v=20261208-final-review';
-import {attendanceEdits,attendanceLinkForm,attendanceSlot,mountMealEditor,mealFormValues} from './meal-attendance.js?v=20261212-event';
+import {attendanceEdits,attendanceLinkForm,attendanceSlot,mountMealEditor,mealFormValues} from './meal-attendance.js?v=20261212-nav';
 import {escapeHtml as esc} from './ui-text.js?v=20261208-final-review';
 import {performanceCountdown,japanDay} from './performance-countdown.js?v=20261208-final-review';
-import {openFlyerVenues} from './flyer-venues.js?v=20261212-simple';
-import {startEditor,finishEditor,hasEditorDraft,leaveEditor,guardEditor,editorState,saveRecovery,recoveryScope,recoveredEditState} from './editor-dialog.js?v=20261212-simple';
+import {openFlyerVenues} from './flyer-venues.js?v=20261212-nav';
+import {startEditor,finishEditor,hasEditorDraft,leaveEditor,guardEditor,editorState,saveRecovery,recoveryScope,recoveredEditState} from './editor-dialog.js?v=20261212-nav';
 import {performerPicker,updatePerformerPickers,readPerformer,showPerformerRoster} from './performer-picker.js?v=20261208-final-review';
 import {applyConfirmedSchedule} from './schedule-bootstrap.js?v=20261208-final-review';
-import {readCategories,saveCategories,validCategories,categoryOptions,mountCategories,mountCategoryAdder} from './categories.js?v=20261208-final-review';
+import {readCategories,saveCategories,validCategories,categoryOptions,mountCategories,mountCategoryAdder} from './categories.js?v=20261212-nav';
 import {mountScheduleImport} from './schedule-import.js?v=20261208-final-review';
-import {loadLegacyRoster,scheduleChange,scheduleChangeBadge,preparationTemplates,draftTask,duplicateSchedule,copyScheduleInvite,validPerformer,timeline,formatDuration,toRecord,transferRecord,readRecords,mergeRecords,mergedRecords} from './record-transfer.js?v=20261208-final-review';
+import {loadLegacyRoster,scheduleChange,scheduleChangeBadge,preparationTemplates,draftTask,duplicateSchedule,copyScheduleInvite,validPerformer,timeline,formatDuration,toRecord,transferRecord,readRecords,mergeRecords,mergedRecords} from './record-transfer.js?v=20261212-nav';
 import {cloud,startCloud,mountAccount} from './cloud.js?v=20261212-event';
 'use strict';
 
@@ -251,9 +251,9 @@ async function deleteEvent(id) {
   if (!editable()) { notify('編集できる会員でログインしてください。'); return; }
   const event = events.find(item => item.id === id);
   if (!event) return;
-  const dialogContent=eventDialog.firstElementChild;
+  const dialogContent=eventDialog.querySelector('.dialog-body');
   if (confirm('「' + event.title + '」を削除しますか？既に転記した記録は残ります。'+(event.preparationTemplate?' この公演だけに保存したひな形は候補から外れます。':'')) && await save(events.filter(item => item.id !== id))) {
-    if(eventDialog.open&&eventDialog.firstElementChild===dialogContent)eventDialog.close();
+    if(eventDialog.open&&eventDialog.querySelector('.dialog-body')===dialogContent)eventDialog.close();
     notify('公演を削除しました。');
   }
 }
@@ -561,6 +561,6 @@ reservationsButton.textContent='予約書類を追加';reservationsButton.hidden
 document.querySelector('.workspace')?.append(reservationsButton);
 cloud.onState(state=>{reservationsButton.hidden=state.provider!=='apps-script'||!state.role});
 reservationsButton.onclick=async()=>{
- const {openReservationDocuments}=await import('./reservation-documents.js?v=20261208-final-review');
+ const {openReservationDocuments}=await import('./reservation-documents.js?v=20261212-nav');
  if(cloud.state.role)openReservationDocuments();
 };

@@ -4,7 +4,7 @@ const vm=require('node:vm');
 const source=fs.readFileSync('flyer-map.js','utf8').replace(/^import .*;$/gm,'').replace(/export /g,'');
 let timer,request,attempts=0;
 const layers=[],moves=[];
-const layer=(xy,style)=>({addTo(){layers.push(style);return {getLatLng:()=>({lat:xy[0],lng:xy[1]})}}});
+const layer=(xy,style)=>({addTo(){layers.push(style);return {bindTooltip(label){assert.equal(label,"現在地")},getLatLng:()=>({lat:xy[0],lng:xy[1]})}}});
 const context={
  circle:layer,circleMarker:layer,
  navigator:{geolocation:{getCurrentPosition(success,error,options){attempts++;request={success,error};assert.equal(options.timeout,10000)}}},
@@ -26,7 +26,7 @@ assert(!button.disabled);
 assert.match(status.textContent,/位置情報/);
 button.onclick();request.success(position);
 assert.deepEqual(layers.map(x=>x.radius),[42,9]);
-assert.equal(layers[1].fillColor,'#0869df');
+assert.equal(layers[1].fillColor,'#2e86de');
 button.onclick();
 assert.equal(attempts,3);
 close();

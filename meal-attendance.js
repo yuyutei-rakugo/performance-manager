@@ -52,7 +52,7 @@ export function attendanceLinkForm(type,item){
 }
 const drafts=new Map();
 cloud.onState(state=>{
- for(const key of drafts.keys())if(!key.startsWith((state.user?.uid||'')+':'+state.role+':'))drafts.delete(key);
+ for(const key of drafts.keys())if(!key.startsWith((state.user?.uid||'')+':'+state.role+':')){clearTimeout(drafts.get(key).timer);drafts.delete(key)}
 });
 export function attendanceEdits(){
  let dirty=false;
@@ -101,7 +101,16 @@ function clearInactiveMeal(state){
  return discarded;
 }
 function repaint(state){
- for(const el of document.querySelectorAll('notebook-attendance'))if(el.state===state)el.render();
+ for(const el of document.querySelectorAll('notebook-attendance'))if(el.state===state){
+  const input=el.querySelector('textarea');
+  if(input&&input===document.activeElement){
+   const {selectionStart,selectionEnd}=input;
+   input.onblur=null;
+   el.render();
+   const next=el.querySelector('textarea');
+   next?.focus({preventScroll:true});next?.setSelectionRange(selectionStart,selectionEnd);
+  }else el.render();
+ }
 }
 
 class NotebookAttendance extends HTMLElement {
@@ -192,22 +201,24 @@ class NotebookAttendance extends HTMLElement {
    ${eventOnly?(readOnly&&!pastMeal?`<p>${esc(meal.name)}：${esc(report.own.mealStatus)}</p>`:''):readOnly?'<p>保存されている出欠回答（参加実績とは別）</p>'+esc(report.own.status)+(planned?' ／ '+esc(report.own.mealStatus):'') : group('status',this.label+'の出欠')}
    ${planned&&!readOnly?group('mealStatus',instant?'打ち上げの出欠':this.label+'後の'+meal.name):meal.state==='none'?'':`<p>${esc(meal.name)}：${states[meal.state]}</p>`}
    ${meal.state!=='none'&&meal.details?`<p class="memo">${esc(meal.details)}</p>`:''}
-   ${instant||pastMeal?'':readOnly?`<p class="memo">自分のコメント：${esc(report.own.comment||'なし')}</p>`:`<label>共通コメント（任意）<textarea maxlength="500" rows="1"></textarea></label>
-   <button type="button" class="primary" data-submit>回答を保存する</button>`}
+   ${instant||pastMeal?'':readOnly?`<p class="memo">自分のコメント：${esc(report.own.comment||'なし')}</p>`:`<label>共通コメント（任意）<textarea maxlength="500" rows="1"></textarea></label>`}
    <p class="attendance-feedback" role="status"></p>
    <details class="attendance-count" ${instant||pastMeal||eventOnly&&!report.people?'hidden':''}><summary>出席予定：${eventOnly?esc(meal.name)+report.mealPresent.length+'人':this.label+report.present.length+'人'+(planned?' ／ '+esc(meal.name)+report.mealPresent.length+'人':'')}</summary>${eventOnly?'':`<p>${this.label}：${esc(report.present.join('、')||'なし')}</p>`}${planned?`<p>${esc(meal.name)}：${esc(report.mealPresent.join('、')||'なし')}</p>`:''}</details>
    ${report.people?`<details data-manage><summary>管理用出欠一覧（回答変更あり：${report.people.filter(row=>row.changes.some(change=>!change.confirmed&&(!eventOnly||change.field==='mealStatus'))).length}人）</summary><div></div></details>`:''}</section>`;
   const comment=this.querySelector('textarea');
   if(comment)comment.value=draft.comment??report.own.comment;
-  if(comment)comment.oninput=()=>{this.edit('comment',comment.value)};
+  if(comment){
+   comment.oninput=event=>{
+    this.edit('comment',comment.value);
+    clearTimeout(this.state.timer);
+    if(!event.isComposing)this.state.timer=setTimeout(()=>this.save(),750);
+   };
+   comment.onblur=()=>this.save();
+  }
   for(const button of this.querySelectorAll('[data-field]'))button.onclick=()=>{
-   if(instant){
-    if(this.state.busy||this.state.proxyBusy)return;
-    void this.answerMeal(button.value);
-   }else this.edit(button.dataset.field,button.value);
+   this.edit(button.dataset.field,button.value);
+   void this.save();
   };
-  const submit=this.querySelector('[data-submit]');
-  if(submit)submit.onclick=()=>this.save();
   this.querySelector('.quick-attendance > details:not([data-manage])').open=!!expanded;
   if(managing&&report.people)this.querySelector('[data-manage]').open=true;
   this.paint(this.state.message);
@@ -225,29 +236,6 @@ class NotebookAttendance extends HTMLElement {
    };
    manage.addEventListener('toggle',mount);
    mount();
-  }
- }
- async answerMeal(value){
-  const state=this.state;
-  if(Object.keys(state.draft).length){
-   this.paint('回答リンクに未保存の入力があります。先にそちらを確認してください。');return;
-  }
-  state.busy=true;state.generation=(state.generation||0)+1;
-  state.pendingMeal=value;
-  this.paint();
-  try{
-   const result=await run(this,'Save',{mealStatus:value,mealGeneration:state.report.mealGeneration??0,
-    expected:{mealStatus:reportValue(state.report.own,'mealStatus')}});
-   if(result.own?.mealStatus!==value)throw Error();
-   state.report=result;state.loadedAt=Date.now();
-   state.message='保存済み '+new Date().toLocaleTimeString('ja-JP',{hour:'2-digit',minute:'2-digit',timeZone:'Asia/Tokyo'});
-  }catch(error){
-   state.message='保存できませんでした。もう一度押してください';
-   if(changedElsewhere(error)){
-    try{state.report=await run(this,'Read')}catch{}
-   }
-  }finally{
-   state.busy=false;delete state.pendingMeal;repaint(state);
   }
  }
  edit(field,value){
@@ -270,39 +258,41 @@ class NotebookAttendance extends HTMLElement {
    label.textContent='自分の回答：'+report.own[field]+(changed?' ／ 未保存：'+draft[field]:'');
    label.dataset.state=changed?'draft':report.own[field]==='未回答'?'unanswered':'confirmed';
    for(const button of this.querySelectorAll(`[data-field="${field}"]`)){
-    if(this.querySelector('.event-meal'))button.disabled=busy||!!this.state.proxyBusy;
-    button.setAttribute('aria-pressed',String(button.value===(this.state.pendingMeal??draft[field]??report.own[field])));
+    button.disabled=!!this.state.proxyBusy;
+    button.setAttribute('aria-pressed',String(button.value===(draft[field]??report.own[field])));
     button.toggleAttribute('data-draft',button.value===draft[field]&&draft[field]!==report.own[field]);
    }
   }
   const dirty=Object.keys(draft).length>0;
-  const submit=this.querySelector('[data-submit]');
-  if(submit){
-   submit.disabled=busy||this.state.proxyBusy||!dirty||report.archived;
-   submit.dataset.state=busy?'busy':dirty?'dirty':this.state.saved?'saved':'clean';
-   submit.textContent=busy?'保存中…':!dirty&&this.state.saved?'✓ 保存済み':'回答を保存する';
-  }
-  text(this,'.attendance-feedback',busy?(this.state.pendingMeal?'保存中…':''):message||(dirty?(report.checkedAttendanceSave===1?'未保存の変更があります。':'未保存の変更があります。共通保存の対応状況は保存時に確認します。'):''));
+  text(this,'.attendance-feedback',busy?'保存中…':message||(dirty?'未保存の変更があります。':''));
  }
  async save(){
   const state=this.state;
-  if(state.busy||state.proxyBusy||!Object.keys(state.draft).length)return;
+  clearTimeout(state.timer);
+  if(drafts.get(this.key)!==state||!Object.keys(state.draft).length)return;
+  if(state.busy||state.proxyBusy){state.queued=true;return}
+  state.queued=false;
   const submitted={...state.draft,expected:expectedFields(Object.keys(state.draft),state.expected)};
   if(submitted.mealStatus!==undefined)submitted.mealGeneration=state.mealDraftGeneration??0;
   state.busy=true;state.generation=(state.generation||0)+1;this.paint();
   for(const el of document.querySelectorAll('notebook-attendance'))if(el.state===state)el.paintManagementBusy();
   try{
-   state.report=await run(this,'Save',submitted);
+   const result=await run(this,'Save',submitted);
+   if(!result?.own)throw Error('保存結果を確認できません。');
+   state.report=result;
    state.loadedAt=Date.now();
    for(const field of Object.keys(state.draft))
     if(state.draft[field]===state.report.own[field])delete state.draft[field];
-   state.saved=true;state.message='';
+   state.saved=true;state.message='保存済み '+new Date().toLocaleTimeString('ja-JP',{hour:'2-digit',minute:'2-digit',timeZone:'Asia/Tokyo'});
    if(state.report.mealSkipped){clearInactiveMeal(state);state.message='稽古の回答・コメントを保存しました。'+inactiveMealMessage;}
    for(const field of Object.keys(state.draft)){
     if(field in submitted)state.expected[field]=reportValue(state.report.own,field);
    }
   }catch(error){
-   state.message='保存できませんでした。入力を残しました。 '+error.message;
+   for(const key of ['status','mealStatus']){
+    if(state.draft[key]===submitted[key])delete state.draft[key];
+   }
+   state.message='保存できませんでした。もう一度押してください'+(error.message?'　'+error.message:'');
    if(changedElsewhere(error)||/取り直されています|受け付けていません/.test(error.message)){
     try{
      state.report=await run(this,'Read');state.loadedAt=Date.now();
@@ -316,6 +306,7 @@ class NotebookAttendance extends HTMLElement {
   }
   finally{
    state.busy=false;
+   if(state.queued&&Object.keys(state.draft).length){void this.save();return}
    repaint(state);
   }
  }
@@ -505,8 +496,7 @@ class NotebookAttendance extends HTMLElement {
  paintManagementBusy(){
   for(const control of this.querySelectorAll('[data-manage] form :is(select,button),[data-confirm],[data-refresh-attendance]'))
    control.disabled=this.state.proxyBusy||this.state.busy;
-  const submit=this.querySelector('[data-submit]');
-  if(submit&&(this.state.proxyBusy||this.state.busy))submit.disabled=true;
+  if(!this.state.proxyBusy&&!this.state.busy&&this.state.queued)void this.save();
   this.syncProxyForm();
 
  }
