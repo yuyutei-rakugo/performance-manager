@@ -1,4 +1,4 @@
-import {map, tileLayer, circle, circleMarker, canvas as canvasRenderer, latLngBounds} from './vendor/leaflet/leaflet-src.esm.js';
+import {map, tileLayer, circle, circleMarker, canvas as canvasRenderer, latLngBounds} from './vendor/leaflet/leaflet.min.esm.js';
 import {flyerLocation,flyerLocationInfo,flyerSearchUrl,approximateAddressPosition,normalizeLocationAddress} from './flyer-locations.js?v=20261212-flyer';
 
 const statuses=['未依頼','依頼済み','掲示済み','今回は見送り'];
@@ -21,10 +21,9 @@ export function showCurrentPosition(view,button,status,onPosition,known){
  const pane=view.createPane('currentPosition');
  pane.style.pointerEvents='none';
  pane.style.zIndex='610';
- let point,timer,closed=false;
+ let point,accuracy,timer,closed=false;
  function locate(automatic){
   let settled=false;
-  if(point){const {lat,lng}=point.getLatLng();onPosition([lat,lng],false);return}
   status.textContent='現在地を確認中…';button.disabled=true;
   function finish(coords){
    if(closed||settled)return;
@@ -33,7 +32,8 @@ export function showCurrentPosition(view,button,status,onPosition,known){
    status.textContent='';
    const xy=[coords.latitude,coords.longitude];
    const style={pane:'currentPosition',interactive:false,color:'#2e86de'};
-   if(coords.accuracy>0)circle(xy,{...style,radius:coords.accuracy,weight:1,opacity:.5,fillOpacity:.14}).addTo(view);
+   point?.remove?.();accuracy?.remove?.();
+   if(coords.accuracy>0)accuracy=circle(xy,{...style,radius:coords.accuracy,weight:1,opacity:.5,fillOpacity:.14}).addTo(view);
    point=circleMarker(xy,{...style,radius:9,color:'#fff',weight:3,fillColor:style.color,fillOpacity:1}).addTo(view);
    point.bindTooltip('現在地',{permanent:true,direction:'top',offset:[0,-10],className:'current-label'});
    status.dataset.located='true';
@@ -41,7 +41,7 @@ export function showCurrentPosition(view,button,status,onPosition,known){
   }
   if(automatic&&known){finish(known);return}
   timer=setTimeout(()=>finish(),10000);
-  try{navigator.geolocation.getCurrentPosition(({coords})=>finish(coords),()=>finish(),{timeout:10000,maximumAge:30000})}
+  try{navigator.geolocation.getCurrentPosition(({coords})=>finish(coords),()=>finish(),{timeout:10000,maximumAge:automatic?30000:0})}
   catch{finish()}
  }
  button.onclick=()=>locate(false);
@@ -62,14 +62,13 @@ export async function mountFlyerMap(host,actions){
  canvas.after(legend,host.querySelector('[data-map-count]'),approximateLabel,host.querySelector('[data-unlocated]'));
  const view=map(canvas,{preferCanvas:true,scrollWheelZoom:false,maxZoom:21}).setView([35.85,140.72],11);
  const background=tileLayer('https://cyberjapandata.gsi.go.jp/xyz/pale/{z}/{x}/{y}.png',{
-  attribution:'<a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank" rel="noopener noreferrer">地理院タイル</a> | © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors</a>',updateWhenIdle:true,keepBuffer:1,maxNativeZoom:17,maxZoom:21,referrerPolicy:'no-referrer'
+  attribution:'<a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank" rel="noopener noreferrer">地理院タイル</a> | © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors</a>',updateWhenIdle:true,keepBuffer:0,updateWhenZooming:false,maxNativeZoom:17,maxZoom:21,referrerPolicy:'no-referrer'
  }).addTo(view);
  const warning=host.querySelector('[data-tile-warning]');
  background.on('loading',()=>{warning.hidden=true});
  background.on('tileerror',()=>{warning.hidden=false});
  const pins=new Map(),details=host.querySelector('[data-pin-details]');
- const estimated=new Map(),automaticAttempts=new Set();
- let addressQueue=Promise.resolve();
+ const estimated=new Map();
  const nearbyList=host.querySelector('[data-nearby-list]'),nearbyButton=host.querySelector('[data-nearby]');
  const locateButton=host.querySelector('[data-locate-me]'),locationResult=host.querySelector('[data-location-result]');
  let previousIds,selected,active=true,userPosition,lastUpdate;
@@ -134,13 +133,6 @@ export async function mountFlyerMap(host,actions){
      finally{button.disabled=false}
     };
     item.append(' ',button,' ',feedback);
-    const key=addressKey(row);
-    if(!automaticAttempts.has(key)){
-     automaticAttempts.add(key);
-     addressQueue=addressQueue.then(async()=>{
-      if(active&&lastUpdate[0].some(item=>addressKey(item)===key)&&!position(row))await button.onclick(true);
-     });
-    }
    }
    return item;
   });
