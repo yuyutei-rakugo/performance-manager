@@ -72,8 +72,8 @@ dialog{border:1px solid var(--line);border-radius:14px;width:min(680px,calc(100%
 .flyer-item{padding:10px;margin-block:8px;border:1px solid var(--line);border-radius:8px;overflow-wrap:anywhere}
 .flyer-item h3{margin:0}
 .flyer-item p{margin:6px 0}
-[data-status="0"]{--flyer-color:#a92530;--flyer-bg:#fce9eb}
-[data-status="1"]{--flyer-color:#e67e22;--flyer-bg:#fff1df}
+[data-status="0"]{--flyer-color:#af575b;--flyer-bg:#fff3f3}
+[data-status="1"]{--flyer-color:#5c8036;--flyer-bg:#f3f9ed}
 [data-status="2"]{--flyer-color:#1b6f49;--flyer-bg:#e3f2e9}
 [data-status="3"]{--flyer-color:#555c64;--flyer-bg:#eceeef}
 .flyer-item[data-status],.flyer-pin-details[data-status]{border-left:5px solid var(--flyer-color);background:var(--white)}
