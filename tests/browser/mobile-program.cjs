@@ -95,15 +95,26 @@ async function run(browser,[width,height,zoom]){
     assert.equal(widths[1],widths[2],'performer and piece must each use the full row');
     if(width===320&&zoom===200)assert.equal(widths[3],widths[2],'duration and end time must stack at 320px and 200%');
    }
-   if(width===320&&height===345&&zoom===200){
+   if((width===320&&height===345&&zoom===200)||((width===390||width===900)&&zoom===100)){
     await page.evaluate(()=>{window.print=()=>{}});
     await detail.locator('#print-program').click();
+    const sheet=page.locator('body > #program-sheet');
+    assert.equal(await sheet.count(),1);
+    assert(!await sheet.isVisible());
     await page.emulateMedia({media:'print'});
-    assert.equal(await rows.first().evaluate(el=>getComputedStyle(el).display),'table-row');
-    assert.equal(await table.locator('thead').evaluate(el=>getComputedStyle(el).display),'table-header-group');
-    await page.pdf({format:'A4',path:`${dir}/a4-preview.pdf`});
+    assert(await sheet.isVisible());
+    assert(!await detail.isVisible());
+    assert.equal(await sheet.locator('tbody tr').count(),4);
+    assert.equal(await sheet.locator('thead').evaluate(el=>getComputedStyle(el).display),'table-header-group');
+    assert.equal(await sheet.locator('h1').textContent(),title);
+    assert.match(await sheet.innerText(),/模擬会場/);
+    const pdf=await page.pdf({format:'A4',preferCSSPageSize:true,path:dir+'/preview-'+width+'.pdf'});
+    assert.equal(pdf.toString('latin1').match(/\/Type\s*\/Page\b/g)?.length,1);
     await page.emulateMedia({media:'screen'});
     await page.evaluate(()=>window.dispatchEvent(new Event('afterprint')));
+    assert.equal(await sheet.count(),0);
+    assert(await detail.isVisible());
+    assert(!await page.locator('body.print-program').count());
    }
    await edit.click();
    const form=detail.locator('#event-form');

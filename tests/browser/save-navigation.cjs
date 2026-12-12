@@ -168,7 +168,8 @@ async function main(){
     await page.evaluate(()=>{window.print=()=>{}});
     await page.locator('#print-program').click();
     await page.emulateMedia({media:'print'});
-    assert(await program.isVisible());
+    assert(!await program.isVisible());
+    assert(await page.locator('body > #program-sheet table').isVisible());
     assert(!await page.locator('main').isVisible());
     assert((await page.pdf({format:'A4'})).length>1000);
     await page.emulateMedia({media:'screen'});
