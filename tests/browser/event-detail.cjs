@@ -36,12 +36,8 @@ const plan={id:'event-test',title:'冬の落語会',date:'2026-12-20',time:'14:0
      case 'eventTask':{
       assert.equal(req.revision,revision);
       assert(!event.checklist[req.index].excluded);
-      if(req.index!==0){
-       assert.notEqual(role,'viewer');
-       // Production GAS requires assignment. Simulate acceptance separately
-       // for the editor to verify both server outcomes without changing GAS.
-       if(role==='admin')return send({ok:false,error:'担当している準備項目だけ変更できます。'});
-      }
+      if(req.index!==0)assert.notEqual(role,'viewer');
+      if(req.index===2&&role==='admin'&&fail)return send({ok:false,error:'最新の予定を確認してください。'});
       event.checklist[req.index].done=req.done;
       revision++;
       return send({revision,doc:{revision,items:[event]}});
@@ -96,18 +92,18 @@ const plan={id:'event-test',title:'冬の落語会',date:'2026-12-20',time:'14:0
    if(role==='viewer')await showTasks('93-member');
    else{
     await showTasks('93-'+role);
-    await unassigned.click();
     if(role==='admin'){
-     await checklist.getByText(/担当している準備項目だけ変更できます/).waitFor();
+     fail=true;await unassigned.click();
+     await checklist.getByText(/最新の予定を確認してください/).waitFor();
      assert.equal(await unassigned.textContent(),'完了にする');
-     await showTasks('93-denied');
-    }else{
-     await checklist.getByText('2／3件 完了').waitFor();
-     assert.equal(await unassigned.textContent(),'未完了に戻す');
-     assert(await dialog.evaluate(el=>el.scrollTop>0));
-     await showTasks('93-accepted-mock');
-     await unassigned.click();
+     fail=false;
     }
+    await unassigned.click();
+    await checklist.getByText('2／3件 完了').waitFor();
+    assert.equal(await unassigned.textContent(),'未完了に戻す');
+    assert(await dialog.evaluate(el=>el.scrollTop>0));
+    await showTasks('93b-accepted-'+role);
+    await unassigned.click();
     await checklist.getByText('1／3件 完了').waitFor();
     await dialog.evaluate(el=>el.scrollTop=0);
    }

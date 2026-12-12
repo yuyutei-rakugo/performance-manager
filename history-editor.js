@@ -15,6 +15,12 @@ export function historyEditor(getData,refresh,refreshRows=()=>{}){
  function controls(){
   const enabled=allowed();
   editMode=canEdit();
+  section.classList.toggle('has-edit-guide',enabled);
+  if(loaded){
+   if(!enabled)feedback('記録は閲覧のみです。編集権限がありません。');
+   else if(editMode)feedback('記録を追加・修正できます。保存すると会員の端末に反映されます。');
+   else feedback('上部の「'+(cloud.can('admin')?'管理':'編集')+'」を押すと記録を追加・修正できます。');
+  }
   add.hidden=!enabled||!editMode;
   add.disabled=!enabled;
   recoveryList.render();
@@ -26,7 +32,6 @@ export function historyEditor(getData,refresh,refreshRows=()=>{}){
  },allowed);
  cloud.onState(s=>{
   recoveryList.render();
-  const canEditRole=cloud.can('edit');
   const next=JSON.stringify([s.ready!==false,s.connectionIssue,s.configured,s.user?.uid,s.role]);
   if(next===identity)return;
   identity=next;stop?.();loaded=false;editMode=false;document.getElementById('history-edit-result').textContent='';
@@ -51,7 +56,7 @@ export function historyEditor(getData,refresh,refreshRows=()=>{}){
    getData().records=doc?.useBuiltInHistory
     ?[...new Map([...structuredClone(original),...doc.items].map(record=>[record.id,record])).values()]
     :doc?doc.items:structuredClone(original);refresh();
-   feedback(canEditRole?'記録を追加・修正できます。保存すると会員の端末に反映されます。':'記録は閲覧のみです。編集権限がありません。');controls();
+   controls();
   },message=>readFailure('共通記録を読み込めませんでした。'+message));
  });
  function valid(r){return r&&typeof r.id==='string'&&typeof r.date==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(r.date)&&typeof r.kind==='string'&&typeof r.occasion==='string'&&typeof r.note==='string'&&r.pieces&&typeof r.pieces==='object'&&Object.values(r.pieces).every(v=>typeof v==='string')}

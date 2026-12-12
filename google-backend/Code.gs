@@ -55,7 +55,8 @@ function doPost(event){
   const doc=db.shared.events;
   const item=doc?.items.find(row=>row.id===req.id);
   const task=Number.isInteger(req.index)&&item?.checklist[req.index];
-  if(!task||item.archivedAt||task.excluded||!Array.isArray(task.assignees)||!task.assignees.includes(member.name))
+  const assigned=Array.isArray(task?.assignees)&&task.assignees.includes(member.name);
+  if(!task||item.archivedAt||task.excluded||(!assigned&&!attendanceCanManage_(member)))
    throw Error('担当している準備項目だけ変更できます。');
   if(doc.revision!==req.revision||typeof req.done!=='boolean')throw Error('最新の予定を確認してください。');
   task.done=req.done;

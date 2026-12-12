@@ -179,7 +179,7 @@ export function openFlyerVenues(event,addImmediately=false){
   const recovery=data?.declineFields&&!data.archived&&editing()?(data.refused||[]).filter(row=>!row.restoredAt):[];
   const restoreMarkup=recovery.map(row=>`<li><button type="button" class="secondary" data-restore-flyer="${esc(row.id)}" data-from="${esc(row.eventId)}">一覧に戻す</button> ${esc(row.region)} ／ ${esc(row.name)}</li>`).join('');
   if(refused+restoreMarkup!==refusedMarkup){q('[data-refused]').innerHTML=refused+restoreMarkup;refusedMarkup=refused+restoreMarkup}
-  mapView?.update(match.filter(visibleOnMap),!editing()||!!data?.archived,busy,rowMessages);
+  mapView?.update(match.filter(visibleOnMap),!!data?.archived,busy,rowMessages);
   if(dialog.scrollTop!==scrollTop)dialog.scrollTop=scrollTop;
   updateControls();
  }
@@ -205,8 +205,17 @@ export function openFlyerVenues(event,addImmediately=false){
   }catch(error){if(dialog.open){redraw();message.textContent=(action==='flyerRead'?'最新の情報を取得できませんでした。':'保存を確認できませんでした。')+error.message+' 「一覧を更新」で確認してから、もう一度お試しください。'}return false;}
   finally{busy=false;if(dialog.open){redraw();if(refreshQueued&&!editor?.open)void refreshRead()}}
  }
+ function reportEditIssue(text){
+  message.textContent=text;
+  message.scrollIntoView({block:'center'});
+ }
  function edit(row={},openPlace=false){
-  if(!editing()||busy||!data||data.archived||!allowed())return;
+  if(!allowed()||!data)return reportEditIssue('施設一覧を読み込めません。一覧を更新してください。');
+  if(data.archived)return reportEditIssue('転記済みの公演は編集できません。');
+  if(!editing())return reportEditIssue(cloud.can('edit')
+   ?'編集するには上部の「'+(cloud.can('admin')?'管理':'編集')+'」を押してください。'
+   :'施設の編集には編集者または管理者の権限が必要です。');
+  if(busy)return reportEditIssue('処理中です。少し待ってからもう一度お試しください。');
   const position=flyerLocationInfo(row);
   editor=document.createElement('dialog');
   editor.setAttribute('aria-label','掲示先を編集');
@@ -319,7 +328,7 @@ export function openFlyerVenues(event,addImmediately=false){
      removePreview?.();removePreview=null;(previewButton.closest('.flyer-location-buttons')||previewButton).after(preview);
      adjustPin(xy);
      try{
-      const {mountPlacePicker}=await import('./flyer-place-picker.js?v=20261212-design');
+      const {mountPlacePicker}=await import('./flyer-place-picker.js?v=20261212-93b');
       removePreview=await mountPlacePicker(preview,xy,()=>{},{...adjustableMap,userPosition:coords});
       previewButton.textContent='地図を閉じる';
       preview.scrollIntoView?.({block:'nearest'});
@@ -485,7 +494,7 @@ export function openFlyerVenues(event,addImmediately=false){
     }
     const showLinkPin=async candidate=>{
      if(!isCurrent())return;
-     const {mountPlacePicker}=await import('./flyer-place-picker.js?v=20261212-design');
+     const {mountPlacePicker}=await import('./flyer-place-picker.js?v=20261212-93b');
      if(!isCurrent())return;
      const finalize=(lat,lng)=>{
       if(!isCurrent())return;
@@ -543,7 +552,7 @@ export function openFlyerVenues(event,addImmediately=false){
    if(removePreview){removePreview();removePreview=null;preview.replaceChildren();previewButton.textContent='地図で指定';return}
    previewButton.disabled=true;previewButton.textContent='地図を読み込み中…';preview.textContent='地図を読み込んでいます…';preview.scrollIntoView?.({block:'nearest'});
    try{
-    const {mountPlacePicker}=await import('./flyer-place-picker.js?v=20261212-design');
+    const {mountPlacePicker}=await import('./flyer-place-picker.js?v=20261212-93b');
     const xy=form.elements.lat.value!==''&&form.elements.lng.value!==''?[Number(form.elements.lat.value),Number(form.elements.lng.value)]:null;
     removePreview=await mountPlacePicker(preview,xy,([lat,lng])=>{usePlace(lat,lng,undefined,true);results.textContent='ピンの位置を選びました。最後に保存してください。'},{onMove:adjustPin});
     previewButton.textContent='地図を閉じる';preview.querySelector('.flyer-map-canvas')?.scrollIntoView?.({block:'nearest'});
@@ -593,7 +602,7 @@ export function openFlyerVenues(event,addImmediately=false){
      confirmation.append(preview,approve,changePlace,backToSearch);showConfirmation(candidate);
      removePreview?.();removePreview=null;preview.replaceChildren();
      try{
-      const {mountPlacePicker}=await import('./flyer-place-picker.js?v=20261212-design');
+      const {mountPlacePicker}=await import('./flyer-place-picker.js?v=20261212-93b');
       if(!form.isConnected||!candidateSelection)return;
       removePreview=await mountPlacePicker(preview,[lat,lng],()=>{},adjustableMap);
       confirmation.scrollIntoView?.({block:'start'});
@@ -621,7 +630,7 @@ export function openFlyerVenues(event,addImmediately=false){
    picker.closest('details').open=true;
    pickButton.disabled=true;
    try{
-    const {mountPlacePicker}=await import('./flyer-place-picker.js?v=20261212-design');
+    const {mountPlacePicker}=await import('./flyer-place-picker.js?v=20261212-93b');
     const initial=form.elements.lat.value&&form.elements.lng.value?[Number(form.elements.lat.value),Number(form.elements.lng.value)]:null;
     removePicker=await mountPlacePicker(picker,initial,([lat,lng])=>{
      adjustPin([lat,lng]);picker.replaceChildren();removePicker?.();removePicker=null;pickButton.textContent='地図上で位置を指定';
@@ -728,7 +737,7 @@ export function openFlyerVenues(event,addImmediately=false){
   editor.showModal();
   if(openPlace&&savedPin){
    (previewButton.closest('.flyer-location-buttons')||previewButton).after(preview);
-   void import('./flyer-place-picker.js?v=20261212-design').then(async({mountPlacePicker})=>{
+   void import('./flyer-place-picker.js?v=20261212-93b').then(async({mountPlacePicker})=>{
     if(form.isConnected&&!removePreview&&!resolvingLink){
      removePreview=await mountPlacePicker(preview,savedPin,()=>{},adjustableMap);
      previewButton.textContent='地図を閉じる';
@@ -803,9 +812,10 @@ export function openFlyerVenues(event,addImmediately=false){
   if(mapView){mapView.destroy();mapView=null;host.hidden=true;q('[data-list]').hidden=false;button.textContent='地図で見る';return}
   mapOpening=true;host.hidden=false;host.textContent='地図を読み込み中…';
   try{
-   const {mountFlyerMap}=await import('./flyer-map.js?v=20261212-design');
+   const {mountFlyerMap}=await import('./flyer-map.js?v=20261212-93b');
    if(!dialog.open)return;
    mapView=await mountFlyerMap(host,{
+    canEdit:editing,
     quick,
     edit:id=>{const row=data?.rows.find(row=>row.id===id);if(row)edit(row)},
     find:id=>{const row=data?.rows.find(row=>row.id===id);if(row)edit(row,true)}

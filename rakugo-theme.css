@@ -563,7 +563,7 @@ aside[aria-label="通知からの移動"]:not([hidden]) {
  dialog .dialog-head{position:static}
  dialog .editor-bar:not(.flyer-save-footer){top:53px}
  .standard-view :is(.reservation-launch,[data-add-flyer],.event-transfer,#new-event,#add,.manage-categories,[data-edit],.event-small-actions,#transfer-event,#unarchive-event,#audience-form,#history-add,.edit-record,.record-edit-actions,#edit-rehearsal-inside,#duplicate-rehearsal,#copy-invite,#edit-practices,[data-manage],[data-proxy],[data-proxy-form],[data-restore-flyer],[data-flyer-migration],.save-recovery){display:none!important}
- .standard-view #history-edit-status:not(.sync-warning){display:none}
+ .standard-view .record-edit-panel:not(.has-edit-guide) #history-edit-status:not(.sync-warning){display:none}
  .record-filters>summary{padding:12px 0;cursor:pointer}
  .leaflet-tooltip.current-label{color:#134571;font-weight:700;padding:2px 5px}
  .attendance-feedback{font-size:.86rem}
@@ -669,7 +669,7 @@ aside[aria-label="通知からの移動"]:not([hidden]) {
  .flyer-editor .place-search-row select{min-width:0;width:100%}
  .flyer-editor .place-search-row button{max-width:9em}
  .standard-view .flyer-dialog :is([data-add],.flyer-quick,[data-add-from-search],[data-edit-flyer],[data-find-flyer],.flyer-actions:has([data-carry])){display:none!important}
- .standard-view .record-edit-panel:has(#history-edit-result:empty){display:none}
+ .standard-view .record-edit-panel:not(.has-edit-guide):has(#history-edit-result:empty){display:none}
 }
 .place-search-row{display:flex;align-items:end;gap:8px;flex-wrap:wrap}
 .place-search-row>div{flex:1;min-width:120px}
