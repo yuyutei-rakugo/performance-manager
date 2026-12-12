@@ -168,7 +168,8 @@ async function main(){
     await page.evaluate(()=>{window.print=()=>{}});
     await page.locator('#print-program').click();
     await page.emulateMedia({media:'print'});
-    assert(await program.isVisible());
+    assert(!await program.isVisible());
+    assert(await page.locator('body > #program-sheet table').isVisible());
     assert(!await page.locator('main').isVisible());
     assert((await page.pdf({format:'A4'})).length>1000);
     await page.emulateMedia({media:'screen'});
@@ -258,12 +259,17 @@ async function main(){
     const historyRow=page.locator('[data-record-id=history-old]');
     await historyRow.waitFor();
     assert.equal(await historyRow.locator('[data-record-edit]').count(),0);
+    const guide=page.locator('#history-edit-status');
+    assert(await guide.isVisible());
+    assert.match(await guide.textContent(),/上部の「管理」/);
     const readingHeight=(await historyRow.boundingBox()).height;
     await page.locator('body > nav [data-management-mode]').click();
     assert((await historyRow.boundingBox()).height>readingHeight);
+    assert.match(await guide.textContent(),/保存すると/);
     await page.locator('body > nav [data-management-mode]').click();
     assert.equal(await historyRow.locator('[data-record-edit]').count(),0);
     assert.equal((await historyRow.boundingBox()).height,readingHeight);
+    assert.match(await guide.textContent(),/上部の「管理」/);
 
     await page.locator('body > nav [data-management-mode]').click();
     await page.locator('[data-record-edit=history-old]').click();
@@ -814,6 +820,19 @@ async function main(){
     await flyerPanel.screenshot({path:'test-artifacts/88-map.png'});
     await flyerPanel.locator('.flyer-map-canvas').click();
     const card=flyerPanel.locator('[data-pin-details]');
+    const mapToggle=flyerPanel.locator('[data-management-mode]');
+    const editPin=card.getByText('詳細を編集',{exact:true});
+    const registerPin=flyerPanel.locator('[data-unlocated]').getByText('場所を登録',{exact:true});
+    const previousButton=await editPin.elementHandle();
+    assert.equal(await registerPin.count(),1);
+    await mapToggle.click();
+    assert.equal(await editPin.count(),0);
+    assert.equal(await registerPin.count(),0);
+    await previousButton.evaluate(b=>b.click());
+    await flyerPanel.locator('[data-message]').filter({hasText:'上部の「編集」'}).waitFor();
+    await mapToggle.click();
+    await editPin.waitFor();
+    assert.equal(await registerPin.count(),1);
     await card.getByLabel('メモ',{exact:true}).fill('地図から変更');
     await card.getByRole('button',{name:'依頼済み',exact:true}).click();
     await card.getByRole('button',{name:'依頼済み',pressed:true}).waitFor();

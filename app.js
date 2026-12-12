@@ -2,7 +2,7 @@ import {mountAttendanceLink} from './attendance-link.js?v=20261208-final-review'
 import {attendanceEdits,attendanceLinkForm,attendanceSlot,mountMealEditor,mealFormValues} from './meal-attendance.js?v=20261212-design';
 import {escapeHtml as esc} from './ui-text.js?v=20261208-final-review';
 import {performanceCountdown,japanDay} from './performance-countdown.js?v=20261208-final-review';
-import {openFlyerVenues} from './flyer-venues.js?v=20261212-design';
+import {openFlyerVenues} from './flyer-venues.js?v=20261212-93b';
 import {startEditor,finishEditor,hasEditorDraft,leaveEditor,guardEditor,editorState,saveRecovery,recoveryScope,recoveredEditState} from './editor-dialog.js?v=20261212-design';
 import {performerPicker,updatePerformerPickers,readPerformer,showPerformerRoster} from './performer-picker.js?v=20261208-final-review';
 import {readCategories,saveCategories,validCategories,categoryOptions,mountCategories,mountCategoryAdder} from './categories.js?v=20261212-design';
@@ -155,6 +155,43 @@ function showEvent() {
   if (!eventDialog.open) eventDialog.showModal();
   eventDialog.scrollTop = 0;
 }
+// Keep the live dialog and its scroll position intact while the print document
+// is laid out in normal flow, outside the browser's modal top layer.
+function printProgram(event){
+  document.getElementById('program-sheet')?.remove();
+  const sheet=document.createElement('article');
+  sheet.id='program-sheet';
+  const title=document.createElement('h1');
+  title.textContent=event.title;
+  const info=document.createElement('p');
+  info.textContent=dateLabel(event.date)+' '+(event.time||'時間未定')+'　会場　'+event.venue;
+  const table=$('event-program').querySelector('table').cloneNode(true);
+  table.removeAttribute('class');
+  table.querySelectorAll('.program-mobile-label').forEach(label=>label.remove());
+  sheet.append(title,info,table);
+  document.body.append(sheet);
+  // Measure at the A4 content width, even on a narrow screen.
+  const height=sheet.getBoundingClientRect().height;
+  if(height)sheet.style.zoom=Math.min(1,268*96/25.4/height);
+  document.body.classList.add('print-program');
+  const cleanup=()=>{
+    sheet.remove();
+    document.body.classList.remove('print-program');
+    window.removeEventListener('afterprint',cleanup);
+    window.removeEventListener('focus',cleanup);
+  };
+  window.addEventListener('afterprint',cleanup);
+  window.addEventListener('focus',cleanup);
+  try{window.print()}catch(error){cleanup();throw error}
+}
+
+function taskAction(item,index,event){
+  if(!cloud.state.eventTools||event.archivedAt||item.excluded)return '';
+  const own=item.assignees?.includes(cloud.state.stageName);
+  if(!own&&!editable())return '';
+  return `<button type="button" class="secondary" data-own-task="${index}" ${own?'':'data-managed-task'}>${item.done?'未完了に戻す':'完了にする'}</button><span role="status" class="task-feedback"></span>`;
+}
+
 function renderDetails(id,message='') {
   const event = events.find(item => item.id === id);
   if (!event) {eventDialog.close();return}
@@ -173,12 +210,16 @@ function renderDetails(id,message='') {
     ${cloud.state.provider==='apps-script'&&cloud.state.role?'<div class="event-flyer-actions"><button type="button" class="primary" data-flyers>チラシ配布・掲示</button><button type="button" class="secondary" data-add-flyer>掲示先を追加</button></div>':''}
     <div class="event-small-actions">${editable()?'<button class="secondary" data-edit>編集する</button><button type="button" class="secondary" data-duplicate>予定を複製</button><button type="button" class="secondary" data-copy-invite>LINE案内文をコピー</button>':''}</div><p class="save-feedback" role="status">${esc(message)}</p>
     ${isToday?'':programBlock}
-    <section class="block"><h3>準備チェックリスト</h3>${progressMarkup(event)}${event.checklist.map((item,index) => `<div class="check-row task-summary ${item.excluded?'is-excluded':item.done?'is-complete':'is-pending'}"><span class="task-status">${item.excluded?'対象外':item.done?'✓ 完了':'未完了'}</span><strong>${esc(item.label)}</strong><small>担当：${esc((item.assignees||[]).join('・')||'未設定')} ／ 完了予定：${esc(item.dueDate||'未設定')}</small>${cloud.state.eventTools&&!event.archivedAt&&!item.excluded&&item.assignees?.includes(cloud.state.stageName)?`<button type="button" class="secondary" data-own-task="${index}">${item.done?'未完了に戻す':'完了にする'}</button>`:''}</div>`).join('')}</section>
+    <section class="block"><h3>準備チェックリスト</h3>${progressMarkup(event)}${event.checklist.map((item,index) => `<div class="check-row task-summary ${item.excluded?'is-excluded':item.done?'is-complete':'is-pending'}"><span class="task-status">${item.excluded?'対象外':item.done?'✓ 完了':'未完了'}</span><strong>${esc(item.label)}</strong><small>担当：${esc((item.assignees||[]).join('・')||'未設定')} ／ 完了予定：${esc(item.dueDate||'未設定')}</small>${taskAction(item,index,event)}</div>`).join('')}</section>
     ${afterShow?`<form class="block" id="audience-form"><h3>公演後の記録</h3><label>来場者数（人）<input type="number" name="count" min="0" step="1" max="9007199254740991" value="${esc(event.audienceCount??'')}"></label><label>一言メモ<input name="note" maxlength="300" placeholder="天候・反響など" value="${esc(event.audienceNote)}"></label><button class="secondary">記録を保存</button><p role="status"></p></form>`:''}
     <section class="block"><h3>メモ</h3><p class="memo">${esc(event.memo) || 'メモはありません。'}</p></section><section class="block event-transfer" ${afterShow&&cloud.state.provider==='apps-script'?'':'hidden'}><button type="button" class="primary" id="transfer-event"  ${editable()?'':'disabled'}>${event.archivedAt?'記録を更新する':'終了して記録へ移す'}</button><p class="muted">終了した内容を記録に保存します。元データは転記済みの一覧に残ります。</p></section></div>`;
   const current=()=>eventDialog.open&&eventDialog.dataset.eventId===id&&!$('event-form');
   for(const button of eventDialog.querySelectorAll('[data-own-task]'))button.onclick=async()=>{
    const index=Number(button.dataset.ownTask),done=!event.checklist[index].done;
+   if(button.hasAttribute('data-managed-task')&&!cloud.can('editing'))return;
+   const feedback=button.nextElementSibling;
+   const taskScroll=eventDialog.scrollTop;
+   feedback.textContent='保存中…';
    button.disabled=true;
    try{
     const result=await cloud.push('eventTask',{id,index,done,revision:detailRevision});
@@ -186,9 +227,11 @@ function renderDetails(id,message='') {
      event.checklist[index].done=done;cloudRevision=result.revision;render();
      if(current())renderDetails(id,'準備項目を保存しました。');
     }
+    // The shared subscription can redraw the detail before push resolves.
+    if(current()&&cloudRevision===result.revision)eventDialog.scrollTop=taskScroll;
    }catch(error){
     button.disabled=false;
-    if(button.isConnected)eventDialog.querySelector('.save-feedback').textContent='保存できませんでした。'+error.message;
+    if(button.isConnected)feedback.textContent='保存できませんでした。'+error.message;
    }
   };
   const audience=$('audience-form');
@@ -204,11 +247,7 @@ function renderDetails(id,message='') {
    audience.querySelector('button').disabled=false;
    if(ok&&current())renderDetails(id,'公演後の記録を保存しました。');
   };
-  if($('print-program'))$('print-program').onclick=()=>{
-    document.body.classList.add('print-program');
-    window.addEventListener('afterprint',()=>document.body.classList.remove('print-program'),{once:true});
-    window.print();
-  };
+  if($('print-program'))$('print-program').onclick=()=>printProgram(event);
   $('transfer-event').onclick=async e=>{
    if(!afterShow||!cloud.can('editing')||!confirm('終了した公演を記録へ移しますか？'))return;
    const button=e.currentTarget;button.disabled=true;

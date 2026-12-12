@@ -101,10 +101,10 @@ export async function mountFlyerMap(host,actions){
   }else view.setView(xy,Math.max(view.getZoom(),16),{animate:false});
   renderNearby();
  });
- function showUnlocated(rows,archived,busy){
+ function showUnlocated(rows,readOnly,busy){
   const panel=host.querySelector('[data-unlocated]'),list=panel.querySelector('ul');
   const missing=rows.filter(row=>!position(row));
-  const signature=JSON.stringify([archived,busy,missing.map(row=>[row.id,row.name,row.region,flyerLocationInfo(row)?.address,flyerLocationInfo(row)?.mapUrl])]);
+  const signature=JSON.stringify([readOnly,busy,missing.map(row=>[row.id,row.name,row.region,flyerLocationInfo(row)?.address,flyerLocationInfo(row)?.mapUrl])]);
   if(list.dataset.signature===signature)return;
   list.dataset.signature=signature;panel.hidden=!missing.length;
   panel.querySelector('summary').textContent='ピンのない施設（'+missing.length+'件）';
@@ -114,7 +114,7 @@ export async function mountFlyerMap(host,actions){
    const search=document.createElement('a');
    search.href=flyerSearchUrl(row);search.textContent='Googleマップで探す';search.target='_blank';search.rel='noopener noreferrer';
    item.append(row.name+' ／ '+(address?'座標未登録':flyerLocationInfo(row)?.mapUrl?'地図リンクのみ・ピン未設定':'住所・座標未登録')+' ',search);
-   if(!archived&&actions.find){
+   if(!readOnly&&actions.find){
     const register=document.createElement('button');register.type='button';register.className='secondary';register.textContent='場所を登録';register.setAttribute('aria-label',row.name+'の場所を登録');register.disabled=busy;register.onclick=()=>actions.find(row.id);item.append(' ',register);
    }
    if(address){
@@ -146,7 +146,7 @@ export async function mountFlyerMap(host,actions){
   else details.replaceChildren();
   if(pin&&scroll)details.scrollIntoView({block:'nearest'});
  }
- function venueDetails(row,archived,busy,result,neighbors,approximate){
+ function venueDetails(row,readOnly,busy,result,neighbors,approximate){
   const content=document.createElement('div');
   const title=document.createElement('strong');title.textContent=row.name;
   const status=document.createElement('span');status.className='flyer-badge';status.textContent=row.status;
@@ -160,12 +160,12 @@ export async function mountFlyerMap(host,actions){
   }
   const search=document.createElement('a');
   search.href=flyerSearchUrl(row);search.textContent='Googleマップで探す';search.target='_blank';search.rel='noopener noreferrer';content.append(search);
-  if(!archived){
+  if(!readOnly){
    const button=document.createElement('button');button.type='button';button.className='secondary';button.textContent='詳細を編集';
    button.disabled=busy;button.onclick=event=>{event.stopPropagation();actions.edit(row.id)};
    content.append(actions.quick(row,true),button);
   }
-  if(result&&archived){
+  if(result&&readOnly){
    const feedback=document.createElement('p');feedback.setAttribute('role','status');feedback.textContent=result.text;
    content.append(feedback);
   }
@@ -207,6 +207,7 @@ export async function mountFlyerMap(host,actions){
  view.on('moveend resize',drawVisible);
  function update(rows,archived,busy,messages){
    lastUpdate=[rows,archived,busy,messages];
+   const readOnly=archived||!actions.canEdit();
    const located=rows.filter(position),ids=new Set(located.map(row=>row.id));
    for(const [id,pin] of pins)if(!ids.has(id)){pin.node?.remove();pins.delete(id)}
    const byCoordinate=new Map();
@@ -218,13 +219,13 @@ export async function mountFlyerMap(host,actions){
    for(const row of located){
     const coordinate=position(row),approximate=!flyerLocation(row);
     const neighbors=byCoordinate.get(String(coordinate)).filter(item=>item.id!==row.id);
-    const signature=JSON.stringify([row.name,row.status,row.memo,coordinate,approximate,archived,busy,messages.get(row.id),neighbors.map(item=>[item.id,item.name])]);
+    const signature=JSON.stringify([row.name,row.status,row.memo,coordinate,approximate,readOnly,busy,messages.get(row.id),neighbors.map(item=>[item.id,item.name])]);
     const current=pins.get(row.id);
     if(current?.signature===signature)continue;
     const index=statuses.indexOf(row.status);
     current?.node?.remove();
     const label=row.name+' '+row.status+(approximate?' 概略位置':'');
-    pins.set(row.id,{signature,coordinate,approximate,label,statusIndex:index,content:()=>venueDetails(row,archived,busy,messages.get(row.id),neighbors,approximate)});
+    pins.set(row.id,{signature,coordinate,approximate,label,statusIndex:index,content:()=>venueDetails(row,readOnly,busy,messages.get(row.id),neighbors,approximate)});
     if(row.id===selected)show(selected);
    }
    if(selected&&!pins.has(selected))show(null);
@@ -234,7 +235,7 @@ export async function mountFlyerMap(host,actions){
    const approximateCount=located.filter(row=>!flyerLocation(row)).length;
    approximateLabel.hidden=!approximateCount;
    host.querySelector('[data-map-count]').textContent='ピン'+located.length+'件・場所未登録'+(rows.length-located.length)+'件';
-   showUnlocated(rows,archived,busy);renderNearby();
+   showUnlocated(rows,readOnly,busy);renderNearby();
  }
  return {focus,update,destroy(){stopLocation();active=false;view.remove();host.replaceChildren()}
  };

@@ -49,6 +49,31 @@ const proxy={token,id:rehearsal.id,name:'ぐう',status:'欠席'};
 expectError(call('attendanceProxy',{...proxy,token:member.token}),/管理者/);
 assert(call('memberSave',{token,member:{name:'編集担当',role:'editor',active:true,pin:'3456'}}).ok);
 const editor=call('login',{name:'編集担当',pin:'3456'});
+{
+ const backup=files[properties.DB_FILE_ID],db=JSON.parse(backup);
+ const testEvent=structuredClone(scoped.shared.events.items[0]);
+ testEvent.checklist.push({label:'未担当',done:false,assignees:[]},{label:'担当欄なし',done:false});
+ db.shared.events={revision:4,items:[testEvent,{...testEvent,id:'archived',archivedAt:'2026-01-01'}]};
+ files[properties.DB_FILE_ID]=JSON.stringify(db);
+ let revision=4;
+ const update=(token,index,changes={})=>call('eventTask',{...taskChange,token,index,revision,...changes});
+ for(const index of [1,2,3,4])expectError(update(member.token,index),/担当/);
+ for(const actor of [token,editor.token,member.token]){
+  expectError(update(actor,2),/担当/);
+  expectError(update(actor,0,{id:'archived'}),/担当/);
+  expectError(update(actor,0,{revision:0}),/最新/);
+ }
+ for(const actor of [token,editor.token]){
+  for(const index of [3,4,0]){
+   const done=actor===token;
+   assert.equal(update(actor,index,{done}).revision,++revision);
+   assert.equal(call('read',{token,name:'events'}).doc.items[0].checklist[index].done,done);
+  }
+ }
+ assert.equal(update(member.token,0).revision,++revision);
+ files[properties.DB_FILE_ID]=backup;
+ console.log('PASS eventTask admin/editor unassigned and other, viewer own only, excluded, archived and stale revision');
+}
 assert.equal(call('attendanceProxy',{...proxy,token:editor.token}).applied,false);
 const beforeConflict=files[properties.DB_FILE_ID];
 assert.equal(call('attendanceProxy',proxy).applied,false);

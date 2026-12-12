@@ -6,7 +6,8 @@ assert.equal(base.hostname,'127.0.0.1');
 const endpoint='https://script.google.com/macros/s/mock-event/exec';
 const plan={id:'event-test',title:'冬の落語会',date:'2026-12-20',time:'14:00',venue:'市民会館　小ホール',memo:'',kind:'定期落語会',
  performers:[{name:'',stageName:'春風',piece:'時そば',minutes:15},{name:'',stageName:'小梅',piece:'芝浜',minutes:25}],
- checklist:[{label:'受付の準備',assignees:['春風'],done:false},{label:'音響を確認',assignees:['小梅'],done:true}],
+ checklist:[{label:'受付の準備',assignees:['春風'],done:false},{label:'音響を確認',assignees:['小梅'],done:true},
+ {label:'客席の準備',assignees:[],done:false},{label:'対象外の作業',excluded:true,done:false}],
  meal:{state:'planned',name:'打ち上げ',details:'終演後、駅前に集合'}};
 (async()=>{
  await mkdir('test-artifacts/event89',{recursive:true});
@@ -32,7 +33,15 @@ const plan={id:'event-test',title:'冬の落語会',date:'2026-12-20',time:'14:0
      case 'read':return send({doc:{items:req.name==='events'?[event]:[],revision}});
      case 'eventDelivery':delivery++;return send({run:{at:'2026-12-10T12:00:00Z',accepted:3,failed:1}});
      case 'save':assert.notEqual(role,'viewer');event=req.items[0];return send({revision:++revision});
-     case 'eventTask':assert.equal(req.index,0);event.checklist[0].done=req.done;revision++;return send({revision,doc:{revision,items:[event]}});
+     case 'eventTask':{
+      assert.equal(req.revision,revision);
+      assert(!event.checklist[req.index].excluded);
+      if(req.index!==0)assert.notEqual(role,'viewer');
+      if(req.index===2&&role==='admin'&&fail)return send({ok:false,error:'最新の予定を確認してください。'});
+      event.checklist[req.index].done=req.done;
+      revision++;
+      return send({revision,doc:{revision,items:[event]}});
+     }
      case 'planAttendanceRead':
      case 'planAttendanceSaveChecked':{
       if(req.action==='planAttendanceSaveChecked'){
@@ -59,17 +68,45 @@ const plan={id:'event-test',title:'冬の落語会',date:'2026-12-20',time:'14:0
    const mode=dialog.locator('[data-management-mode]');
    assert.equal(await mode.isVisible(),role!=='viewer');
    assert.equal(await dialog.locator('[data-edit]:visible').count(),0);
+   const tasks=dialog.locator('[data-own-task]:visible');
+   const unassigned=dialog.locator('[data-own-task="2"]');
+   const checklist=dialog.locator('section').filter({hasText:'準備チェックリスト'});
+   const showTasks=async name=>{
+    await checklist.evaluate(el=>el.parentElement.closest('dialog').scrollTop+=el.getBoundingClientRect().top-92);
+    await shot(name);
+   };
+   assert.equal(await tasks.count(),1);
+   assert(!await unassigned.isVisible());
    if(role!=='viewer'){
     if(role==='admin')await shot('normal');
     await mode.click();
     if(role==='editor')await shot('editor');
     assert(await dialog.locator('[data-edit]').isVisible());
-    await mode.click();assert(!await dialog.locator('[data-edit]').isVisible());await mode.click();
+    await mode.click();assert(!await dialog.locator('[data-edit]').isVisible());assert.equal(await tasks.count(),1);await mode.click();
    }
    assert.equal(await dialog.locator('[data-submit],[data-field=status],#audience-form').count(),0);
    assert.equal(await dialog.locator('[data-edit],[data-duplicate],[data-copy-invite]').count(),role==='viewer'?0:3);
    assert.equal(await dialog.locator('[data-manage]').count(),role==='viewer'?0:1);
-   assert.equal(await dialog.locator('[data-own-task]').count(),1);
+   assert.equal(await tasks.count(),role==='viewer'?1:3);
+   assert.equal(await dialog.locator('[data-own-task="3"]').count(),0);
+   if(role==='viewer')await showTasks('93-member');
+   else{
+    await showTasks('93-'+role);
+    if(role==='admin'){
+     fail=true;await unassigned.click();
+     await checklist.getByText(/最新の予定を確認してください/).waitFor();
+     assert.equal(await unassigned.textContent(),'完了にする');
+     fail=false;
+    }
+    await unassigned.click();
+    await checklist.getByText('2／3件 完了').waitFor();
+    assert.equal(await unassigned.textContent(),'未完了に戻す');
+    assert(await dialog.evaluate(el=>el.scrollTop>0));
+    await showTasks('93b-accepted-'+role);
+    await unassigned.click();
+    await checklist.getByText('1／3件 完了').waitFor();
+    await dialog.evaluate(el=>el.scrollTop=0);
+   }
    if(role==='viewer'){
     await shot('member');
     await dialog.getByRole('button',{name:'出席',exact:true}).click();
