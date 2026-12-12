@@ -38,6 +38,7 @@ jobs:
           node tests/browser/attendance-race.cjs
           node tests/browser/meal-attendance.cjs
           node tests/browser/event-detail.cjs
+          node tests/browser/layout.cjs
           node tests/browser/attendance-overview.cjs
           node tests/browser/attendance-quality.cjs
           node tests/browser/attendance-reminder-admin.cjs

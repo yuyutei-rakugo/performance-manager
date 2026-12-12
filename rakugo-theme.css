@@ -569,3 +569,77 @@ aside[aria-label="通知からの移動"]:not([hidden]) {
  .attendance-feedback{font-size:.86rem}
 }
 @media print{.return-bar,.record-filters{display:none!important}}
+
+/* Shared touch targets and spacing for the notebook and its dialogs. */
+@media screen {
+ :root{--control-size:48px;--control-radius:10px;--control-gap:8px;--panel-space:16px}
+ .top:not(:has(#cloud-login:not([hidden]))){display:none}
+ body :is(button,a.primary,a.secondary,.flyer-choice):not(.leaflet-control button){
+  min-height:var(--control-size);box-sizing:border-box;border-radius:var(--control-radius);
+  font-size:1rem;line-height:1.35;padding:9px 12px;overflow-wrap:anywhere;
+ }
+ body :is(input:not([type=checkbox],[type=radio],[type=file],[type=hidden],[type=range]),select,textarea){
+  min-height:var(--control-size);min-width:0;max-width:100%;box-sizing:border-box;
+  font:inherit;font-size:1rem;line-height:1.4;border:1px solid #adbdcd;border-radius:var(--control-radius);padding:10px;
+ }
+ body label>:is(input:not([type=checkbox],[type=radio],[type=file],[type=hidden],[type=range]),textarea,select){
+  display:block;width:100%;margin:6px 0 0;
+ }
+ body :is(.fields,.form-actions,.settings-actions,.event-actions,.rsvp-buttons){gap:var(--control-gap)}
+ body :is(.event-card,.rehearsal-card,.member-home,.admin-panel,.block,.flyer-item,.quick-attendance){padding:var(--panel-space)}
+ body :is(.event-card,.member-home,.admin-panel,.block,.quick-attendance) :is(h2,h3,legend){font-size:1.1rem;line-height:1.45;font-weight:700}
+ body .event-actions :is(a,button).secondary,body a[data-open-rehearsal]{
+  display:inline-flex;align-items:center;justify-content:center;text-decoration:none;
+  font-size:1rem;padding:10px 14px;border:1px solid #b5c5d6;background:white;color:var(--navy);font-weight:700;
+ }
+ body .return-bar{display:grid;grid-template-columns:minmax(0,1.25fr) 1fr 1fr 48px;gap:6px;padding:4px 8px}
+ body .return-bar:has([data-management-mode][hidden]){grid-template-columns:minmax(0,1.25fr) 1fr 48px}
+ body .return-bar button,body dialog .return-bar button{
+  width:100%;min-width:0;margin:0;min-height:var(--control-size);padding:6px 2px;line-height:1.2;
+  font-size:.95rem;font-weight:700;border-radius:var(--control-radius);
+ }
+ body .return-bar [data-dismiss]{font-size:1.4rem}
+ body .return-bar :is(#settings-open,[data-open-settings],[data-management-mode][aria-pressed=false]){
+  background:white;color:var(--navy);border:1px solid #b5c5d6
+ }
+ body .return-bar [data-management-mode][aria-pressed=true]{background:#a61c30;color:white}
+ dialog .editor-bar:not(.flyer-save-footer){top:57px}
+ #cloud-logout{display:block;width:100%;margin-top:20px}
+ body #cloud-logout[hidden],body .return-bar button[hidden]{display:none}
+ .history-page details.record-filters{display:block;margin:12px 0}
+ .history-page details.record-filters>summary{
+  display:flex;align-items:center;justify-content:space-between;min-height:52px;padding:10px 16px;
+  box-sizing:border-box;border:1px solid #8da4ba;border-radius:var(--control-radius);
+  color:var(--navy);background:white;font-size:1rem;font-weight:700;list-style:none;
+ }
+ .record-filters>summary::-webkit-details-marker{display:none}
+ .record-filters>summary::after{content:'▾';font-size:1.25rem}
+ .record-filters[open]>summary::after{content:'▴'}
+ .history-page nav.record-filters{margin:12px 0;gap:var(--control-gap)}
+ @media(max-width:650px){
+  :root{--panel-space:12px}
+  body .wrap{width:calc(100% - 28px)}
+  body .dialog-body{padding:16px 14px}
+  body .event-actions .secondary,body a[data-open-rehearsal]{width:100%}
+  body :is(.rsvp-buttons,.flyer-quick,.event-small-actions,.flyer-chips,.flyer-choices,.flyer-location-buttons,.tabs,.record-types) :is(button,.flyer-choice){min-width:0;padding-inline:3px;font-size:.9rem}
+  .history-page nav.record-filters>*{width:100%;min-width:0;box-sizing:border-box}
+ }
+}
+@media screen{
+ body .return-bar button[data-dismiss]{font-size:1.35rem}
+ .settings-dialog [data-push-settings] :is(p,h3){margin:0}
+ .settings-dialog [data-push-settings] p{font-size:.94rem}
+ .history-page .record-types{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--control-gap)}
+ .history-page .record-order-action{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--control-gap)}
+ .history-page .record-order-action :is(label,select,button){width:100%;min-width:0;box-sizing:border-box;margin:0}
+ .history-page .record-order-action button{padding-inline:4px}
+}
+@media screen and (max-width:650px),screen and (max-height:480px){
+ .schedule-editor .editor-bar .form-actions{top:57px}
+ dialog:has(.schedule-editor){scroll-padding-top:calc(57px + 1.5rem + 20px)}
+}
+@media screen and (max-width:430px){
+ .dialog-body .check-row.task-summary{display:flex;flex-wrap:wrap;gap:8px}
+ .dialog-body .task-summary>*{min-width:0;max-width:100%;overflow-wrap:anywhere}
+ .dialog-body .task-summary small{flex-basis:100%}
+}

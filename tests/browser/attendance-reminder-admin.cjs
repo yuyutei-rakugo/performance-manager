@@ -51,7 +51,7 @@ async function main() {
       await page.addInitScript(() => localStorage.setItem('yuitei.session','mock-token'));
       await page.goto(notebook);
     await page.locator('body > nav [data-management-mode]').click();
-      await page.getByRole('button',{name:'管理者設定',exact:true}).click();
+      await page.getByRole('button',{name:'設定',exact:true}).click();
       const dialog = page.getByRole('dialog',{name:'管理者設定'});
       await dialog.getByText('出欠リマインド',{exact:true}).waitFor();
       assert.equal(requests.filter(action => action === 'attendanceReminderAdmin').length,0);

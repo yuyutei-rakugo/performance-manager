@@ -22,7 +22,7 @@
   for(const b of document.querySelectorAll('[data-management-mode]')){
    b.hidden=!owner;b.setAttribute('aria-pressed',String(active));
   }
-  for(const el of document.querySelectorAll('#settings-title,#settings-open')){
+  for(const el of document.querySelectorAll('#settings-title')){
    const label=active&&owner.endsWith(':admin')?'管理者設定':'設定';
    if(el.textContent!==label)el.textContent=label;
   }
@@ -41,6 +41,17 @@
   row.className='return-bar';
   row.innerHTML='<button type="button" class="secondary" data-return>← 戻る</button><button type="button" hidden data-management-mode>管理者</button><button type="button" class="secondary" aria-label="閉じる" data-dismiss>×</button>';
   row.children[1].onclick=toggle;
+  const settings=document.createElement('button');
+  settings.type='button';settings.className='secondary';settings.textContent='設定';
+  settings.dataset.openSettings='';
+  settings.setAttribute('aria-haspopup','dialog');
+  settings.onclick=()=>{
+   if(dialog?.classList.contains('settings-dialog')){exit(dialog,false);return}
+   const opener=document.getElementById('settings-open');
+   if(opener)opener.click();
+   else location.assign('./#settings');
+  };
+  row.lastChild.before(settings);
   const leave=back=>{
    if(!dialog){
     const link=document.querySelector('.attendance-destination:not([hidden]) [data-back]');
@@ -70,6 +81,9 @@
  }
  const root=bar(null);
  document.body.prepend(root);
+ // Modules and deferred scripts may finish in either order.
+ const opener=document.getElementById('settings-open');
+ if(opener)root.querySelector('[data-open-settings]').replaceWith(opener);
  document.body.classList.add('standard-view');
  const dialogs=new Set();
  function sync(){
