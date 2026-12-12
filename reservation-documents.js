@@ -64,7 +64,7 @@ export function openReservationDocuments(){
  }
  function close(){
   if(busy)return;
-  if(!photo&&!draft.childElementCount||confirm('保存していない入力を破棄しますか？'))dialog.close();
+  if(!photo&&!draft.childElementCount||confirm('保存されていません。戻りますか'))dialog.close();
  }
  q('[data-close]').onclick=close;
  dialog.addEventListener('cancel',event=>{event.preventDefault();close()});
@@ -83,7 +83,7 @@ export function openReservationDocuments(){
    }catch(error){status.textContent='保存できませんでした。'+error.message+' 入力を残しました。もう一度お試しください。'}
    finally{setBusy(false);submit.disabled=false}
   };
-  form.querySelector('[data-cancel]').onclick=()=>{if(!busy&&confirm('保存していない入力を破棄しますか？')){photo='';draft.replaceChildren();setBusy(false)}};
+  form.querySelector('[data-cancel]').onclick=()=>{if(!busy&&confirm('保存されていません。戻りますか')){photo='';draft.replaceChildren();setBusy(false)}};
  }
  file.onchange=async()=>{
   const selected=file.files[0];file.value='';

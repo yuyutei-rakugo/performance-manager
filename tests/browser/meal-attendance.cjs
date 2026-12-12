@@ -45,39 +45,24 @@ async function test(){
     });
     await page.goto(new URL('?attendance=meal-event',base).href);
     const card=page.locator('.attendance-destination notebook-attendance');
-    const save=card.getByRole('button',{name:'回答を保存する'});
-    await save.waitFor();
-    assert(await save.isDisabled());
     const comment=card.locator('textarea');
-    await comment.fill('一時入力');
-    assert(await save.isEnabled());
-    await comment.fill('');
-    assert(await save.isDisabled());
-    await card.locator('[data-field=mealStatus][value=出席]').click();
-    await card.locator('textarea').fill('遅れて参加します。');
-    const warning=page.waitForEvent('dialog',{timeout:5000}).then(async dialog=>{
-     assert.equal(dialog.type(),'beforeunload');
-     await dialog.dismiss();
-    });
-    const reload=page.reload({timeout:5000}).catch(error=>{
-     assert.match(error.message,/ERR_ABORTED|navigation.*aborted|Timeout 5000ms exceeded/i);
-    });
-    await Promise.all([warning,reload]);
-    assert.equal(await comment.inputValue(),'遅れて参加します。');
-    await save.click();
+    await comment.waitFor();
+    assert.equal(await card.locator('[data-submit]').count(),0);
+    const yes=card.locator('[data-field=mealStatus][value=出席]');
+    await yes.click();
     await card.getByText(/模擬通信失敗/).waitFor();
-    assert.equal(await card.locator('textarea').inputValue(),'遅れて参加します。');
+    assert.equal(await yes.getAttribute('aria-pressed'),'false');
     assert.equal(own.mealStatus,'未回答');
-    await save.click();
+    await yes.click();
+    await card.getByText(/保存済み /).waitFor();
+    await comment.fill('遅れて参加します。');
     await saving;
-    assert(await card.getByRole('button',{name:'保存中…'}).isDisabled());
+    assert(await card.getByText('保存中…').isVisible());
     await comment.fill('通信中に追加した入力');
+    await comment.blur();
     releaseSave();
-    await card.getByText('未保存の変更があります。').waitFor();
-    assert.equal(await comment.inputValue(),'通信中に追加した入力');
-    assert.equal(own.comment,'遅れて参加します。');
-    await save.click();
-    await card.getByRole('button',{name:'✓ 保存済み'}).waitFor();
+    await card.getByText(/保存済み /).waitFor();
+
     assert.equal(own.comment,'通信中に追加した入力');
     assert.equal(own.status,'未回答');
     assert.equal(own.mealStatus,'出席');
@@ -87,23 +72,19 @@ async function test(){
     await mkdir('test-artifacts',{recursive:true});
     await page.screenshot({path:'test-artifacts/meal-'+device.replaceAll(' ','-')+'.png'});
     const absent=card.locator('[data-field=mealStatus][value=欠席]');
-    await absent.click();
     resetPending=true;
-    await save.click();
+    await absent.click();
     await card.getByText(/取り直されています/).waitFor();
-    assert.equal(await absent.getAttribute('aria-pressed'),'true');
-    assert.equal(own.mealStatus,'未回答');
-    await save.click();
-    await card.getByText(/取り直されています/).waitFor();
+    assert.equal(await absent.getAttribute('aria-pressed'),'false');
     assert.equal(own.mealStatus,'未回答');
     await absent.click();
-    await save.click();
-    await card.getByRole('button',{name:'✓ 保存済み'}).waitFor();
+    await card.getByText(/保存済み /).waitFor();
+
     assert.equal(own.mealStatus,'欠席');
 
    }finally{await context.close()}
   }
  }finally{await browser.close()}
- console.log('PASS meal-only response, draft recovery, confirmed totals and a 320px layout');
+ console.log('PASS meal-only response, comment queue, rollback and privacy and a 320px layout');
 }
 test().catch(error=>{console.error(error);process.exitCode=1});

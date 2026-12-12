@@ -89,6 +89,7 @@ async function main(){
    });
    const open=()=>p.goto(new URL('rehearsals.html',base).href);
    await open();
+   if(admin||name===names[0])await p.locator('body > nav [data-management-mode]').click();
    await p.locator('.quick-attendance strong').waitFor();
    return {p,open,holdRead:()=>readGate=gate(),holdWrite:()=>writeGate=gate(),failOnce:()=>{fail=true},failRead:()=>{failRead=true},holdProxy:()=>proxyGate=gate(),failProxy:()=>{failProxy=true},poll:()=>p.evaluate(()=>{for(const callback of fixturePolls.values())callback()})};
   }
@@ -146,14 +147,14 @@ async function main(){
   const retry=a.holdWrite();
   await panel(p).locator('[data-person]').selectOption('欠席');await retry.sent;
   await panel(p).getByText('保存中…').waitFor();
-  await p.locator('#rehearsal-dialog [data-close]').click();
+  await p.locator('#rehearsal-dialog [data-dismiss]').click();
   await show(p);
   await panel(p).getByText('保存中…').waitFor();
   retry.open();
   await panel(p).getByText('欠席で登録しました。').waitFor();
   await panel(p).getByText('欠席 2人').waitFor();
   assert.equal(await panel(p).locator('[data-person]').inputValue(),'欠席');
-  await p.locator('#rehearsal-dialog [data-close]').click();
+  await p.locator('#rehearsal-dialog [data-dismiss]').click();
   await p.locator('.quick-attendance strong').getByText('欠席',{exact:true}).waitFor();
 
   await p.reload();
@@ -204,7 +205,7 @@ async function main(){
    [[names[0],'寿限無',600],['試験ゲスト','時そば',null],[names[0],'芝浜',null]]);
   assert.equal(rehearsalDoc.items[0].venue,'別端末が更新した会場');
   assert.equal(saved.get(names[1]),'出席');
-  await p.locator('#rehearsal-dialog [data-close]').click();
+  await p.locator('#rehearsal-dialog [data-dismiss]').click();
   await show(p);
   await p.locator('#practice-section tbody tr').getByText(/芝浜/).waitFor();
   await p.reload();await show(p);
@@ -265,7 +266,7 @@ async function main(){
   reset.open();
   await panel(p).getByText('回答を未登録に戻しました。').waitFor();
   assert.equal(saved.get(names[0]),'未回答');
-  await p.locator('#rehearsal-dialog [data-close]').click();
+  await p.locator('#rehearsal-dialog [data-dismiss]').click();
 
   await p.clock.install({time:new Date('2026-11-21T14:59:50Z')});
   await p.evaluate(()=>window.dispatchEvent(new Event('pageshow')));

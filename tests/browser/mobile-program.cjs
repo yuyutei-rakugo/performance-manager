@@ -54,6 +54,7 @@ async function run(browser,[width,height,zoom]){
   });
   async function go(part=''){
    await page.goto(new URL(part,root).href);
+   const toggle=page.locator('body > nav [data-management-mode]');await toggle.waitFor();if(await toggle.getAttribute('aria-pressed')==='false')await toggle.click();
    if(zoom===200)await page.addStyleTag({content:'html{font-size:200%!important}'});
   }
   async function fit(dialog){

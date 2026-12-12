@@ -85,7 +85,7 @@ async function harness(page, current){
   </script></html>`}));
  await page.goto(new URL(harnessPath,base).href);
  const card=page.locator('notebook-attendance');
- await card.locator('[data-submit]').waitFor();
+ await card.locator('[data-field]').first().waitFor();
  return card;
 }
 function reply(route,result){
@@ -105,7 +105,7 @@ async function capture(browser,width,role,engine){
  let card;
  const result={target:3,accepted:1,acceptedDevices:1,unregistered:['模擬会員4'],failed:['模擬会員5'],unknown:[],partial:[],skipped:0,at:'2026-12-07T00:00:00Z'};
  const button=(field,value)=>card.locator(`[data-field="${field}"][value="${value}"]`);
- const send=()=>card.locator('[data-submit]').click();
+
  const shot=async(name)=>{
   await page.evaluate(()=>document.fonts.ready);
   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),name+' overflows');
@@ -143,36 +143,39 @@ async function capture(browser,width,role,engine){
    card=await harness(page,{});
    assert.equal(await card.locator('[data-manage]').count(),0);
    assert.equal(await card.locator('[aria-pressed=true]').count(),0);
-   assert(await card.locator('[data-submit]').isDisabled());
+   assert.equal(await card.locator('[data-submit]').count(),0);
    assert(await card.locator('.attendance-count summary').evaluate(el=>el.getBoundingClientRect().height>=44));
    const lowerGroup=card.locator('[data-field=mealStatus]');
    assert(await lowerGroup.evaluateAll(buttons=>buttons.every(b=>b.getBoundingClientRect().top===buttons[0].getBoundingClientRect().top&&b.getBoundingClientRect().height>=44)));
    await shot('03-planned-unanswered');
    await button('status','出席').click();
    await button('mealStatus','未定').click();
-   assert.match(await card.locator('[data-current=mealStatus]').textContent(),/未回答.*未保存：未定/);
+   await card.getByText('自分の回答：未定',{exact:true}).waitFor();
    const checkColor=async(field,value,color)=>page.waitForFunction(([selector,expected])=>
     getComputedStyle(document.querySelector(selector)).backgroundColor===expected,
     [`[data-field="${field}"][value="${value}"]`,color],{timeout:2000});
    await checkColor('status','出席','rgb(23, 102, 64)');
    await checkColor('mealStatus','未定','rgb(84, 94, 105)');
-   await shot('06-unsaved');
-   await send();
+   await shot('06-automatic');
+
    await card.getByText('自分の回答：未定',{exact:true}).waitFor();
    await shot('04-present-meal-undecided');
    await button('status','欠席').click();
    await checkColor('status','欠席','rgb(166, 28, 48)');
-   await button('mealStatus','出席').click();
+   await card.getByText('自分の回答：欠席',{exact:true}).waitFor();
    fail=true;
-   await send();
+   await button('mealStatus','出席').click();
+
+
    await card.getByText(/模擬通信エラー/).waitFor();
    await shot('08-save-failure');
-   await send();
+   await button('mealStatus','出席').click();
    await card.getByText('自分の回答：欠席',{exact:true}).waitFor();
    await shot('05-absent-meal-present');
    await card.locator('textarea').fill('少し遅れて到着予定です。');
-   await send();
-   await card.getByRole('button',{name:'✓ 保存済み'}).waitFor();
+   await card.locator('textarea').blur();
+   await card.getByText(/保存済み /).waitFor();
+
    await shot('07-saved');
    await card.locator('.attendance-count summary').click();
    await shot('10-attendees');
@@ -323,6 +326,7 @@ async function capacity(browser){
  });
  try{
   await page.goto(new URL('admin.html',base).href);
+    await page.locator('body > nav [data-management-mode]').click();
   const backup=page.locator('#backup-panel');
   await backup.waitFor();
   assert.equal(await backup.locator('#backup-list').isVisible(),false);

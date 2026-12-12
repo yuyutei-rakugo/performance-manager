@@ -4,6 +4,10 @@ const tick=()=>new Promise(r=>setImmediate(r));
 (async()=>{
  const w=new JSDOM('<body></body>',{url:'https://example.test',runScripts:'outside-only'}).window;Object.defineProperty(w.document,'hidden',{value:false,configurable:true});w.structuredClone=structuredClone;w.confirm=()=>true;w.fetch=async()=>({ok:false});
  w.HTMLDialogElement.prototype.showModal=function(){this.open=true};w.HTMLDialogElement.prototype.close=function(){this.open=false;this.dispatchEvent(new w.Event('close'))};
+ function cancelEditor(){
+  const dialog=w.document.querySelector('.flyer-editor');
+  if(dialog.dispatchEvent(new w.Event('cancel',{cancelable:true})))dialog.close();
+ }
  let rows=[{id:'one',revision:2,name:'〇〇公民館',region:'神栖市',category:'公共施設',status:'依頼済み',memo:'受付に置いてもらう'}],fail=false,failRead=false,release,calls=[];
  w.cloud={state:{provider:'apps-script',role:'viewer',user:{uid:'member-one'}},onState(fn){fn(this.state);return()=>{}},async flyer(action,body){calls.push({action,body});if(action==='flyerRead'&&failRead)throw Error('模擬読み込み失敗');if(action==='flyerSave'){await new Promise(r=>release=r);if(fail)throw Error('模擬保存失敗');if(body.revision!==rows[0].revision)throw Error('この掲示先は更新されました。');rows=[{...rows[0],...body.entry,revision:rows[0].revision+1}]}if(action==='flyerImport'){if(fail)throw Error('模擬追加失敗');rows.push(...body.entries.map((row,i)=>({...row,id:'added-'+(rows.length+i),revision:1,status:'未依頼',memo:''})))}return structuredClone({rows,refused:[{name:'断られた店',region:'神栖市',keys:[]}],categories:['公共施設'],sources:[],declineFields:true,archived:false})}};
  w.eval(require('node:fs').readFileSync('ui-text.js','utf8').replace(/export /g,'')+'\nwindow.esc=escapeHtml;');w.eval(clean('editor-dialog.js')+'\n'+clean('flyer-locations.js')+'\n'+clean('flyer-venues.js')+'\nopenFlyerVenues({id:"event-one",title:"寄席"});');await tick();
@@ -22,7 +26,7 @@ const tick=()=>new Promise(r=>setImmediate(r));
  const prefilled=w.document.querySelector('.flyer-editor form');
  assert.equal(prefilled.elements.name.value,'石毛呉服店','unmatched search name carries into registration');
  assert.equal(calls.filter(c=>c.action==='flyerSave').length,0,'opening registration never saves');
- prefilled.querySelector('[data-cancel]').click();
+ cancelEditor();
  panel.querySelector('[data-search]').value='';panel.querySelector('[data-search-flyers]').click();
  const openEdit=()=>{panel.querySelector('[data-edit-flyer]').click();return w.document.querySelector('[aria-label="掲示先を編集"] form')};
  let form=openEdit();
@@ -73,7 +77,7 @@ const tick=()=>new Promise(r=>setImmediate(r));
  form.dispatchEvent(new w.Event('submit',{cancelable:true}));release();await tick();
  assert.match(form.querySelector('[data-editor-status]').textContent,/更新されました/);
  assert.equal(form.elements.memo.value,'古い画面からのメモ');assert.equal(rows[0].memo,'他の会員の最新メモ');
- form.querySelector('[data-cancel]').click();w.document.querySelector('.discard-dialog .secondary').click();
+ cancelEditor();w.document.querySelector('.discard-dialog .secondary').click();
  rows[0].memo='受付に置いてもらう';
  // A return to the tab reads the server; no import/write is triggered and filters survive.
  const search=panel.querySelector('[data-search]');search.value='〇〇';search.dispatchEvent(new w.Event('input'));
@@ -90,7 +94,7 @@ const tick=()=>new Promise(r=>setImmediate(r));
  form=openEdit();form.elements.memo.value='編集中の入力';
  const readCount=calls.filter(c=>c.action==='flyerRead').length;
  w.dispatchEvent(new w.Event('focus'));await tick();assert.equal(calls.filter(c=>c.action==='flyerRead').length,readCount);assert.equal(form.elements.memo.value,'編集中の入力');
- form.querySelector('[data-cancel]').click();assert(w.document.querySelector('.discard-dialog[open]'));
+ cancelEditor();assert(w.document.querySelector('.discard-dialog[open]'));
  w.document.querySelector('.discard-dialog .secondary').click();await tick();
  assert(calls.filter(c=>c.action==='flyerRead').length>readCount);
  search.value='';search.dispatchEvent(new w.Event('input'));
@@ -109,7 +113,7 @@ const tick=()=>new Promise(r=>setImmediate(r));
  const statusFilter=panel.querySelector('[data-filter-status]');statusFilter.value='掲示済み';statusFilter.dispatchEvent(new w.Event('change'));assert.equal(panel.querySelectorAll('.flyer-item').length,1);assert.equal(panel.querySelector('.flyer-item'),unchanged);
  statusFilter.value='';statusFilter.dispatchEvent(new w.Event('change'));assert.equal(panel.querySelectorAll('.flyer-item').length,53);
  const importCount=calls.filter(c=>c.action==='flyerImport').length;panel.querySelector('[data-refresh]').click();await tick();assert.equal(calls.filter(c=>c.action==='flyerImport').length,importCount);assert.equal(rows.length,53);
- panel.querySelector('[data-add]').click();assert(w.document.querySelector('[aria-label="掲示先を編集"]'));w.document.querySelector('[data-cancel]').click();
+ panel.querySelector('[data-add]').click();assert(w.document.querySelector('[aria-label="掲示先を編集"]'));cancelEditor();
  panel.querySelector('[data-close-flyers]').click();assert(!w.document.querySelector('.flyer-dialog'));w.close();
  console.log('PASS combined flyer status/memo saves, failure and conflict preservation, visible-tab refresh, draft protection, read failure fallback, catalog batching and filter preservation');
 })().catch(error=>{console.error(error);process.exit(1)});

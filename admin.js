@@ -1,7 +1,7 @@
 import {escapeHtml as esc,errorMessage} from './ui-text.js?v=20261208-final-review';
 import {previewFlyerMigration} from './flyer-migration.js?v=20261208-final-review';
 import {cloud,startCloud,mountAccount} from './cloud.js?v=20261212-event';
-import {toRecord,readRecords,mergeRecords} from './record-transfer.js?v=20261208-final-review';
+import {toRecord,readRecords,mergeRecords} from './record-transfer.js?v=20261212-nav';
 let backupExpected='',backupOwner='',backupBusy=false;
 const $=id=>document.getElementById(id),status=$('admin-status');let docs={},past=[],members=[],accountGeneration=0,archiveBusy=false;
 const today=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Tokyo'}).format(new Date());
@@ -82,7 +82,7 @@ async function refreshMembers(){const generation=accountGeneration;const rows=aw
 let memberDirty=false,memberBusy=false;
 function leaveMember(){
  if(memberBusy){$('member-result').textContent='保存中です。結果が出るまでお待ちください。';return false}
- if(memberDirty&&!confirm('変更が保存されていません。変更を破棄しますか？'))return false;
+ if(memberDirty&&!confirm('保存されていません。戻りますか'))return false;
  return true;
 }
 function openMember(member){

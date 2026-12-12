@@ -13,7 +13,7 @@ export function mountCategories(host,extra=()=>[]){
   const checkAccess=()=>{if(document.body.classList.contains('member-view')){dialog.close();cleanup()}};
   dialog.addEventListener('close',cleanup,{once:true});window.addEventListener('cloud-state',checkAccess);
   let names=readCategories(extra());const original=JSON.stringify(names);
-  const cancel=()=>{if(JSON.stringify(names)===original||confirm('変更が保存されていません。変更を破棄しますか？')){dialog.close();cleanup()}};
+  const cancel=()=>{if(JSON.stringify(names)===original||confirm('保存されていません。戻りますか')){dialog.close();cleanup()}};
   dialog.addEventListener('cancel',event=>{event.preventDefault();cancel()});
   function draw(){
    box.replaceChildren();const heading=document.createElement('h2');heading.textContent='区分の整理';box.append(heading);
