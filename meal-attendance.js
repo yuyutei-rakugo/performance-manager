@@ -90,6 +90,16 @@ async function run(el,action,fields={}){
 const text=(el,selector,value)=>{el.querySelector(selector).textContent=value};
 const inactiveMealMessage='食事会の受付が終了したため、食事会の未保存の選択を取り消しました。保存済みの回答は保持しています。';
 const reportValue=(row,field)=>row?.[field]??(field==='comment'?'':'未回答');
+function attendanceCounts(report,field){
+ const roster=report.people?.filter(row=>!row.former);
+ const totals=report.counts?.[field];
+ // Older deployments only provide attendee lists.
+ if(!roster&&!totals)return '出席'+(field==='status'?report.present:report.mealPresent).length+'人';
+ return [...answers,'未回答'].map(answer=>{
+  const count=roster?roster.filter(row=>reportValue(row,field)===answer).length:totals[answer];
+  return `<span>${answer}${esc(count)}人</span>`;
+ }).join('／');
+}
 const expectedFields=(fields,row)=>Object.fromEntries(fields.map(field=>[field,reportValue(row,field)]));
 const changedElsewhere=error=>error.message.includes('ほかの画面で回答が変更されました');
 function clearInactiveMeal(state){
@@ -195,6 +205,8 @@ class NotebookAttendance extends HTMLElement {
    this.innerHTML=meal.state==='none'?'':`<p>${esc(meal.name)}：${states[meal.state]}</p>${meal.details?`<p class="memo">${esc(meal.details)}</p>`:''}`;
    return;
   }
+  const countLine=(field,label)=>`<span class="attendance-count-label">${esc(label)}</span><span class="attendance-totals" data-totals="${field}">${attendanceCounts(report,field)}</span>`;
+  const counts=(eventOnly?'':countLine('status',this.label))+(planned?countLine('mealStatus',meal.name):'');
   const group=(field,label)=>`<fieldset class="attendance-group"><legend>${esc(label)}</legend><p data-current="${field}"></p><div class="rsvp-buttons">${answers.map(answer=>`<button type="button" class="secondary" data-field="${field}" value="${answer}">${answer}</button>`).join('')}</div></fieldset>`;
   this.innerHTML=`<section class="quick-attendance ${instant?'event-meal':''}">
    ${this.dataset.deepLink==='true'&&readOnly?(this.linkAccess==='unavailable'?'<p role="status">回答の受付状態を確認できません。帳面を再読み込みし、解消しない場合は管理者にお問い合わせください。</p>':'<p>この予定の出欠は受け付けていません。</p>'):''}
@@ -203,7 +215,8 @@ class NotebookAttendance extends HTMLElement {
    ${meal.state!=='none'&&meal.details?`<p class="memo">${esc(meal.details)}</p>`:''}
    ${instant||pastMeal?'':readOnly?`<p class="memo">自分のコメント：${esc(report.own.comment||'なし')}</p>`:`<label>共通コメント（任意）<textarea maxlength="500" rows="1"></textarea></label>`}
    <p class="attendance-feedback" role="status"></p>
-   <details class="attendance-count" ${instant||pastMeal||eventOnly&&!report.people?'hidden':''}><summary>出席予定：${eventOnly?esc(meal.name)+report.mealPresent.length+'人':this.label+report.present.length+'人'+(planned?' ／ '+esc(meal.name)+report.mealPresent.length+'人':'')}</summary>${eventOnly?'':`<p>${this.label}：${esc(report.present.join('、')||'なし')}</p>`}${planned?`<p>${esc(meal.name)}：${esc(report.mealPresent.join('、')||'なし')}</p>`:''}</details>
+   ${pastMeal?'':instant||!report.people?`<div class="attendance-count">${counts}${!report.people&&!report.counts?'<span class="attendance-private">出席人数のみ表示しています。</span>':''}</div>`:
+    `<details class="attendance-count"><summary>${counts}</summary>${eventOnly?'':`<p>${this.label}：${esc(report.present.join('、')||'なし')}</p>`}${planned?`<p>${esc(meal.name)}：${esc(report.mealPresent.join('、')||'なし')}</p>`:''}</details>`}
    ${report.people?`<details data-manage><summary>管理用出欠一覧（回答変更あり：${report.people.filter(row=>row.changes.some(change=>!change.confirmed&&(!eventOnly||change.field==='mealStatus'))).length}人）</summary><div></div></details>`:''}</section>`;
   const comment=this.querySelector('textarea');
   if(comment)comment.value=draft.comment??report.own.comment;
@@ -219,15 +232,13 @@ class NotebookAttendance extends HTMLElement {
    this.edit(button.dataset.field,button.value);
    void this.save();
   };
-  this.querySelector('.quick-attendance > details:not([data-manage])').open=!!expanded;
+  const attendeeList=this.querySelector('details.attendance-count');
+  if(attendeeList)attendeeList.open=!!expanded;
   if(managing&&report.people)this.querySelector('[data-manage]').open=true;
   this.paint(this.state.message);
   if(report.people){
    const manage=this.querySelector('[data-manage]');
-   if(instant){
-    const counts=answers.map(answer=>answer+report.people.filter(row=>row.mealStatus===answer).length+'名');
-    manage.querySelector('summary').textContent='回答一覧　'+counts.join('・');
-   }
+   if(instant)manage.querySelector('summary').textContent='回答一覧';
    const mount=()=>{
     if(!manage.open||manage.dataset.loaded)return;
     manage.dataset.loaded='true';

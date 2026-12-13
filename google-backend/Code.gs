@@ -174,10 +174,8 @@ function doPost(event){
  case 'attendanceRead':{
   checkId_(req.id);
   const allowed=attendanceCanManage_(member);
-  data={rows:Object.entries(db.attendance[req.id]||{}).filter(([id,row])=>
-   allowed||id===member.id||row.status==='出席').map(([id,row])=>({
-    stageName:row.stageName,status:row.status,...(allowed||id===member.id?{updatedAt:row.updatedAt,...(row.delegated?{delegated:true}:{})}:{})
-   }))};break;
+  data={rows:Object.entries(db.attendance[req.id]||{}).filter(([id])=>allowed||id===member.id)
+   .map(([,row])=>({stageName:row.stageName,status:row.status,updatedAt:row.updatedAt,...(row.delegated?{delegated:true}:{})}))};break;
  }
  case 'attendanceSave':{
   const plan=attendancePlan_(db,'rehearsal',req.id);
