@@ -144,7 +144,10 @@ async function capture(browser,width,role,engine){
    assert.equal(await card.locator('[data-manage]').count(),0);
    assert.equal(await card.locator('[aria-pressed=true]').count(),0);
    assert.equal(await card.locator('[data-submit]').count(),0);
-   assert(await card.locator('.attendance-count summary').evaluate(el=>el.getBoundingClientRect().height>=44));
+   assert.equal(await card.locator('details.attendance-count').count(),0);
+   assert.deepEqual(await card.locator('[data-totals]').allTextContents(),[
+    '出席3人／欠席2人／未定2人／未回答2人','出席2人／欠席2人／未定3人／未回答2人'
+   ]);
    const lowerGroup=card.locator('[data-field=mealStatus]');
    assert(await lowerGroup.evaluateAll(buttons=>buttons.every(b=>b.getBoundingClientRect().top===buttons[0].getBoundingClientRect().top&&b.getBoundingClientRect().height>=44)));
    await shot('03-planned-unanswered');
@@ -177,8 +180,8 @@ async function capture(browser,width,role,engine){
    await card.getByText(/保存済み /).waitFor();
 
    await shot('07-saved');
-   await card.locator('.attendance-count summary').click();
-   await shot('10-attendees');
+   assert.doesNotMatch(await card.locator('.attendance-count').textContent(),/模擬会員/);
+   await shot('10-counts');
   }else{
    card=await harness(page,{});
    const manage=card.locator('[data-manage]');
