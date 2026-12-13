@@ -6,7 +6,7 @@ import {performerPicker,updatePerformerPickers,readPerformer,showPerformerRoster
 import {mountMemberHome} from './member-home.js?v=20261212-design';
 import {readCategories,saveCategories,validCategories} from './categories.js?v=20261212-design';
 import {mountScheduleImport} from './schedule-import.js?v=20261208-final-review';
-import {loadLegacyRoster,scheduleChange,scheduleChangeBadge,duplicateSchedule,copyScheduleInvite,toRecord,formatDuration,rehearsalTitle,readRecords,importRecords,mergedRecords} from './record-transfer.js?v=20261212-design';
+import {loadLegacyRoster,scheduleChange,scheduleChangeBadge,duplicateSchedule,copyScheduleInvite,toRecord,rehearsalTitle,readRecords,importRecords,mergedRecords} from './record-transfer.js?v=20261212-design';
 import {cloud,startCloud,mountAccount} from './cloud.js?v=20261212-design';
 import {statuses,rehearsalNames,validRehearsal,validAttendance,attendanceSummary,japanDate,rehearsalBadge,rehearsalDateTime} from './rehearsal-model.js?v=20261208-final-review';
 const $=id=>document.getElementById(id),esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -236,11 +236,15 @@ function showPracticeSave(id){
  if(editor)editorState(editor,save?.message||'',!!save?.pending)
  status.textContent=save?.message||'';
 }
+function practiceDuration(seconds){
+ if(!Number.isFinite(seconds))return '未入力';
+ return Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0');
+}
 function practiceView(id,editing=!!$('practice-form'),recovery){
  const r=items.find(x=>x.id===id),section=$('practice-section');
  section.toggleAttribute('data-editing',editing&&canEdit());
  if(!editing||!canEdit()){
-  const entries=(r.practices||[]).map(p=>`<tr><td>${esc(p.stageName)}</td><td>${esc(p.piece)}</td><td class="duration-value">${formatDuration(p.durationSeconds).replace('分','分<wbr>')}</td></tr>`).join('');
+  const entries=(r.practices||[]).map(p=>`<tr><td>${esc(p.stageName)}</td><td>${esc(p.piece)}</td><td class="duration-value">${practiceDuration(p.durationSeconds)}</td></tr>`).join('');
   section.innerHTML='<h3>稽古したネタ・長さ</h3><p class="sync-warning" id="practice-read-warning" role="status" hidden></p><p class="save-feedback" id="practice-save-feedback" role="status"></p>'+(entries?'<div class="program-scroll"><table class="program-table practice-table"><colgroup><col class="program-performer"><col><col class="program-duration"></colgroup><thead><tr><th scope="col">演者</th><th scope="col">ネタ</th><th scope="col" class="duration-value">時間</th></tr></thead><tbody>'+entries+'</tbody></table></div>':'<p>ネタの記録はありません。</p>')+(canEdit()?'<button type="button" class="secondary" id="edit-practices">編集する</button>':'');
   showPracticeSave(id);
   $('edit-practices')?.addEventListener('click',()=>{if(practiceSaves.get(id)?.pending)return;practiceSaves.delete(id);practiceView(id,true);section.scrollIntoView?.({block:'start'})});

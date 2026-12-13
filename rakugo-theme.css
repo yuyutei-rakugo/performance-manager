@@ -108,7 +108,9 @@ dialog:has(.editor-bar) .dialog-head{position:static}
 .program-table th,.program-table td{padding:10px;border:1px solid var(--line);white-space:normal;overflow-wrap:anywhere;text-align:left;vertical-align:top}
 .program-table th{background:var(--navy);color:white}
 .program-order{width:9%}.program-performer{width:24%}.program-duration{width:21%}.program-end{width:20%}
-.practice-table .program-performer{width:30%}.practice-table .program-duration{width:23%}
+.practice-table .program-performer{width:32%}
+.practice-table .program-duration{width:calc(7ch + 12px)}
+.practice-table .duration-value{white-space:nowrap}
 .program-table .duration-value,.event-program-table :is(th,td):last-child{word-break:keep-all;padding-inline:4px}
 .practice-row{padding:16px;border:1px solid var(--line);border-radius:10px;margin:12px 0;background:var(--white)}
 .practice-row select{width:100%}.practice-row>button{margin-top:10px}

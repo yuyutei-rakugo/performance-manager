@@ -436,8 +436,10 @@ async function main(){
     await page.locator('.member-home').getByText('今日の稽古').waitFor();
     await page.locator('[data-open-rehearsal]').click();
     const durations=page.locator('.practice-table td.duration-value');
-    assert.deepEqual(await durations.allTextContents(),['3分05秒','0分00秒','未入力']);
-    assert(await durations.evaluateAll(cells=>cells.every(cell=>getComputedStyle(cell).textAlign==='right')));
+    assert.deepEqual(await durations.allTextContents(),['3:05','0:00','未入力']);
+    assert(await durations.evaluateAll(cells=>cells.every(cell=>
+      getComputedStyle(cell).textAlign==='right'&&getComputedStyle(cell).whiteSpace==='nowrap'&&cell.scrollWidth<=cell.clientWidth
+    )));
     await page.locator('#edit-rehearsal-inside').click();
     const archive=page.getByRole('button',{name:'終了して記録へ移す'});
     await archive.click();
