@@ -78,8 +78,13 @@ async function main(){
   console.log('PASS no event attendance request without a meal, explicit reload fetches new event meal setting');
 
   await admin.page.goto(new URL('rehearsals.html',base).href);
-    await admin.page.locator('body > nav [data-management-mode]').click();
   const first=admin.page.locator('.member-home notebook-attendance');
+  const totals=first.locator('[data-totals=status]');
+  await totals.waitFor();
+  assert.equal(await totals.textContent(),'出席0人／欠席0人／未定0人／未回答2人');
+  await admin.page.locator('body > nav [data-management-mode]').click();
+  assert.equal(await totals.textContent(),'出席0人／欠席0人／未定0人／未回答2人');
+  assert.equal(await first.locator('[data-totals=mealStatus]').textContent(),'出席1人／欠席0人／未定0人／未回答1人');
   await first.locator('[data-manage]>summary').click();
   await first.locator('[name=memberId]').selectOption('viewer');
   await first.locator('[name=status]').selectOption('未定');
@@ -98,9 +103,14 @@ async function main(){
   await first.locator('td[data-answer=未定]').waitFor();
   assert.equal(member.status,'未定');
   assert.equal(member.mealStatus,'欠席');
+  assert.equal(await totals.textContent(),'出席0人／欠席0人／未定1人／未回答1人');
+  assert.equal(await first.locator('[data-totals=mealStatus]').textContent(),'出席0人／欠席1人／未定0人／未回答1人');
 
   await user.page.goto(new URL('rehearsals.html',base).href);
   const card=user.page.locator('.member-home notebook-attendance');
+  await card.locator('[data-totals=status]').waitFor();
+  assert.equal(await card.locator('[data-totals=status]').textContent(),'出席0人');
+  assert(await card.locator('.attendance-private').isVisible());
   await card.locator('[data-field=status][value=欠席]').click();
   await card.getByText(/保存済み /).waitFor();
   await admin.page.locator('[data-open-rehearsal]').first().click();

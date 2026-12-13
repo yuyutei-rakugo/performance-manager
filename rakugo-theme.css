@@ -231,7 +231,11 @@ notebook-attendance [data-current][data-state=draft]{color:#754600;font-weight:7
 notebook-attendance label:has(>textarea){margin-bottom:6px}
 notebook-attendance label>textarea{display:block;min-height:44px;resize:vertical}
 notebook-attendance .attendance-feedback:empty{display:none}
-notebook-attendance .attendance-count>summary{font-size:.85rem}
+notebook-attendance .attendance-count{font-size:.85rem}
+notebook-attendance .attendance-count-label{font-weight:700;overflow-wrap:anywhere}
+notebook-attendance .attendance-totals{display:block;font-variant-numeric:tabular-nums;line-height:1.7}
+notebook-attendance .attendance-totals span{display:inline-block;white-space:nowrap}
+notebook-attendance .attendance-private{display:block;color:var(--muted);line-height:1.5}
 notebook-attendance .rsvp-buttons button{min-height:44px;padding-inline:6px}
 notebook-attendance summary{min-height:44px;display:list-item;align-content:center;cursor:pointer;overflow-wrap:anywhere}
 notebook-attendance .memo{white-space:pre-wrap;overflow-wrap:anywhere}
