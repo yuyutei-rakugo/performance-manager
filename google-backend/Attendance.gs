@@ -75,11 +75,17 @@ function attendanceReport_(db,actor,plan){
   return {id:member.id,name:member.name,...(member.former?{former:true}:{}),...(rehearsal?{status:attendanceValue_(row,'status')}:{}),mealStatus:row?.mealStatus||'未回答',
    ...(manage?{comment:row?.comment||'',changes:(row?.changes||[]).map((change,index)=>({...change,id:change.id||member.id+':'+index+':'+change.at})).filter(change=>rehearsal||change.field==='mealStatus')}:{})};
  });
+ const totals=field=>Object.fromEntries(attendanceChoices_.map(answer=>[
+  answer,people.filter(row=>!row.former&&row[field]===answer).length
+ ]));
  const own=attendanceMemberRow_(rows,actor);
  return {checkedAttendanceSave:1,own:{...(rehearsal?{status:attendanceValue_(own,'status')}:{}),...(manage||plan.meal.state==='planned'?{mealStatus:own?.mealStatus||'未回答'}:{}),comment:own?.comment||''},
-  ...(rehearsal?{present:people.filter(row=>!row.former&&row.status==='出席').map(row=>row.name)}:{}),
-  mealPresent:(!rehearsal&&!manage)||plan.meal.state!=='planned'?[]:people.filter(row=>row.mealStatus==='出席').map(row=>row.name),
-  ...(manage?{people,mealHistory:hasMealResponses_(rows)}:{}), meal:plan.meal, mealGeneration:plan.item.mealGeneration||0, archived:!!plan.item.archivedAt, writable:!attendancePaused_()&&attendanceEligible_(plan.item)};
+  ...(rehearsal?{present:manage?people.filter(row=>!row.former&&row.status==='出席').map(row=>row.name):[]}:{}),
+  mealPresent:!manage||plan.meal.state!=='planned'?[]:people.filter(row=>row.mealStatus==='出席').map(row=>row.name),
+  ...(manage?{people,mealHistory:hasMealResponses_(rows)}:{counts:{
+   ...(rehearsal?{status:totals('status')}:{}),
+   ...(plan.meal.state==='planned'?{mealStatus:totals('mealStatus')}:{})
+  }}), meal:plan.meal, mealGeneration:plan.item.mealGeneration||0, archived:!!plan.item.archivedAt, writable:!attendancePaused_()&&attendanceEligible_(plan.item)};
 }
 function attendanceEligible_(item){
  return !item.archivedAt&&!item.cancelled&&!item.canceled&&item.status!=='中止';
@@ -247,13 +253,13 @@ function attendanceSharedDoc_(doc,collection,actor,db){
    publicItem.mealHistory=true;
   if(collection==='history'&&item.sourceData&&typeof item.sourceData==='object'){
    const {attendanceRoster,...sourceData}=item.sourceData;
-   if(isEventHistory_(item))delete sourceData.attendance;
+   if(isEventHistory_(item)||!attendanceCanManage_(actor))delete sourceData.attendance;
    publicItem.sourceData=sourceData;
   }
   if(collection==='history'&&isEventHistory_(item))delete publicItem.attendance;
   if(collection!=='history'||attendanceCanManage_(actor))return publicItem;
   const {attendance,...record}=publicItem;
-  if(attendance)record.attendance=Object.fromEntries(Object.entries(attendance).filter(([name,status])=>name===actor.name||status==='出席'));
+  if(attendance)record.attendance=Object.fromEntries(Object.entries(attendance).filter(([name])=>name===actor.name));
   return record;
  })};
 }
