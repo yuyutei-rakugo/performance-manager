@@ -144,7 +144,7 @@ const plan={id:'event-test',title:'第六回 結友亭落語会',date:'2026-12-2
     if(role==='admin'){
      await shot('admin');
      await dialog.locator('[data-copy-invite]').click();
-     const fallback=page.getByRole('dialog').filter({has:page.getByRole('textbox',{name:'LINE案内文'})});
+     const fallback=page.locator('dialog.compact-confirm').filter({has:page.getByRole('textbox',{name:'LINE案内文'})});
      const field=fallback.getByRole('textbox',{name:'LINE案内文'});
      await field.waitFor();
      const invite=await field.inputValue();
