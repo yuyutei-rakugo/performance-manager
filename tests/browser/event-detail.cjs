@@ -154,7 +154,7 @@ const plan={id:'event-test',title:'第六回 結友亭落語会',date:'2026-12-2
      assert.equal(invite.split('https://muse.ai/s/puraimuribu-ye-nomeniyu-tj7ezgxjfn9p/I59jBPBC8fKzEqpTRJ_iO0V7U9apqHwb8xdT0QG-OHQ').length,2);
      await field.evaluate(el=>{el.setSelectionRange(0,0);el.scrollTop=el.scrollHeight});
      await page.screenshot({path:'test-artifacts/event89/afterparty-line-390.png'});
-     await fallback.getByRole('button',{name:'閉じる'}).click();
+     await fallback.locator('button').filter({hasText:/^閉じる$/}).click();
     }
     await dialog.locator('[data-edit]').click();
     await dialog.getByText(/受付3件・失敗1件/).waitFor();
