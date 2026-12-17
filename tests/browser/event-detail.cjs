@@ -4,11 +4,11 @@ const {chromium,devices}=require('playwright');
 const base=new URL(process.env.AUDIT_URL||'http://127.0.0.1:8151/');
 assert.equal(base.hostname,'127.0.0.1');
 const endpoint='https://script.google.com/macros/s/mock-event/exec';
-const plan={id:'event-test',title:'冬の落語会',date:'2026-12-20',time:'14:00',venue:'市民会館　小ホール',memo:'',kind:'定期落語会',
+const plan={id:'event-test',title:'第六回 結友亭落語会',date:'2026-12-20',time:'14:00',venue:'市民会館　小ホール',memo:'',kind:'定期落語会',
  performers:[{name:'',stageName:'春風',piece:'時そば',minutes:15},{name:'',stageName:'小梅',piece:'芝浜',minutes:25}],
  checklist:[{label:'受付の準備',assignees:['春風'],done:false},{label:'音響を確認',assignees:['小梅'],done:true},
  {label:'客席の準備',assignees:[],done:false},{label:'対象外の作業',excluded:true,done:false}],
- meal:{state:'planned',name:'打ち上げ',details:'終演後、駅前に集合'}};
+ meal:{state:'planned',name:'打ち上げ',details:'17:00〜 プライムリブ\nhttps://muse.ai/s/puraimuribu-ye-nomeniyu-tj7ezgxjfn9p/I59jBPBC8fKzEqpTRJ_iO0V7U9apqHwb8xdT0QG-OHQ'}};
 (async()=>{
  await mkdir('test-artifacts/event89',{recursive:true});
  const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH});
@@ -63,6 +63,20 @@ const plan={id:'event-test',title:'冬の落語会',date:'2026-12-20',time:'14:0
     assert(await dialog.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
     await page.screenshot({path:'test-artifacts/event89/'+name+'.png'});
    };
+   await page.addInitScript(()=>{
+    Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async text=>{window.__inviteText=text;throw Error('fixture: show copy fallback')}}});
+   });
+   await page.goto(base.href);
+   const featured=page.locator('#next-performance');
+   const party=featured.locator('.next-afterparty');
+   await party.waitFor();
+   assert.equal(await party.textContent(),'打ち上げ：17:00〜 プライムリブ');
+   assert(await party.evaluate(el=>{const range=document.createRange();range.selectNodeContents(el);return range.getClientRects().length===1}));
+   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+   if(role==='admin'){
+    await featured.evaluate(el=>el.scrollIntoView({block:'center'}));
+    await page.screenshot({path:'test-artifacts/event89/afterparty-card-390.png'});
+   }
    await go();
    await dialog.locator('.event-meal').waitFor();
    const mode=dialog.locator('[data-management-mode]');
@@ -127,7 +141,21 @@ const plan={id:'event-test',title:'冬の落語会',date:'2026-12-20',time:'14:0
     if(role!=='viewer')await mode.click();
     assert.equal(await dialog.locator('#event-program,notebook-attendance,#audience-form').count(),0);
    }else{
-    if(role==='admin')await shot('admin');
+    if(role==='admin'){
+     await shot('admin');
+     await dialog.locator('[data-copy-invite]').click();
+     const fallback=page.getByRole('dialog').filter({has:page.getByRole('textbox',{name:'LINE案内文'})});
+     const field=fallback.getByRole('textbox',{name:'LINE案内文'});
+     await field.waitFor();
+     const invite=await field.inputValue();
+     assert.equal(invite,await page.evaluate(()=>window.__inviteText));
+     assert(invite.includes('打ち上げは17:00〜 プライムリブです。'));
+     assert(invite.includes('混むので、先に注文します。下のメニューから選んで、注文リストをコピーしてここへ送ってください。'));
+     assert.equal(invite.split('https://muse.ai/s/puraimuribu-ye-nomeniyu-tj7ezgxjfn9p/I59jBPBC8fKzEqpTRJ_iO0V7U9apqHwb8xdT0QG-OHQ').length,2);
+     await field.evaluate(el=>{el.setSelectionRange(0,0);el.scrollTop=el.scrollHeight});
+     await page.screenshot({path:'test-artifacts/event89/afterparty-line-390.png'});
+     await fallback.getByRole('button',{name:'閉じる'}).click();
+    }
     await dialog.locator('[data-edit]').click();
     await dialog.getByText(/受付3件・失敗1件/).waitFor();
     const toggle=dialog.getByLabel('打ち上げの出欠を取る');
@@ -137,6 +165,9 @@ const plan={id:'event-test',title:'冬の落語会',date:'2026-12-20',time:'14:0
     await dialog.locator('[data-edit]').waitFor();
     assert.equal(event.meal.state,'none');
     assert.equal(await dialog.locator('notebook-attendance').count(),0);
+    await page.goto(base.href);
+    await featured.getByText(event.title,{exact:true}).waitFor();
+    assert.equal(await featured.locator('.next-afterparty').count(),0);
     event.date='2026-12-12';await go();assert.equal(await dialog.locator('#audience-form').count(),0);
     event.date='2026-12-11';await go();
     await mode.click();
