@@ -3,7 +3,7 @@ import {attendanceEdits,attendanceLinkForm,attendanceSlot,mountMealEditor,mealFo
 import {errorMessage} from './ui-text.js?v=20261208-final-review';
 import {startEditor,finishEditor,leaveEditor,guardEditor,editorState,hasEditorDraft,saveRecovery,recoveryScope,recoveredEditState} from './editor-dialog.js?v=20261212-design';
 import {performerPicker,updatePerformerPickers,readPerformer,showPerformerRoster} from './performer-picker.js?v=20261208-final-review';
-import {mountMemberHome} from './member-home.js?v=20261213-totals';
+import {mountMemberHome} from './member-home.js?v=20261217-afterparty';
 import {readCategories,saveCategories,validCategories} from './categories.js?v=20261212-design';
 import {mountScheduleImport} from './schedule-import.js?v=20261208-final-review';
 import {loadLegacyRoster,scheduleChange,scheduleChangeBadge,duplicateSchedule,copyScheduleInvite,toRecord,rehearsalTitle,readRecords,importRecords,mergedRecords} from './record-transfer.js?v=20261217-afterparty';
