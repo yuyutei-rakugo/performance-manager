@@ -107,11 +107,11 @@ function progressMarkup(event) {
   const label=total?done+'／'+total+'件 完了':'対象作業なし';
   return `<div class="progress"><div class="progress-label"><span>${label}</span>${excluded?`<small>対象外 ${excluded}件</small>`:''}</div>${total?`<progress aria-label="準備進捗" value="${done}" max="${total}"></progress>`:''}</div>`;
 }
-let nextEventId, countdownTimer;
+let nextEventId, countdownTimer, featuredMarkup;
 function card(event,featured=false,countdownText='') {
   const [year, mon, day] = event.date.split('-');
   const party=featured?eventAfterparty(event):null;
-  return `<article class="event-card${featured?' featured-performance':''}"><div class="date-badge" aria-hidden="true"><small>${Number(mon)}月</small><strong>${Number(day)}</strong></div><div>${featured?'<h2 class="next-event-label">次回の公演</h2>':''}<h3>${esc(event.title)}</h3>${scheduleChangeBadge(event,esc)}<div class="meta"><span>${featured?esc(dateLabel(event.date)):year+'/'+mon+'/'+day} ${esc(event.time||'時間未定')}</span><span>＠ ${esc(event.venue)}</span>${party?`<span class="next-afterparty">${esc(party.name)}${party.details?'：'+esc(party.details):''}</span>`:''}</div></div>${featured?`<p class="performance-countdown" role="status">${esc(countdownText)}</p>`:''}${progressMarkup(event)}<div class="event-actions"><button class="secondary" data-event="${esc(event.id)}" aria-label="${esc(event.title)}の詳細">詳細を見る</button></div></article>`;
+  return `<article class="event-card${featured?' featured-performance':''}"><div class="date-badge" aria-hidden="true"><small>${Number(mon)}月</small><strong>${Number(day)}</strong></div><div>${featured?'<h2 class="next-event-label">次回の公演</h2>':''}<h3>${esc(event.title)}</h3>${scheduleChangeBadge(event,esc)}<div class="meta"><span>${featured?esc(dateLabel(event.date)):year+'/'+mon+'/'+day} ${esc(event.time||'時間未定')}</span><span>＠ ${esc(event.venue)}</span>${party?`<span class="next-afterparty">${esc(party.name)}${party.details?'：'+esc(party.details):''}</span>`:''}</div></div>${featured?`<p class="performance-countdown" role="status">${esc(countdownText)}</p>`:''}${party&&cloud.state.mealAttendance?attendanceSlot('event',event):''}${progressMarkup(event)}<div class="event-actions"><button class="secondary" data-event="${esc(event.id)}" aria-label="${esc(event.title)}の詳細">詳細を見る</button></div></article>`;
 }
 const updateAttendanceLink=mountAttendanceLink('event',{
  state:()=>cloud.state,items:()=>events,loaded:()=>cloudLoaded,failed:()=>cloudLoadError,
@@ -132,7 +132,12 @@ function render() {
   const {event:next,text,updateAt}=performanceCountdown(events);
   nextEventId=next?.id;
   const featured=$('next-performance');
-  if(featured){featured.hidden=!next||(cloud.state.configured&&(!cloudLoaded||!cloud.state.role));featured.innerHTML=featured.hidden?'':card(next,true,text)}
+  if(featured){
+   featured.hidden=!next||(cloud.state.configured&&(!cloudLoaded||!cloud.state.role));
+   const markup=featured.hidden?'':card(next,true,text);
+   // Keep the shared attendance element connected during unchanged schedule polls.
+   if(markup!==featuredMarkup){featuredMarkup=markup;featured.innerHTML=markup}
+  }
   scheduleCountdownUpdate(updateAt);
   const warning=cloudLoaded&&cloudLoadError?'<p class="sync-warning" role="status">更新できませんでした。前回取得した公演予定を表示しています。</p>':'';
   $('schedule').innerHTML = !cloud.state.configured&&cloud.state.ready?'<p class="empty">共通保存に接続できないため保存できません。</p>':cloud.state.configured&&!cloudLoaded ? '<p class="empty">'+(cloud.state.role?esc(cloudLoadError||'公演予定を読み込んでいます。'):'公演予定を見るには会員ログインしてください。端末内のデータは保持しています。')+'</p>' : sortedEvents(events.filter(e=>!e.archivedAt&&e.id!==nextEventId)).map(e=>card(e)).join('') || (nextEventId?'<p class="empty">このほかの公演予定はありません。</p>':'<p class="empty">公演がありません。</p>');
