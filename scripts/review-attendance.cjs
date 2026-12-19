@@ -106,6 +106,14 @@ async function capture(browser,width,role,engine){
  const result={target:3,accepted:1,acceptedDevices:1,unregistered:['模擬会員4'],failed:['模擬会員5'],unknown:[],partial:[],skipped:0,at:'2026-12-07T00:00:00Z'};
  const button=(field,value)=>card.locator(`[data-field="${field}"][value="${value}"]`);
 
+ const checkComments=async()=>{
+  const first=card.locator('[data-breakdown=status]');
+  const second=card.locator('[data-breakdown=mealStatus]');
+  for(const section of [first,second])await section.locator('summary').click();
+  assert.equal(await first.locator('p.memo').filter({hasText:'模擬会員1：到着が遅れます。'}).count(),1);
+  assert.equal(await second.locator('p.memo').count(),0);
+  assert.equal(await card.locator('p.memo').filter({hasText:'到着が遅れます。'}).count(),1);
+ };
  const shot=async(name)=>{
   await page.evaluate(()=>document.fonts.ready);
   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),name+' overflows');
@@ -184,8 +192,7 @@ async function capture(browser,width,role,engine){
    await shot('07-saved');
    const breakdown=card.locator('[data-breakdown=status]');
    assert(!await breakdown.evaluate(el=>el.open));
-   await breakdown.locator('summary').click();
-   assert.match(await breakdown.innerText(),/模擬会員1：到着が遅れます。/);
+   await checkComments();
    await shot('10-counts');
   }else{
    card=await harness(page,{});
@@ -194,7 +201,7 @@ async function capture(browser,width,role,engine){
    await manage.locator(':scope > summary').click();
    assert.equal(await manage.locator('[data-totals]').count(),0);
    assert.equal(await card.locator('[data-breakdown] p:not(.memo)').count(),8);
-   assert.equal(await card.locator('[data-breakdown] p.memo').filter({hasText:'模擬会員1：到着が遅れます。'}).count(),2);
+   await checkComments();
    await shot('11-management');
    const history=manage.locator('summary').getByText('回答変更あり：9人',{exact:true});
    await history.click();

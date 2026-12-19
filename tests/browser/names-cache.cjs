@@ -76,7 +76,8 @@ async function run(){
     const manage=dialog.locator('[data-manage]>summary');
     await manage.click();
     await dialog.locator('[data-history]').waitFor();
-    assert((await dialog.innerText()).includes('少し遅れます'));
+    assert.equal(await detail.locator('p.memo').filter({hasText:'少し遅れます'}).count(),1);
+    assert.equal(await dialog.locator('[data-manage]').getByText('少し遅れます',{exact:false}).count(),0);
     await manage.evaluate(el=>el.scrollIntoView({block:'center'}));
     await shot(role);
    }

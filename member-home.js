@@ -1,4 +1,4 @@
-import {attendanceSlot} from './meal-attendance.js?v=20261220-pr3-comments';
+import {attendanceSlot} from './meal-attendance.js?v=20261220-pr3-comments2';
 import {escapeHtml as esc} from './ui-text.js?v=20261208-final-review';
 import {cloud} from './cloud.js?v=20261220-pr3';
 import {validRehearsal,validAttendance,japanDate,untilJapanMidnight,featuredRehearsal,rehearsalBadge,rehearsalDateTime} from './rehearsal-model.js?v=20261208-final-review';

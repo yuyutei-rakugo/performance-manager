@@ -100,7 +100,7 @@ function attendanceCounts(report,field){
   return `<span>${answer}${esc(count)}人</span>`;
  }).join('・');
 }
-function attendanceSummary(report,field,label,showLabel){
+function attendanceSummary(report,field,label,showLabel,showComments=true){
  const roster=report.people?.filter(row=>!row.former&&row.name);
  const counts=(showLabel?`<span class="attendance-count-label">${esc(label)}</span>`:'')+
   `<span class="attendance-totals" data-totals="${field}">${attendanceCounts(report,field)}</span>`;
@@ -109,9 +109,9 @@ function attendanceSummary(report,field,label,showLabel){
   const names=roster.filter(row=>reportValue(row,field)===answer).map(row=>row.name);
   return `<p><strong>${answer}</strong>　${esc(names.join('、')||'なし')}</p>`;
  }).join('');
- const comments=roster.filter(row=>row.comment).map(row=>
+ const comments=showComments?roster.filter(row=>row.comment).map(row=>
   `<p class="memo"><strong>${esc(row.name)}</strong>：${esc(row.comment)}</p>`
- ).join('');
+ ).join(''):'';
  return `<details class="attendance-count" data-breakdown="${field}"><summary>${counts}<strong><span>内訳を見る</span><span>閉じる</span></strong></summary>${groups}${comments}</details>`;
 }
 
@@ -233,7 +233,7 @@ class NotebookAttendance extends HTMLElement {
    return;
   }
   const counts=(eventOnly?'':attendanceSummary(report,'status',this.label,planned))+
-   (planned?attendanceSummary(report,'mealStatus',meal.name,!eventOnly):'');
+   (planned?attendanceSummary(report,'mealStatus',meal.name,!eventOnly,eventOnly):'');
   const group=(field,label)=>`<fieldset class="attendance-group"><legend>${esc(label)}</legend><p data-current="${field}"></p><div class="rsvp-buttons">${answers.map(answer=>`<button type="button" class="secondary" data-field="${field}" value="${answer}">${answer}</button>`).join('')}</div></fieldset>`;
   this.innerHTML=`<section class="quick-attendance ${instant?'event-meal':''}">
    ${this.dataset.deepLink==='true'&&readOnly?(this.linkAccess==='unavailable'?'<p role="status">回答の受付状態を確認できません。帳面を再読み込みし、解消しない場合は管理者にお問い合わせください。</p>':'<p>この予定の出欠は受け付けていません。</p>'):''}
@@ -438,11 +438,13 @@ class NotebookAttendance extends HTMLElement {
   const root=this.querySelector('[data-manage] div');
   const roster=people.filter(row=>!row.former);
   const choice=field=>[...answers,'未回答'].map(answer=>`<option>${answer}</option>`).join('');
+  // Keep comments here only for people absent from the breakdown (including past meals).
+  const managementComment=row=>row.former||eventOnly&&!planned?row.comment:'';
   const changed=people.filter(row=>row.changes.some(change=>!change.confirmed));
   root.innerHTML=`<button type="button" class="secondary" data-refresh-attendance>出欠を更新</button>${changed.length?`<details data-history><summary>回答変更あり：${changed.length}人</summary><div></div>
    ${!linkReadOnly?'<button type="button" class="secondary" data-confirm>確認済みにする</button>':''}</details>`:''}
-   ${people.map(row=>row.comment||row.former||!planned&&row.mealStatus&&row.mealStatus!=='未回答'?
-    `<p class="memo">${esc(row.name)}：${row.former&&!eventOnly?esc(row.status)+' ':''}${(row.former||!planned)&&row.mealStatus&&row.mealStatus!=='未回答'?esc(this.meal.name)+'（過去：'+esc(row.mealStatus)+'） ':''}${esc(row.comment||'')}</p>`:'').join('')}
+   ${people.map(row=>managementComment(row)||row.former||!planned&&row.mealStatus&&row.mealStatus!=='未回答'?
+    `<p class="memo">${esc(row.name)}：${row.former&&!eventOnly?esc(row.status)+' ':''}${(row.former||!planned)&&row.mealStatus&&row.mealStatus!=='未回答'?esc(this.meal.name)+'（過去：'+esc(row.mealStatus)+'） ':''}${esc(managementComment(row)||'')}</p>`:'').join('')}
    ${linkReadOnly||eventOnly&&!planned||archived||this.state.report.writable===false||this.dataset.readonly==='true'?'':`<form><label>代理回答する会員<select name="memberId" required><option value="">選択してください</option>${roster.map(row=>`<option value="${esc(row.id)}">${esc(row.name)}</option>`).join('')}</select></label>${eventOnly?'':`<label>${this.label}<select name="status"><option value="">変更しない</option>${choice()}</select></label>`}${this.meal.state==='planned'?`<label>${esc(this.meal.name)}<select name="mealStatus"><option value="">変更しない</option>${choice()}</select></label>`:''}<button type="submit" class="secondary">代理回答を保存する</button><p role="status"></p></form>`}`;
   const history=root.querySelector('[data-history]');
   history?.addEventListener('toggle',()=>{
