@@ -1,5 +1,5 @@
 import {mountAttendanceLink} from './attendance-link.js?v=20261208-final-review';
-import {attendanceEdits,attendanceLinkForm,attendanceSlot,mountMealEditor,mealFormValues} from './meal-attendance.js?v=20261213-totals';
+import {attendanceEdits,attendanceLinkForm,attendanceSlot,mountMealEditor,mealFormValues} from './meal-attendance.js?v=20261219-summary';
 import {escapeHtml as esc} from './ui-text.js?v=20261208-final-review';
 import {performanceCountdown,japanDay} from './performance-countdown.js?v=20261208-final-review';
 import {openFlyerVenues} from './flyer-venues.js?v=20261212-93b';
@@ -103,15 +103,15 @@ function sortedEvents(list) {
   return [...list].sort((a,b) => (a.date + a.time).localeCompare(b.date + b.time));
 }
 function progressMarkup(event) {
-  const {done,total,excluded}=progress(event);
+  const {done,total}=progress(event);
   const label=total?done+'／'+total+'件 完了':'対象作業なし';
-  return `<div class="progress"><div class="progress-label"><span>${label}</span>${excluded?`<small>対象外 ${excluded}件</small>`:''}</div>${total?`<progress aria-label="準備進捗" value="${done}" max="${total}"></progress>`:''}</div>`;
+  return `<div class="progress"><div class="progress-label"><span>${label}</span></div>${total?`<progress aria-label="準備進捗" value="${done}" max="${total}"></progress>`:''}</div>`;
 }
 let nextEventId, countdownTimer, featuredMarkup;
 function card(event,featured=false,countdownText='') {
   const [year, mon, day] = event.date.split('-');
   const party=featured?eventAfterparty(event):null;
-  return `<article class="event-card${featured?' featured-performance':''}"><div class="date-badge" aria-hidden="true"><small>${Number(mon)}月</small><strong>${Number(day)}</strong></div><div>${featured?'<h2 class="next-event-label">次回の公演</h2>':''}<h3>${esc(event.title)}</h3>${scheduleChangeBadge(event,esc)}<div class="meta"><span>${featured?esc(dateLabel(event.date)):year+'/'+mon+'/'+day} ${esc(event.time||'時間未定')}</span><span>＠ ${esc(event.venue)}</span>${party?`<span class="next-afterparty">${esc(party.name)}${party.details?'：'+esc(party.details):''}</span>`:''}</div></div>${featured?`<p class="performance-countdown" role="status">${esc(countdownText)}</p>`:''}${party&&cloud.state.mealAttendance?attendanceSlot('event',event):''}${progressMarkup(event)}<div class="event-actions"><button class="secondary" data-event="${esc(event.id)}" aria-label="${esc(event.title)}の詳細">詳細を見る</button></div></article>`;
+  return `<article class="event-card${featured?' featured-performance':''}"><div class="date-badge" aria-hidden="true"><small>${Number(mon)}月</small><strong>${Number(day)}</strong></div><div>${featured?'<h2 class="next-event-label">次回の公演</h2>':''}<h3>${esc(event.title)}</h3>${scheduleChangeBadge(event,esc)}<div class="meta"><span>${featured?esc(dateLabel(event.date)):year+'/'+mon+'/'+day} ${esc(event.time||'時間未定')}</span><span>会場：${esc(event.venue)}</span>${party?`<span class="next-afterparty">${esc(party.name)}${party.details?'：'+esc(party.details):''}</span>`:''}</div></div>${featured?`<p class="performance-countdown" role="status">${esc(countdownText)}</p>`:''}${party&&cloud.state.mealAttendance?attendanceSlot('event',event):''}${progressMarkup(event)}<div class="event-actions"><button class="secondary" data-event="${esc(event.id)}" aria-label="${esc(event.title)}の詳細">詳細を見る</button></div></article>`;
 }
 const updateAttendanceLink=mountAttendanceLink('event',{
  state:()=>cloud.state,items:()=>events,loaded:()=>cloudLoaded,failed:()=>cloudLoadError,
@@ -210,7 +210,7 @@ function renderDetails(id,message='') {
   const programBlock=rows.length?`<section class="block" id="event-program"><h3>出演順・演目</h3>${program}${rows.length?'<button type="button" class="secondary" id="print-program">番組表を印刷</button>':''}</section>`:'';
   const afterShow=editable()&&event.date<day&&!event.archivedAt;
   eventDialog.innerHTML = `<div class="dialog-body"><div class="dialog-head"><h2 id="event-heading">${esc(event.title)}</h2><button type="button" data-close="event-dialog" aria-label="閉じる">×</button></div>
-    ${scheduleChangeBadge(event,esc)}<p class="${isToday?'show-today':''}">${isToday?'<strong>本日開催</strong> ':''}${dateLabel(event.date)} ${esc(event.time||'時間未定')}<br>会場　${esc(event.venue)}<br>区分　${esc(event.kind||'その他公演')}</p>
+    ${scheduleChangeBadge(event,esc)}<p class="${isToday?'show-today':''}">${isToday?'<strong>本日開催</strong> ':''}${dateLabel(event.date)} ${esc(event.time||'時間未定')}<br>会場：${esc(event.venue)}<br>区分　${esc(event.kind||'その他公演')}</p>
     ${isToday?programBlock:''}
     ${cloud.state.mealAttendance&&event.meal?.state==='planned'?attendanceSlot('event',event):''}
     ${cloud.state.provider==='apps-script'&&cloud.state.role?'<div class="event-flyer-actions"><button type="button" class="primary" data-flyers>チラシ配布・掲示</button><button type="button" class="secondary" data-add-flyer>掲示先を追加</button></div>':''}
@@ -218,7 +218,7 @@ function renderDetails(id,message='') {
     ${isToday?'':programBlock}
     <section class="block"><h3>準備チェックリスト</h3>${progressMarkup(event)}${event.checklist.map((item,index) => `<div class="check-row task-summary ${item.excluded?'is-excluded':item.done?'is-complete':'is-pending'}"><span class="task-status">${item.excluded?'対象外':item.done?'✓ 完了':'未完了'}</span><strong>${esc(item.label)}</strong><small>担当：${esc((item.assignees||[]).join('・')||'未設定')} ／ 完了予定：${esc(item.dueDate||'未設定')}</small>${taskAction(item,index,event)}</div>`).join('')}</section>
     ${afterShow?`<form class="block" id="audience-form"><h3>公演後の記録</h3><label>来場者数（人）<input type="number" name="count" min="0" step="1" max="9007199254740991" value="${esc(event.audienceCount??'')}"></label><label>一言メモ<input name="note" maxlength="300" placeholder="天候・反響など" value="${esc(event.audienceNote)}"></label><button class="secondary">記録を保存</button><p role="status"></p></form>`:''}
-    <section class="block"><h3>メモ</h3><p class="memo">${esc(event.memo) || 'メモはありません。'}</p></section><section class="block event-transfer" ${afterShow&&cloud.state.provider==='apps-script'?'':'hidden'}><button type="button" class="primary" id="transfer-event"  ${editable()?'':'disabled'}>${event.archivedAt?'記録を更新する':'終了して記録へ移す'}</button><p class="muted">終了した内容を記録に保存します。元データは転記済みの一覧に残ります。</p></section></div>`;
+    ${event.memo?.trim()?`<section class="block"><h3>メモ</h3><p class="memo">${esc(event.memo)}</p></section>`:''}<section class="block event-transfer" ${afterShow&&cloud.state.provider==='apps-script'?'':'hidden'}><button type="button" class="primary" id="transfer-event"  ${editable()?'':'disabled'}>${event.archivedAt?'記録を更新する':'終了して記録へ移す'}</button><p class="muted">終了した内容を記録に保存します。元データは転記済みの一覧に残ります。</p></section></div>`;
   const current=()=>eventDialog.open&&eventDialog.dataset.eventId===id&&!$('event-form');
   for(const button of eventDialog.querySelectorAll('[data-own-task]'))button.onclick=async()=>{
    const index=Number(button.dataset.ownTask),done=!event.checklist[index].done;

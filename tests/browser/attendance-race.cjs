@@ -21,9 +21,10 @@ function gate(){
 async function main(){
  const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH});
  try{
-  async function session(name,admin=false){
+  async function session(name,admin=false,now){
    const c=await browser.newContext({...devices['Pixel 7'],serviceWorkers:'block',timezoneId:'America/Los_Angeles'});
    const p=await c.newPage();p.setDefaultTimeout(10000);
+   if(now)await p.clock.setFixedTime(now);
    let readGate,writeGate,proxyGate,fail=false,failRead=false,failProxy=false;
    await p.addInitScript(()=>{
     if(!localStorage.getItem('yuitei.session'))localStorage.setItem('yuitei.session','fixture');
@@ -296,7 +297,8 @@ async function main(){
   });
   assert(fits);
   // Independent administrator and member sessions reading the same attendance.
-  const adm=await session(names[0],true),peer=await session(names[1]);
+  const now=new Date('2026-11-22T00:00:00Z');
+  const adm=await session(names[0],true,now),peer=await session(names[1],false,now);
   for(const user of [adm,peer]){
    await user.p.locator('[data-detail="december"], [data-open-rehearsal="december"]').click();
    await panel(user.p).getByText('未登録 2人').waitFor();
@@ -328,7 +330,7 @@ async function main(){
   await proxy.locator('button').click();
   await proxyStatus.getByText(/未定で代行登録/).waitFor();
   await panel(adm.p).getByText('（管理者代行）',{exact:true}).waitFor();
-  const third=await session(names[2]);
+  const third=await session(names[2],false,now);
   await third.p.locator('[data-detail="december"], [data-open-rehearsal="december"]').click();
   await panel(third.p).getByText('（管理者代行）',{exact:true}).waitFor();
   await panel(third.p).locator('[data-self-status="欠席"]').click();
