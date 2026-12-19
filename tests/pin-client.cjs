@@ -119,7 +119,14 @@ function respond(action,data){const i=requests.findIndex(r=>r.body.action===acti
  assert.equal(state.role,null);assert.equal(delivered,0);assert.equal(storage.has('yuitei.session'),false);assert.equal(storage.has('yuitei.session.identity'),false);
  const backLogin=client.login('勇水','2468',false);respond('login',{token:'back',member:{mealAttendanceRevision:2,id:'back-member',name:'勇水',role:'viewer'}});await backLogin;
  const back=restart('back');
+ let frame,idle;
+ sandbox.window.requestAnimationFrame=fn=>frame=fn;
+ sandbox.window.requestIdleCallback=fn=>idle=fn;
  await back.start({recordUsage:true});
+ assert.notEqual(calls.at(-1).action,'usageRecord');
+ frame();await frame();
+ assert.notEqual(calls.at(-1).action,'usageRecord');
+ idle();
  assert.equal(calls.at(-1).action,'usageRecord','remembered login records a visible opening');
  const usageCount=calls.filter(c=>c.action==='usageRecord').length;
  listeners.visibilitychange();
@@ -131,6 +138,7 @@ function respond(action,data){const i=requests.findIndex(r=>r.body.action===acti
  sandbox.document.hidden=true;listeners.visibilitychange();
  assert.equal(calls.filter(c=>c.action==='usageRecord').length,usageCount);
  sandbox.document.hidden=false;listeners.visibilitychange();
+ listeners.pagehide();
  assert.equal(calls.at(-1).action,'usageRecord');
  respond('usageRecord',{});await tick();
  storage.delete('yuitei.session');

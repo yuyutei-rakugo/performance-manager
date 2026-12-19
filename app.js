@@ -1,14 +1,13 @@
 import {mountAttendanceLink} from './attendance-link.js?v=20261208-final-review';
-import {attendanceEdits,attendanceLinkForm,attendanceSlot,mountMealEditor,mealFormValues} from './meal-attendance.js?v=20261219-summary';
+import {attendanceEdits,attendanceLinkForm,attendanceSlot,mountMealEditor,mealFormValues} from './meal-attendance.js?v=20261220-speed';
 import {escapeHtml as esc} from './ui-text.js?v=20261208-final-review';
 import {performanceCountdown,japanDay} from './performance-countdown.js?v=20261208-final-review';
-import {openFlyerVenues} from './flyer-venues.js?v=20261212-93b';
 import {startEditor,finishEditor,hasEditorDraft,leaveEditor,guardEditor,editorState,saveRecovery,recoveryScope,recoveredEditState} from './editor-dialog.js?v=20261212-design';
 import {performerPicker,updatePerformerPickers,readPerformer,showPerformerRoster} from './performer-picker.js?v=20261208-final-review';
 import {readCategories,saveCategories,validCategories,categoryOptions,mountCategories,mountCategoryAdder} from './categories.js?v=20261212-design';
 import {mountScheduleImport} from './schedule-import.js?v=20261208-final-review';
-import {loadLegacyRoster,scheduleChange,scheduleChangeBadge,preparationTemplates,draftTask,duplicateSchedule,copyScheduleInvite,eventAfterparty,validPerformer,timeline,formatDuration,toRecord,readRecords,importRecords,mergedRecords} from './record-transfer.js?v=20261217-afterparty';
-import {cloud,startCloud,mountAccount} from './cloud.js?v=20261212-design';
+import {loadLegacyRoster,scheduleChange,scheduleChangeBadge,preparationTemplates,draftTask,duplicateSchedule,copyScheduleInvite,eventAfterparty,validPerformer,timeline,formatDuration,toRecord,readRecords,importRecords,mergedRecords} from './record-transfer.js?v=20261220-speed';
+import {cloud,startCloud,mountAccount} from './cloud.js?v=20261220-speed';
 'use strict';
 
 const key = 'yuitei.events.v1';
@@ -70,6 +69,25 @@ function validEvent(event) {
 let events = [];
 let noticeTimer;
 let storageReadable = true;
+
+async function openFlyerVenues(event,add=false){
+  const actions=eventDialog.querySelector('.event-flyer-actions');
+  if(actions.hasAttribute('aria-busy'))return;
+  actions.setAttribute('aria-busy','true');
+  const status=document.createElement('p');
+  status.setAttribute('role','status');
+  status.textContent='掲示先を読み込んでいます…';
+  actions.after(status);
+  try{
+    const flyers=await import('./flyer-venues.js?v=20261220-speed');
+    status.remove();
+    if(actions.isConnected&&eventDialog.open&&(!add||cloud.can('editing')))flyers.openFlyerVenues(event,add);
+  }catch{
+    status.textContent='掲示先を読み込めませんでした。ページを再読み込みしてください。';
+  }finally{
+    actions.removeAttribute('aria-busy');
+  }
+}
 
 function notify(message) {
   const notice = $('notice');
@@ -589,6 +607,6 @@ document.querySelector('.workspace')?.append(reservationsButton);
 cloud.onState(state=>{reservationsButton.hidden=state.provider!=='apps-script'||!cloud.can('edit')});
 reservationsButton.onclick=async()=>{
  if(!cloud.can('editing'))return;
- const {openReservationDocuments}=await import('./reservation-documents.js?v=20261212-design');
+ const {openReservationDocuments}=await import('./reservation-documents.js?v=20261220-speed');
  if(cloud.state.role)openReservationDocuments();
 };

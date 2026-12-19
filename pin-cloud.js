@@ -69,7 +69,7 @@ export function createPinClient(endpoint,state,emit){
   const request=(async()=>{
    const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),30000);
    try{
-    const response=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action,token,...body,...(requestId?{attendanceOverview:true}:{})}),redirect:'follow',signal:controller.signal});
+    const response=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action,token,...body,...(requestId?{attendanceOverview:true}:{})}),redirect:'follow',keepalive:action==='usageRecord',signal:controller.signal});
     if(!response.ok)throw Error('共通保存に接続できません。');
     const result=await response.json();
     if(version!==epoch&&action!=='logout')throw Error('ログイン状態が変わりました。');
@@ -229,12 +229,26 @@ export function createPinClient(endpoint,state,emit){
   if(!trackForeground||!token||!state.user||document.hidden||usageRequest?.version===epoch)return;
   const request={version:epoch};
   usageRequest=request;
-  void call('usageRecord',{},true).catch(()=>{}).finally(()=>{
-   if(usageRequest===request)usageRequest=null;
-  });
+  function send(){
+   if(usageRequest!==request||request.version!==epoch||request.sent)return;
+   request.sent=true;
+   clearTimeout(request.timer);
+   void call('usageRecord',{},true).catch(()=>{}).finally(()=>{
+    if(usageRequest===request)usageRequest=null;
+   });
+  }
+  // Bound the delay even if the first read stalls or frames are throttled.
+  request.flush=send;
+  request.timer=setTimeout(send,3000);
+  window.requestAnimationFrame(()=>window.requestAnimationFrame(async()=>{
+   await Promise.allSettled([...pending.values()]);
+   if(window.requestIdleCallback)window.requestIdleCallback(send,{timeout:1000});
+   else setTimeout(send,0);
+  }));
  }
  window.addEventListener('focus',refreshVisible);
- document.addEventListener('visibilitychange',()=>{if(!document.hidden){refreshVisible();recordVisibleUsage()}});
+ window.addEventListener('pagehide',()=>usageRequest?.flush());
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)usageRequest?.flush();else {refreshVisible();recordVisibleUsage()}});
  window.addEventListener('pageshow',event=>{
   if(!event.persisted||!token)return;
   if((readStorage(localStorage)||readStorage(sessionStorage))!==token)signOut();
