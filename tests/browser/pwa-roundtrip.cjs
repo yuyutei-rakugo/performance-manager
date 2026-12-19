@@ -38,8 +38,11 @@ async function main(){
  try{
   browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH});
   const context=await browser.newContext({viewport:{width:390,height:844}});
-  await context.route('**/*',route=>route.request().url().startsWith(origin)?route.continue():route.abort());
-  await context.route(endpoint,route=>{
+  const page=await context.newPage();
+  // Keep Playwright interception out of the worker's own localhost navigation
+  // fetch during rollback. The page still uses the mocked GAS endpoint.
+  await page.route('**/*',route=>route.request().url().startsWith(origin)?route.continue():route.abort());
+  await page.route(endpoint,route=>{
    const input=route.request().postDataJSON();
    const json=data=>route.fulfill({headers:{'access-control-allow-origin':'*'},json:data});
    const reply=value=>json({ok:true,...value});
@@ -56,7 +59,6 @@ async function main(){
     default:return reply({ok:false,error:'模擬APIの対象外'});
    }
   });
-  const page=await context.newPage();
   const entry=new URL('rehearsals.html?attendance=fixture',origin).href;
   await page.goto(entry);
   const destination=page.locator('.attendance-destination');
