@@ -146,7 +146,7 @@ async function capture(browser,width,role,engine){
    assert.equal(await card.locator('[data-submit]').count(),0);
    assert.equal(await card.locator('details.attendance-count').count(),0);
    assert.deepEqual(await card.locator('[data-totals]').allTextContents(),[
-    '出席3人／欠席2人／未定2人／未回答2人','出席2人／欠席2人／未定3人／未回答2人'
+    '出席3人・欠席2人・未定2人・未回答2人','出席2人・欠席2人・未定3人・未回答2人'
    ]);
    const lowerGroup=card.locator('[data-field=mealStatus]');
    assert(await lowerGroup.evaluateAll(buttons=>buttons.every(b=>b.getBoundingClientRect().top===buttons[0].getBoundingClientRect().top&&b.getBoundingClientRect().height>=44)));
@@ -180,22 +180,22 @@ async function capture(browser,width,role,engine){
    await card.getByText(/保存済み /).waitFor();
 
    await shot('07-saved');
-   assert.doesNotMatch(await card.locator('.attendance-count').textContent(),/模擬会員/);
+   assert.doesNotMatch(await card.innerText(),/模擬会員/);
    await shot('10-counts');
   }else{
    card=await harness(page,{});
    const manage=card.locator('[data-manage]');
-   assert.match(await manage.locator(':scope > summary').textContent(),/9人/);
+   assert.doesNotMatch(await manage.locator(':scope > summary').textContent(),/回答変更/);
    await manage.locator(':scope > summary').click();
-   assert.match(await manage.locator('table + p').textContent(),/合計 9人/);
-   assert.equal(await manage.locator('[data-answer]').count(),18);
+   assert.equal(await manage.locator('[data-totals]').count(),0);
+   assert.equal(await card.locator('[data-breakdown] p').count(),8);
    await shot('11-management');
    const history=manage.locator('summary').getByText('回答変更あり：9人',{exact:true});
    await history.click();
    await manage.locator('li').first().waitFor();
    await shot('12-history');
    await manage.locator('[data-confirm]').click();
-   await manage.getByText('回答変更あり：0人',{exact:true}).waitFor();
+   await manage.locator('[data-history]').waitFor({state:'detached'});
    assert(roleReport.people.every(member=>member.changes.every(change=>change.confirmed)));
 
    await manage.locator('select[name=memberId]').selectOption('fixture-2');
@@ -230,8 +230,9 @@ async function capture(browser,width,role,engine){
      await page.unroute(new URL(harnessPath,base).href);
      card=await harness(page,{state});
      await card.locator('[data-manage]>summary').click();
-     await card.getByRole('columnheader',{name:/現在の回答対象外/}).waitFor();
-     assert(await card.getByText('過去：出席',{exact:true}).count()>0);
+     await card.locator('[data-manage] [data-refresh-attendance]').waitFor();
+     assert.equal(await card.locator('[data-totals=mealStatus],th,td').count(),0);
+     assert(await card.getByText(/過去：出席/).count()>0);
     }
    }
   }
