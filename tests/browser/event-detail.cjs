@@ -85,7 +85,7 @@ const plan={id:'event-test',title:'第六回 結友亭落語会',date:'2026-12-2
    assert.equal(await quick.locator('[data-manage]:visible').count(),0);
    if(role==='viewer'){
     assert.equal(await quick.locator('[data-manage],details,textarea,[data-field=status]').count(),0);
-    assert.equal(await quick.locator('[data-totals=mealStatus]').textContent(),'出席2人／欠席1人／未定0人／未回答1人');
+    assert.equal(await quick.locator('[data-totals=mealStatus]').textContent(),'出席2人・欠席1人・未定0人・未回答1人');
     const yes=quick.locator('[data-field=mealStatus][value=出席]');
     fail=true;await yes.click();
     await quick.getByText(/保存できませんでした/).waitFor();
@@ -96,7 +96,7 @@ const plan={id:'event-test',title:'第六回 結友亭落語会',date:'2026-12-2
     assert.equal(await yes.getAttribute('aria-pressed'),'true');
     assert.equal(await quick.locator('[data-current=mealStatus]').textContent(),'自分の回答：出席');
     assert(await quick.locator('[data-current=mealStatus]').isVisible());
-    assert.equal(await quick.locator('[data-totals=mealStatus]').textContent(),'出席3人／欠席1人／未定0人／未回答0人');
+    assert.equal(await quick.locator('[data-totals=mealStatus]').textContent(),'出席3人・欠席1人・未定0人・未回答0人');
     assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
     await featured.screenshot({path:'test-artifacts/event89/afterparty-rsvp-member-390.png'});
     await featured.getByRole('button',{name:/の詳細/}).click();
@@ -105,7 +105,7 @@ const plan={id:'event-test',title:'第六回 結友亭落語会',date:'2026-12-2
     await detail.locator('[data-field=mealStatus][value=欠席]').click();
     await detail.getByText('保存済み 13:05',{exact:true}).waitFor();
     assert.equal(await quick.locator('[data-field=mealStatus][value=欠席]').getAttribute('aria-pressed'),'true');
-    assert.equal(await quick.locator('[data-totals=mealStatus]').textContent(),'出席2人／欠席2人／未定0人／未回答0人');
+    assert.equal(await quick.locator('[data-totals=mealStatus]').textContent(),'出席2人・欠席2人・未定0人・未回答0人');
     assert.equal(answer,'欠席');
     await dialog.evaluate(el=>el.close());
    }

@@ -197,7 +197,7 @@ async function main(){
     assert.equal(docs.events.items[0].checklist[0].done,true);
     assert.equal(docs.events.items[0].checklist[1].excluded,true);
     await page.locator('#event-dialog .progress').getByText('1／'+(docs.events.items[0].checklist.length-1)+'件 完了',{exact:true}).waitFor();
-    await page.locator('#event-dialog .progress').getByText('対象外 1件',{exact:true}).waitFor();
+    assert.equal(await page.locator('#event-dialog .progress').getByText(/対象外/).count(),0);
     await page.locator('#event-dialog [data-dismiss]').click();
     await page.goto(new URL('rehearsals.html',base).href);
     await page.locator('body > nav [data-management-mode]').click();

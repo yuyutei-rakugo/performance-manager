@@ -260,7 +260,13 @@ notebook-attendance .attendance-group{margin-bottom:6px}
 notebook-attendance .attendance-group legend{font-size:1.15rem;line-height:1.4;background:#e6edf5;color:#142e50;border-radius:5px;padding:3px 8px;width:100%}
 notebook-attendance .attendance-group:has([data-field="mealStatus"]) legend{background:#f7ead6;color:#79501e}
 notebook-attendance .quick-attendance [data-current]{margin:0 0 3px;line-height:1.35}
-notebook-attendance [data-current][data-state=confirmed]{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+body:has(nav [data-management-mode][aria-pressed=true]) .quick-attendance:has(> [data-manage]) > :is(.attendance-group,label:has(textarea)){display:none}
+notebook-attendance .attendance-count summary{margin-inline:-5px;font-size:.76rem;letter-spacing:-.045em;display:flex;align-items:center;justify-content:space-between;gap:4px;flex-wrap:wrap;background:#eef4fa;color:#193c60;padding:4px;border-radius:6px}
+notebook-attendance .attendance-count summary::-webkit-details-marker{display:none}
+notebook-attendance .attendance-count[open] summary strong span:first-child,
+notebook-attendance .attendance-count:not([open]) summary strong span:last-child{display:none}
+notebook-attendance .attendance-count p{overflow-wrap:anywhere;margin:6px 0}
+.rehearsal-card [data-rehearsal-summary]{display:block;grid-column:1/-1}
 notebook-attendance .quick-attendance>.memo{margin:4px 0;line-height:1.4}
 notebook-attendance .quick-attendance>label{display:block;margin:4px 0;font-size:.9rem}
 notebook-attendance .quick-attendance>label>textarea{min-height:44px;padding:5px 8px;width:100%}

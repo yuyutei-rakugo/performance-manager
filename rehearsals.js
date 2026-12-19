@@ -1,9 +1,9 @@
 import {mountAttendanceLink} from './attendance-link.js?v=20261208-final-review';
-import {attendanceEdits,attendanceLinkForm,attendanceSlot,mountMealEditor,mealFormValues} from './meal-attendance.js?v=20261213-totals';
+import {attendanceEdits,attendanceLinkForm,attendanceSlot,rehearsalSummary,mountMealEditor,mealFormValues} from './meal-attendance.js?v=20261219-summary';
 import {errorMessage} from './ui-text.js?v=20261208-final-review';
 import {startEditor,finishEditor,leaveEditor,guardEditor,editorState,hasEditorDraft,saveRecovery,recoveryScope,recoveredEditState} from './editor-dialog.js?v=20261212-design';
 import {performerPicker,updatePerformerPickers,readPerformer,showPerformerRoster} from './performer-picker.js?v=20261208-final-review';
-import {mountMemberHome} from './member-home.js?v=20261217-afterparty';
+import {mountMemberHome} from './member-home.js?v=20261219-summary';
 import {readCategories,saveCategories,validCategories} from './categories.js?v=20261212-design';
 import {mountScheduleImport} from './schedule-import.js?v=20261208-final-review';
 import {loadLegacyRoster,scheduleChange,scheduleChangeBadge,duplicateSchedule,copyScheduleInvite,toRecord,rehearsalTitle,readRecords,importRecords,mergedRecords} from './record-transfer.js?v=20261217-afterparty';
@@ -41,16 +41,21 @@ const updateAttendanceLink=mountAttendanceLink('rehearsal',{
  keepPage:()=>attendanceEdits()!=='clean'||hasEditorDraft(dialog),
 });
 let featuredRehearsalId;
+function updateListSummaries(){
+ for(const row of document.querySelectorAll('[data-rehearsal-summary]'))row.innerHTML=rehearsalSummary(row.dataset.rehearsalSummary);
+}
+window.addEventListener('attendance-report-change',updateListSummaries);
+window.addEventListener('attendance-overview-change',updateListSummaries);
 function render(){
  updateAttendanceLink();
  rehearsalRecovery.render();practiceRecovery.render();
  const upcoming=items.filter(r=>!r.archivedAt&&r.date>=japanDate());if($('stats'))$('stats').innerHTML=[['予定の稽古',upcoming.length],['師匠稽古',upcoming.filter(r=>r.title==='師匠稽古').length],['自主稽古',upcoming.filter(r=>r.title==='自主稽古').length]].map(([label,count])=>`<div class="stat"><span class="stat-icon">▦</span><div><small>${label}</small><strong>${count}</strong><span class="unit">件</span></div></div>`).join('');
- $('add').hidden=!canEdit();$('mode').textContent=cloud.state.configured?(cloud.state.role?'予定ごとに「詳細を見る」から回答・一覧を確認できます。':'出欠は会員ログイン後に回答できます。'):'共通保存に接続できないため保存できません。';
+ $('add').hidden=!canEdit();$('mode').textContent=cloud.state.configured?(cloud.state.role?'':'出欠は会員ログイン後に回答できます。'):'共通保存に接続できないため保存できません。';
  const day=japanDate();let pastStarted=false;
  $('rehearsals').innerHTML=items.filter(r=>!r.archivedAt&&r.id!==featuredRehearsalId).sort((a,b)=>Number(a.date<day)-Number(b.date<day)||(a.date+a.time).localeCompare(b.date+b.time)).map(r=>{
  const heading=!pastStarted&&r.date<day?'<h2 class="past-rehearsals">過去の稽古</h2>':'';
  if(r.date<day)pastStarted=true;
- const s=cloud.state.configured?null:attendanceSummary(names,attendance[r.id]||{});return heading+`<article class="event-card rehearsal-card"><div class="date-badge" aria-hidden="true"><small>${Number(r.date.slice(5,7))}月</small><strong>${Number(r.date.slice(8))}</strong></div><div><h3>${rehearsalBadge(r,rehearsalTitle(r),esc)}${r.archivedAt?' <small>（記録へ移動済み）</small>':''}</h3>${scheduleChangeBadge(r,esc)}<div class="meta"><span>${r.date.replaceAll('-','/')} ${r.time}</span><span>＠ ${esc(r.venue)}</span></div></div>${cloud.state.mealAttendance?attendanceSlot('rehearsal',r):''}${s?`<div class="progress"><span class="progress-label">出席 ${s.count}人 ／ 未回答 ${s.unanswered}人</span></div>`:''}<div class="event-actions"><button class="secondary" data-detail="${esc(r.id)}">詳細を見る</button></div></article>`}).join('')||(cloud.state.configured&&!loaded?'<p class="empty">'+(cloud.state.role?esc(scheduleError||'稽古予定を読み込み中…'):'稽古予定を見るには会員ログインしてください。')+'</p>':(featuredRehearsalId?'<p class="empty">ほかの稽古予定はありません。</p>':'<p class="empty">稽古予定はまだありません。</p>'));
+ const s=cloud.state.configured?null:attendanceSummary(names,attendance[r.id]||{});return heading+`<article class="event-card rehearsal-card"><div class="date-badge" aria-hidden="true"><small>${Number(r.date.slice(5,7))}月</small><strong>${Number(r.date.slice(8))}</strong></div><div><h3>${rehearsalBadge(r,rehearsalTitle(r),esc)}${r.archivedAt?' <small>（記録へ移動済み）</small>':''}</h3>${scheduleChangeBadge(r,esc)}<div class="meta"><span>${r.date.replaceAll('-','/')} ${r.time}</span><span>会場：${esc(r.venue)}</span></div></div>${cloud.state.mealAttendance?`<div class="progress" data-rehearsal-summary="${esc(r.id)}">${rehearsalSummary(r.id)}</div>`:''}${s?`<div class="progress"><span class="progress-label">出席 ${s.count}人 ／ 未回答 ${s.unanswered}人</span></div>`:''}<div class="event-actions"><button class="secondary" data-detail="${esc(r.id)}">詳細を見る</button></div></article>`}).join('')||(cloud.state.configured&&!loaded?'<p class="empty">'+(cloud.state.role?esc(scheduleError||'稽古予定を読み込み中…'):'稽古予定を見るには会員ログインしてください。')+'</p>':(featuredRehearsalId?'<p class="empty">ほかの稽古予定はありません。</p>':'<p class="empty">稽古予定はまだありません。</p>'));
  if(loaded&&scheduleError)$('rehearsals').insertAdjacentHTML('afterbegin','<p class="sync-warning" role="status">更新できませんでした。前回取得した稽古予定を表示しています。</p>');
  openRequestedDetail();
 }
@@ -109,7 +114,7 @@ function form(existing,onCancel=()=>dialog.close(),recovery){if(!canEdit())retur
  }
  if(!dialog.open)dialog.showModal();
 }
-function detail(id,message=''){const r=items.find(x=>x.id===id);if(!r)return;stopAttendance?.();opened=id;attendanceState=cloud.state.configured?'loading':'ready';detailRevision=revision;dialog.innerHTML=`<div class="dialog-body"><div class="dialog-head"><h2>${rehearsalBadge(r,rehearsalTitle(r),esc)}</h2><button data-close aria-label="閉じる">×</button></div>${scheduleChangeBadge(r,esc)}<p>${rehearsalDateTime(r,esc)}<br>場所：${esc(r.venue)}</p><p class="muted">予定ID：${esc(r.id)}</p><p class="memo">${esc(r.notes)}</p>${canEdit()?'<div class="form-actions"><button type="button" class="primary" id="edit-rehearsal-inside">編集する</button><button type="button" class="secondary" id="duplicate-rehearsal">予定を複製</button></div>':''}<p class="save-feedback" role="status">${esc(message)}</p>${canEdit()?'<div class="form-actions"><button type="button" class="secondary" id="copy-invite">LINE案内文をコピー</button></div>':''}${cloud.state.mealAttendance?attendanceSlot('rehearsal',r):'<section id="attendance"></section>'}<section class="block" id="practice-section"></section></div>`;$('edit-rehearsal-inside')?.addEventListener('click',()=>leaveEditor(dialog,()=>form(items.find(x=>x.id===id),()=>{
+function detail(id,message=''){const r=items.find(x=>x.id===id);if(!r)return;stopAttendance?.();opened=id;attendanceState=cloud.state.configured?'loading':'ready';detailRevision=revision;dialog.innerHTML=`<div class="dialog-body"><div class="dialog-head"><h2>${rehearsalBadge(r,rehearsalTitle(r),esc)}</h2><button data-close aria-label="閉じる">×</button></div>${scheduleChangeBadge(r,esc)}<p>${rehearsalDateTime(r,esc)}<br>会場：${esc(r.venue)}</p>${r.notes?.trim()?`<p class="memo">${esc(r.notes)}</p>`:''}${canEdit()?'<div class="form-actions"><button type="button" class="primary" id="edit-rehearsal-inside">予定を編集</button><button type="button" class="secondary" id="duplicate-rehearsal">予定を複製</button></div>':''}<p class="save-feedback" role="status">${esc(message)}</p>${canEdit()?'<div class="form-actions"><button type="button" class="secondary" id="copy-invite">LINE案内文をコピー</button></div>':''}${cloud.state.mealAttendance?attendanceSlot('rehearsal',r):'<section id="attendance"></section>'}<section class="block" id="practice-section"></section></div>`;$('edit-rehearsal-inside')?.addEventListener('click',()=>leaveEditor(dialog,()=>form(items.find(x=>x.id===id),()=>{
  if(items.some(item=>item.id===id&&!item.archivedAt))detail(id);else dialog.close();
 })));$('copy-invite')?.addEventListener('click',()=>copyScheduleInvite('rehearsal',r,notify));$('duplicate-rehearsal')?.addEventListener('click',()=>leaveEditor(dialog,()=>{form(null,()=>detail(id),{value:duplicateSchedule('rehearsal',r),duplicated:true});notify('開催日を入力して保存してください。出欠・稽古ネタは引き継ぎません。')}));practiceView(id);if(!dialog.open)dialog.showModal();if(cloud.state.configured&&cloud.state.role&&cloud.state.provider==='apps-script')refreshDetailPractices(id);if(!cloud.state.mealAttendance&&cloud.state.configured&&cloud.state.role){watchDetailAttendance(id);if(cloud.state.provider==='apps-script')loadRoster(true)}else attendanceView(id)}
 function confirmArchive(id,editor,button){
@@ -245,11 +250,13 @@ function practiceView(id,editing=!!$('practice-form'),recovery){
  section.toggleAttribute('data-editing',editing&&canEdit());
  if(!editing||!canEdit()){
   const entries=(r.practices||[]).map(p=>`<tr><td>${esc(p.stageName)}</td><td>${esc(p.piece)}</td><td class="duration-value">${practiceDuration(p.durationSeconds)}</td></tr>`).join('');
-  section.innerHTML='<h3>稽古したネタ・長さ</h3><p class="sync-warning" id="practice-read-warning" role="status" hidden></p><p class="save-feedback" id="practice-save-feedback" role="status"></p>'+(entries?'<div class="program-scroll"><table class="program-table practice-table"><colgroup><col class="program-performer"><col><col class="program-duration"></colgroup><thead><tr><th scope="col">演者</th><th scope="col">ネタ</th><th scope="col" class="duration-value">時間</th></tr></thead><tbody>'+entries+'</tbody></table></div>':'<p>ネタの記録はありません。</p>')+(canEdit()?'<button type="button" class="secondary" id="edit-practices">編集する</button>':'');
+  section.classList.toggle('block',!!entries);
+  section.innerHTML=(entries?'<h3>稽古したネタ・長さ</h3>':'')+'<p class="sync-warning" id="practice-read-warning" role="status" hidden></p><p class="save-feedback" id="practice-save-feedback" role="status"></p>'+(entries?'<div class="program-scroll"><table class="program-table practice-table"><colgroup><col class="program-performer"><col><col class="program-duration"></colgroup><thead><tr><th scope="col">演者</th><th scope="col">ネタ</th><th scope="col" class="duration-value">時間</th></tr></thead><tbody>'+entries+'</tbody></table></div>':'')+(canEdit()?'<button type="button" class="secondary" id="edit-practices">ネタを編集</button>':'');
   showPracticeSave(id);
   $('edit-practices')?.addEventListener('click',()=>{if(practiceSaves.get(id)?.pending)return;practiceSaves.delete(id);practiceView(id,true);section.scrollIntoView?.({block:'start'})});
   return;
  }
+ section.classList.add('block');
  section.innerHTML=`<h3>稽古したネタ・長さ</h3><p class="muted">会員またはゲストに複数のネタを追加できます。長さは任意です。</p><p class="sync-warning" id="practice-read-warning" role="status" hidden></p><form id="practice-form"><div class="editor-bar"><div class="form-actions"><button class="primary" type="submit">変更を保存する</button><button type="button" class="secondary" id="cancel-practices">キャンセル</button></div><p class="save-feedback" id="practice-save-feedback" data-editor-status role="status"></p></div><p class="muted" role="status" data-roster-status></p><button type="button" class="secondary" data-roster-retry hidden>名簿を更新</button><div id="practice-rows"></div><div class="form-actions"><button class="secondary" type="button" id="add-practice" ${canEdit()?'':'disabled'}>＋ ネタを追加</button></div></form>`;
  const editor=$('practice-form'),list=$('practice-rows');const markDirty=()=>{
   editor.dataset.dirty='true';
