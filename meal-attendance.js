@@ -109,7 +109,10 @@ function attendanceSummary(report,field,label,showLabel){
   const names=roster.filter(row=>reportValue(row,field)===answer).map(row=>row.name);
   return `<p><strong>${answer}</strong>　${esc(names.join('、')||'なし')}</p>`;
  }).join('');
- return `<details class="attendance-count" data-breakdown="${field}"><summary>${counts}<strong><span>内訳を見る</span><span>閉じる</span></strong></summary>${groups}</details>`;
+ const comments=roster.filter(row=>row.comment).map(row=>
+  `<p class="memo"><strong>${esc(row.name)}</strong>：${esc(row.comment)}</p>`
+ ).join('');
+ return `<details class="attendance-count" data-breakdown="${field}"><summary>${counts}<strong><span>内訳を見る</span><span>閉じる</span></strong></summary>${groups}${comments}</details>`;
 }
 
 // List rows only reuse data already received for the signed-in member.

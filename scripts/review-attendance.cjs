@@ -134,8 +134,8 @@ async function capture(browser,width,role,engine){
  try{
   if(role==='viewer'){
    assert(roleReport.people.length);
-   assert.doesNotMatch(JSON.stringify(roleReport),/"(?:comment|changes)":/);
-   delete own.comment;
+   assert.doesNotMatch(JSON.stringify(roleReport),/"changes":/);
+   assert.equal(roleReport.people[0].comment,'到着が遅れます。');
    for(const [state,name] of [['none','01-no-meal'],['considering','02-considering'],['cancelled','09-cancelled']]){
     card=await harness(page,{state});
     assert.equal(await card.locator('[data-field="mealStatus"]').count(),0);
@@ -177,14 +177,15 @@ async function capture(browser,width,role,engine){
    await button('mealStatus','出席').click();
    await card.getByText('自分の回答：欠席',{exact:true}).waitFor();
    await shot('05-absent-meal-present');
-   assert.equal(await card.locator('textarea').count(),0);
+   await card.locator('textarea').fill('少し遅れて到着予定です。');
+   await card.locator('textarea').blur();
    await card.getByText(/保存済み /).waitFor();
 
    await shot('07-saved');
    const breakdown=card.locator('[data-breakdown=status]');
    assert(!await breakdown.evaluate(el=>el.open));
    await breakdown.locator('summary').click();
-   assert.match(await breakdown.innerText(),/模擬会員/);
+   assert.match(await breakdown.innerText(),/模擬会員1：到着が遅れます。/);
    await shot('10-counts');
   }else{
    card=await harness(page,{});
@@ -192,7 +193,8 @@ async function capture(browser,width,role,engine){
    assert.doesNotMatch(await manage.locator(':scope > summary').textContent(),/回答変更/);
    await manage.locator(':scope > summary').click();
    assert.equal(await manage.locator('[data-totals]').count(),0);
-   assert.equal(await card.locator('[data-breakdown] p').count(),8);
+   assert.equal(await card.locator('[data-breakdown] p:not(.memo)').count(),8);
+   assert.equal(await card.locator('[data-breakdown] p.memo').filter({hasText:'模擬会員1：到着が遅れます。'}).count(),2);
    await shot('11-management');
    const history=manage.locator('summary').getByText('回答変更あり：9人',{exact:true});
    await history.click();
