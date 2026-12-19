@@ -39,13 +39,10 @@ async function main(){
   browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH});
   const context=await browser.newContext({viewport:{width:390,height:844}});
   const page=await context.newPage();
-  // Keep Playwright interception out of the worker's own localhost navigation
-  // fetch during rollback. The page still uses the mocked GAS endpoint.
-  await page.route('**/*',route=>route.request().url().startsWith(origin)?route.continue():route.abort());
-  await page.route(endpoint,route=>{
-   const input=route.request().postDataJSON();
-   const json=data=>route.fulfill({headers:{'access-control-allow-origin':'*'},json:data});
-   const reply=value=>json({ok:true,...value});
+  // Mock only the GAS call. Playwright network routing also intercepts
+  // navigations controlled by the service worker during the version switch.
+  await page.exposeFunction('fixtureGas',input=>{
+   const reply=value=>({ok:true,...value});
    if(input.action==='login'){loginCount++;return reply({token,member:person})}
    if(input.token!==token)return reply({ok:false,error:'会員ログインが必要です。'});
    switch(input.action){
@@ -59,6 +56,14 @@ async function main(){
     default:return reply({ok:false,error:'模擬APIの対象外'});
    }
   });
+  await page.addInitScript(endpoint=>{
+   const nativeFetch=window.fetch.bind(window);
+   window.fetch=async(url,options)=>{
+    if(String(url)===endpoint)return Response.json(await window.fixtureGas(JSON.parse(options.body)));
+    if(new URL(url,location.href).origin!==location.origin)throw Error('Unexpected external request');
+    return nativeFetch(url,options);
+   };
+  },endpoint);
   const entry=new URL('rehearsals.html?attendance=fixture',origin).href;
   await page.goto(entry);
   const destination=page.locator('.attendance-destination');
