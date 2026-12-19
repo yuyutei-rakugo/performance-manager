@@ -15,16 +15,15 @@ export function createPinClient(endpoint,state,emit){
 
  // This tab may show recent server responses while new authenticated reads are in flight.
  const views=new Map();
- // A browser reload asks for the latest schedule even while its cached view is still fresh.
- const reloadViews=new Set(globalThis.performance?.getEntriesByType?.('navigation')[0]?.type==='reload'?['events','rehearsals','history']:[]);
- const cacheable=(action,args)=>action!=='attendanceRead'&&(action!=='read'||args.name!=='rehearsals');
+ const cacheable=action=>action==='read'||action==='roster';
+ const viewStorage=()=>remember&&readStorage(localStorage)===token?localStorage:sessionStorage;
  function readViews(){
   try{
-   const saved=JSON.parse(sessionStorage.getItem(viewKey));
-   if(saved.token!==token||saved.endpoint!==endpoint||!Array.isArray(saved.entries))return;
+   const saved=JSON.parse(viewStorage().getItem(viewKey));
+   if(!saved||saved.token!==token||saved.endpoint!==endpoint||!Array.isArray(saved.entries))return;
    for(const [key,entry] of saved.entries){
     const age=Date.now()-entry.time;
-    if(cacheable(...JSON.parse(key))&&age>=0&&age<maxViewAge)views.set(key,entry);
+    if(Number.isFinite(entry.time)&&cacheable(...JSON.parse(key))&&age>=0&&age<maxViewAge)views.set(key,entry);
    }
   }catch{}
  }
@@ -34,11 +33,11 @@ export function createPinClient(endpoint,state,emit){
  }
  function flushViews(){
   try{
-   for(const [key,entry] of views)if(Date.now()-entry.time>=maxViewAge)views.delete(key);
+   for(const [key,entry] of views)if(!Number.isFinite(entry.time)||entry.time>Date.now()||Date.now()-entry.time>=maxViewAge)views.delete(key);
    while(views.size>20)views.delete(views.keys().next().value);
    const serialized=JSON.stringify({token,endpoint,entries:[...views]});
-   if(serialized.length<=1500000)sessionStorage.setItem(viewKey,serialized);
-   else sessionStorage.removeItem(viewKey);
+   if(serialized.length<=1500000)viewStorage().setItem(viewKey,serialized);
+   else viewStorage().removeItem(viewKey);
   }catch{}
  }
  const streams=new Map(),pending=new Map(),attendanceWrites=new Set();
@@ -105,19 +104,29 @@ export function createPinClient(endpoint,state,emit){
  // The snapshot only starts the UI. Every data request still sends the token to Apps Script.
  function cachedMember(){
   try{
-   const saved=JSON.parse(sessionStorage.getItem(identityKey));
+   const saved=JSON.parse(viewStorage().getItem(identityKey));
    const age=Date.now()-saved.checkedAt;
-   return saved.token===token&&saved.endpoint===endpoint&&age>=0&&age<identityMaxAge?saved.member:null;
+   if(!Number.isFinite(saved.checkedAt)||age<0||age>=identityMaxAge){
+    viewStorage().removeItem(identityKey);viewStorage().removeItem(viewKey);
+    return null;
+   }
+   return saved.token===token&&saved.endpoint===endpoint?saved.member:null;
   }catch{return null}
  }
  function rememberMember(member){
-  try{sessionStorage.setItem(identityKey,JSON.stringify({token,endpoint,member,checkedAt:Date.now()}))}catch{}
+  try{viewStorage().setItem(identityKey,JSON.stringify({token,endpoint,member,checkedAt:Date.now()}))}catch{}
  }
- function clear(){state.attendanceOverview=null;state.attendanceOverviewError=false;latestOverviewTime=0;latestOverviewRequest=0;completedOverviewWrite=0;try{sessionStorage.removeItem(identityKey);sessionStorage.removeItem(viewKey)}catch{}views.clear();epoch++;rosterRequest=null;for(const entry of streams.values()){stopTimer(entry);entry.closed=true}streams.clear();pending.clear();attendanceWrites.clear()}
+ function clear(){
+  state.attendanceOverview=null;state.attendanceOverviewError=false;latestOverviewTime=0;latestOverviewRequest=0;completedOverviewWrite=0;
+  for(const store of [localStorage,sessionStorage]){
+   try{for(const key of [identityKey,viewKey])store.removeItem(key)}catch{}
+  }
+  views.clear();epoch++;rosterRequest=null;for(const entry of streams.values()){stopTimer(entry);entry.closed=true}streams.clear();pending.clear();attendanceWrites.clear()}
  function identity(member){state.connectionIssue=null;state.user=member?{uid:member.id,email:member.name}:null;state.eventTools=member?.eventTools===true;state.stageName=member?.name||null;state.role=member?.role||null;state.owner=!!member?.owner;state.attendanceProxy=member?.attendanceProxy===true;state.attendanceReminderRevision=member?.attendanceReminderRevision;state.mealAttendanceRevision=member?.mealAttendanceRevision;state.mealAttendance=member?.mealAttendance===true&&member.mealAttendanceRevision===2;state.ready=true;state.message=member?'共通保存：'+member.name+'（'+({admin:'管理者',editor:'編集可',viewer:'会員'}[member.role])+'）':'登録名と4桁の暗証番号でログインしてください。';emit()}
  function signOut(){
   if(readStorage(localStorage)===token)removeStorage(localStorage);
   if(readStorage(sessionStorage)===token)removeStorage(sessionStorage);
+  try{localStorage.removeItem('yuitei.login.name')}catch{}
   token='';remember=false;clear();identity(null);
  }
  const streamKey=(action,args)=>JSON.stringify([action,args]);
@@ -142,9 +151,9 @@ export function createPinClient(endpoint,state,emit){
    if(entry.closed||version!==entry.version)return;
    const value=entry.action==='read'?result.doc:result.rows;
    const changed=!entry.hasValue||(entry.action==='read'
-    ? value?.revision!==entry.value?.revision
+    ? value?.revision!==entry.value?.revision||entry.restored&&JSON.stringify(value)!==JSON.stringify(entry.value)
     : JSON.stringify(value)!==JSON.stringify(entry.value));
-   entry.value=value;entry.hasValue=true;entry.updatedAt=Date.now();entry.error='';
+   entry.restored=false;entry.value=value;entry.hasValue=true;entry.updatedAt=Date.now();entry.error='';
    if(state.user&&cacheable(entry.action,entry.args))saveView(streamKey(entry.action,entry.args),value,entry.updatedAt);
    deliver(entry,null,changed||entry.action==='attendanceRead');
   }catch(error){
@@ -157,6 +166,11 @@ export function createPinClient(endpoint,state,emit){
   }
  }
  function refreshIfStale(entry,now){
+  if(entry.restored&&(now<entry.updatedAt||now-entry.updatedAt>=maxViewAge)){
+   entry.restored=false;entry.hasValue=false;entry.value=null;
+   views.delete(streamKey(entry.action,entry.args));flushViews();
+   deliver(entry,null);
+  }
   if(entry.action==='attendanceRead'||entry.error||!entry.hasValue||now-entry.updatedAt>=freshFor)load(entry);
  }
  function watch(action,args,fn,onError){
@@ -167,13 +181,14 @@ export function createPinClient(endpoint,state,emit){
   let entry=streams.get(key);
   if(!entry){
    const saved=views.get(key);
-   entry={action,args,subscribers:new Set(),hasValue:!!saved,value:saved?.value,updatedAt:saved?.time||0,error:'',version:0,inFlight:false,closed:false,timer:null};
+   // Revalidate restored documents even within the normal polling interval.
+   entry={action,args,restored:!!saved,subscribers:new Set(),hasValue:!!saved,value:saved?.value,updatedAt:saved?.time||0,error:'',version:0,inFlight:false,closed:false,timer:null};
    streams.set(key,entry);
   }
   const subscriber={fn,onError,needsValue:true};
   entry.subscribers.add(subscriber);
   if(entry.timer===null)entry.timer=setInterval(()=>{if(document.visibilityState!=='hidden')refreshIfStale(entry,Date.now())},60000);
-  if(action!=='attendanceRead'&&entry.hasValue&&now-entry.updatedAt<maxViewAge){
+  if(action!=='attendanceRead'&&entry.hasValue&&now>=entry.updatedAt&&now-entry.updatedAt<maxViewAge){
    queueMicrotask(()=>{
     if(entry.closed||!entry.hasValue||!entry.subscribers.has(subscriber)||!subscriber.needsValue)return;
     subscriber.needsValue=false;
@@ -183,7 +198,7 @@ export function createPinClient(endpoint,state,emit){
   }
   if(action==='attendanceRead'){
    if(entry.inFlight){entry.version++;entry.again=true}else load(entry);
-  }else if(action==='read'&&(reloadViews.delete(args.name)||overviewVisible&&!overviewRequest&&['events','rehearsals'].includes(args.name)))load(entry);
+  }else if(action==='read'&&(entry.restored||overviewVisible&&!overviewRequest&&['events','rehearsals'].includes(args.name)))load(entry);
   else refreshIfStale(entry,now);
   return()=>{entry.subscribers.delete(subscriber);if(!entry.subscribers.size)stopTimer(entry)};
  }
@@ -201,7 +216,7 @@ export function createPinClient(endpoint,state,emit){
   const time=Date.now();
   if(state.user&&cacheable(action,args))saveView(key,value,time);
   if(!entry)return;
-  entry.version++;entry.value=value;entry.hasValue=true;entry.updatedAt=time;deliver(entry);
+  entry.version++;entry.restored=false;entry.value=value;entry.hasValue=true;entry.updatedAt=time;deliver(entry);
  }
  async function writeAttendance(id,action,fields){
    if(attendanceWrites.has(id))throw Error('出欠を保存しています。しばらくお待ちください。');
@@ -271,7 +286,7 @@ export function createPinClient(endpoint,state,emit){
  async function roster({force=false}={}){
   const key=streamKey('roster',{});
   const cached=views.get(key);
-  if(!force&&cached&&Date.now()-cached.time<freshFor)return structuredClone(cached.value);
+  if(!force&&cached&&Date.now()>=cached.time&&Date.now()-cached.time<freshFor)return structuredClone(cached.value);
   if(rosterRequest)return rosterRequest;
   if(force){views.delete(key);flushViews()}
   const version=epoch, generation=rosterVersion;
@@ -290,7 +305,18 @@ export function createPinClient(endpoint,state,emit){
    state.provider='apps-script';
    if(!token){identity(null);return}
    const member=cachedMember();
-   if(member?.mealAttendanceRevision===2){readViews();identity(member);if(recordUsage)recordVisibleUsage();return}
+   if(member?.mealAttendanceRevision===2){
+    readViews();identity(member);
+    if(recordUsage)recordVisibleUsage();
+    const version=epoch;
+    void call('session',{remember}).then(({member:fresh})=>{
+     if(version!==epoch||!fresh)return;
+     if(member.id!==fresh.id||member.role!==fresh.role)clear();
+     rememberMember(fresh);
+     if(JSON.stringify(member)!==JSON.stringify(fresh))identity(fresh);
+    }).catch(()=>{}); // call handles invalid sessions. A failure never extends the TTL.
+    return;
+   }
    try{
     const {member}=await call('session',{remember});
     rememberMember(member);if(member.mealAttendanceRevision===2)readViews();identity(member);if(recordUsage)recordVisibleUsage();

@@ -1,13 +1,13 @@
 import {mountAttendanceLink} from './attendance-link.js?v=20261208-final-review';
-import {attendanceEdits,attendanceLinkForm,attendanceSlot,rehearsalSummary,mountMealEditor,mealFormValues} from './meal-attendance.js?v=20261220-speed';
+import {attendanceEdits,attendanceLinkForm,attendanceSlot,rehearsalSummary,mountMealEditor,mealFormValues} from './meal-attendance.js?v=20261220-pr3-comments2';
 import {errorMessage} from './ui-text.js?v=20261208-final-review';
 import {startEditor,finishEditor,leaveEditor,guardEditor,editorState,hasEditorDraft,saveRecovery,recoveryScope,recoveredEditState} from './editor-dialog.js?v=20261212-design';
 import {performerPicker,updatePerformerPickers,readPerformer,showPerformerRoster} from './performer-picker.js?v=20261208-final-review';
-import {mountMemberHome} from './member-home.js?v=20261220-speed';
+import {mountMemberHome} from './member-home.js?v=20261220-pr3-comments2';
 import {readCategories,saveCategories,validCategories} from './categories.js?v=20261212-design';
 import {mountScheduleImport} from './schedule-import.js?v=20261208-final-review';
-import {loadLegacyRoster,scheduleChange,scheduleChangeBadge,duplicateSchedule,copyScheduleInvite,toRecord,rehearsalTitle,readRecords,importRecords,mergedRecords} from './record-transfer.js?v=20261220-speed';
-import {cloud,startCloud,mountAccount} from './cloud.js?v=20261220-speed';
+import {loadLegacyRoster,scheduleChange,scheduleChangeBadge,duplicateSchedule,copyScheduleInvite,toRecord,rehearsalTitle,readRecords,importRecords,mergedRecords} from './record-transfer.js?v=20261220-pr3';
+import {cloud,startCloud,mountAccount} from './cloud.js?v=20261220-pr3';
 import {statuses,rehearsalNames,validRehearsal,validAttendance,attendanceSummary,japanDate,rehearsalBadge,rehearsalDateTime} from './rehearsal-model.js?v=20261208-final-review';
 const $=id=>document.getElementById(id),esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const key='yuitei.rehearsals.v1';let items=[],attendance={},names=[],revision=0,loaded=false,storageOK=true,stop,stopAttendance,opened=null,detailRevision=0,busy=false,archiving=false;
@@ -509,6 +509,6 @@ document.querySelector('.workspace')?.append(reservationsButton);
 cloud.onState(state=>{reservationsButton.hidden=state.provider!=='apps-script'||!cloud.can('edit')});
 reservationsButton.onclick=async()=>{
  if(!cloud.can('editing'))return;
- const {openReservationDocuments}=await import('./reservation-documents.js?v=20261220-speed');
+ const {openReservationDocuments}=await import('./reservation-documents.js?v=20261220-pr3');
  if(cloud.state.role)openReservationDocuments();
 };

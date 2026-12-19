@@ -34,7 +34,7 @@ assert(call('memberSave',{token,member:{name:'他の管理者',role:'admin',acti
 assert.deepEqual(call('attendanceRead',{token:initial.token,id:'practice-1'}).rows,[]);
 const publicCounts=call('planAttendanceRead',{token:initial.token,type:'rehearsal',id:'practice-1'});
 assert.deepEqual(publicCounts.counts,{status:{出席:1,欠席:0,未定:0,未回答:3}});
-assert(!JSON.stringify(publicCounts).includes('ぐう'));
+assertMemberReport(publicCounts);assert.deepEqual(publicCounts.present,['ぐう']);
 assert(call('roster',{token:member.token}).members.some(m=>m.name==='勇水'));
 assert(call('roster',{token:member.token}).members.some(m=>m.name==='他の管理者'));
 assert(call('attendanceSave',{token,id:'practice-1',status:'未定'}).ok);
@@ -334,7 +334,7 @@ assert(call('save',{token,name:'rehearsals',revision:rehearsalDoc.revision,items
 const mealRequest={type:'rehearsal',id:mealPlan.id};
 function checkedSave(req){
  const report=call('planAttendanceRead',req);
- const row=report.people?.find(person=>person.id===req.memberId)||report.own;
+ const row=report.people?.find(person=>req.memberId&&person.id===req.memberId)||report.own;
  const expected=Object.fromEntries(['status','mealStatus','comment'].filter(field=>req[field]!==undefined)
   .map(field=>[field,row?.[field]??(field==='comment'?'':'未回答')]));
  return call('planAttendanceSaveChecked',{...req,expected});
@@ -345,9 +345,22 @@ assert.equal(mealCall('Read',usageViewer.token).own.status,'未回答');
 assert(mealCall('Save',usageViewer.token,{status:'欠席'}).ok);
 assert.equal(mealCall('Read',usageViewer.token).own.mealStatus,'出席');
 const privateView=mealCall('Read',usageViewer.token);
-assert(!('people' in privateView));
+function assertMemberReport(report){
+ assert(report.ok&&report.people.length);
+ assert.doesNotMatch(JSON.stringify(report),/"changes":/);
+ assert.equal(typeof report.own.comment,'string');
+ assert(report.people.every(row=>typeof row.comment==='string'));
+ for(const row of report.people)assert(Object.keys(row).every(key=>['name','status','mealStatus','comment'].includes(key)));
+}
+assertMemberReport(privateView);
+assert.equal(privateView.own.comment,'個別連絡');
+const otherView=mealCall('Read',initial.token);
+assertMemberReport(otherView);
+assert.equal(otherView.people.find(row=>row.name===usageViewer.member.name).comment,'個別連絡');
+assert.equal(otherView.own.comment,'');
+assert(privateView.people.some(row=>row.name===usageViewer.member.name&&row.status==='欠席'&&row.mealStatus==='出席'));
 assert.deepEqual(privateView.present,[]);
-assert.deepEqual(privateView.mealPresent,[]);
+assert.deepEqual(privateView.mealPresent,[usageViewer.member.name]);
 assert.equal(privateView.counts.status.欠席,1);
 assert.equal(privateView.counts.mealStatus.出席,1);
 assert(!JSON.stringify(call('attendanceRead',{token:usageViewer.token,id:mealPlan.id})).includes('個別連絡'));
@@ -357,13 +370,17 @@ const mealEditor=call('login',{name:'編集担当',pin:'3456'});
 assert(mealEditor.ok);
 const memberId=usageViewer.member.id;
 assert(mealCall('Save',mealEditor.token,{memberId,mealStatus:'未定'}).ok);
-assert(mealCall('Save',usageViewer.token,{mealStatus:'欠席',comment:''}).ok);
+assertMemberReport(mealCall('Save',usageViewer.token,{mealStatus:'欠席',comment:''}));
 assert(mealCall('Save',usageViewer.token,{mealStatus:'欠席'}).ok);
 const getMember=()=>mealCall('Read',token).people.find(row=>row.id===memberId);
 assert.equal(getMember().changes.length,2);
 assert.equal(getMember().changes[0].proxy,true);
 assert.equal(getMember().comment,'');
 const seenChanges=getMember().changes.map(change=>change.id);
+assertMemberReport(mealCall('Read',usageViewer.token));
+assert.deepEqual(mealCall('Read',mealEditor.token).people.find(row=>row.id===memberId).changes.map(change=>change.id),seenChanges);
+expectError(mealCall('Confirm',usageViewer.token,{ids:seenChanges}),/編集権限/);
+expectError(mealCall('Remind',usageViewer.token,{}),/編集権限/);
 assert(mealCall('Save',usageViewer.token,{mealStatus:'未定'}).ok);
 assert(mealCall('Confirm',mealEditor.token,{ids:seenChanges}).ok);
 assert.equal(getMember().changes.at(-1).confirmed,false);
@@ -383,7 +400,7 @@ assert.equal(getMember().status,'欠席');
 assert.equal(getMember().mealStatus,'未回答');
 assert.equal(getMember().changes.length,5);
 assert.equal(getMember().changes.at(-1).reset,true);
-console.log('PASS independent attendance, editor proxy, private comments, confirmed history, and meal reopening');
+console.log('PASS independent attendance, editor proxy, shared comments, restricted history, confirmed history, and meal reopening');
 
 const preview=mealCall('Preview',mealEditor.token,{criteria:['unanswered','mealUnanswered']});
 assert(preview.ok);
@@ -485,7 +502,7 @@ const reviewCases={
    assert(backup.ok);
    assert.deepEqual(JSON.parse(files[backup.backups[0].id]).attendance,JSON.parse(prior).attendance);
    const safe=call('planAttendanceRead',{...answerRequest,token:usageViewer.token});
-   assert(safe.ok&&!safe.writable&&!('people' in safe));
+   assert(safe.ok&&!safe.writable);assertMemberReport(safe);
    assert(call('attendanceRead',{token:usageViewer.token,id:'meal-practice'}).ok);
    assert(!JSON.stringify(call('attendanceRead',{token:usageViewer.token,id:'meal-practice'})).includes('changes'));
    sandbox.activateAttendanceCompatibility();
@@ -689,7 +706,8 @@ if(!process.env.REVIEW_CASE){
   assert(checkedSave({...planReq,mealStatus:'未定',mealGeneration:restored.mealGeneration}).ok);
   assert(checkedSave({...planReq,comment:'復元後'}).ok);
   assert(checkedSave({...planReq,mealGeneration:restored.mealGeneration,mealStatus:'出席'}).ok);
-  assert.equal(call('planAttendanceRead',planReq).own.comment,'復元後');
+  assertMemberReport(call('planAttendanceRead',planReq));
+  assert.equal(call('planAttendanceRead',{...planReq,token}).people.find(row=>row.id===memberId).comment,'復元後');
   console.log('PASS restore rejects old self/proxy drafts, preserves atomicity and accepts fresh answers');
  }finally{files[properties.DB_FILE_ID]=original;properties=savedProperties}
  try{
@@ -743,7 +761,7 @@ if(!process.env.REVIEW_CASE){
   assert.equal(files[properties.DB_FILE_ID],before);
   assert(!('status' in call('planAttendanceRead',viewer).own));
   assert(!('present' in call('planAttendanceRead',viewer)));
-  assert(!('people' in call('planAttendanceRead',viewer)));
+  assertMemberReport(call('planAttendanceRead',viewer));
   assert.deepEqual(call('planAttendanceRead',manager).people.find(row=>row.id===memberId).changes.map(row=>row.id),['old-meal']);
   assert(call('planAttendanceConfirm',{...manager,ids:['old-main','old-meal']}).ok);
   const history=JSON.parse(files[properties.DB_FILE_ID]).attendance['#event:'+notifyEvent.id][memberId].changes;
@@ -891,7 +909,7 @@ if(!process.env.REVIEW_CASE){
    assert(saveMeal(state).ok);
    const viewer=call('planAttendanceRead',req);
    assert.equal(viewer.own.status,'出席');
-   assert(!('mealStatus' in viewer.own)&&!('people' in viewer)&&!viewer.mealPresent.length);
+   assert(!('mealStatus' in viewer.own)&&viewer.people.every(row=>!('mealStatus' in row))&&!viewer.mealPresent.length);
    for(const manager of [token,mealEditor.token]){
     const detail=call('planAttendanceRead',{...req,token:manager});
     assert(detail.people.some(row=>row.id===memberId&&row.mealStatus==='出席'&&row.comment==='代理編集'));

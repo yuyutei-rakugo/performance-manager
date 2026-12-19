@@ -106,6 +106,14 @@ async function capture(browser,width,role,engine){
  const result={target:3,accepted:1,acceptedDevices:1,unregistered:['模擬会員4'],failed:['模擬会員5'],unknown:[],partial:[],skipped:0,at:'2026-12-07T00:00:00Z'};
  const button=(field,value)=>card.locator(`[data-field="${field}"][value="${value}"]`);
 
+ const checkComments=async()=>{
+  const first=card.locator('[data-breakdown=status]');
+  const second=card.locator('[data-breakdown=mealStatus]');
+  for(const section of [first,second])await section.locator('summary').click();
+  assert.equal(await first.locator('p.memo').filter({hasText:'模擬会員1：到着が遅れます。'}).count(),1);
+  assert.equal(await second.locator('p.memo').count(),0);
+  assert.equal(await card.locator('p.memo').filter({hasText:'到着が遅れます。'}).count(),1);
+ };
  const shot=async(name)=>{
   await page.evaluate(()=>document.fonts.ready);
   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),name+' overflows');
@@ -133,7 +141,9 @@ async function capture(browser,width,role,engine){
  });
  try{
   if(role==='viewer'){
-   assert(!('people' in roleReport));
+   assert(roleReport.people.length);
+   assert.doesNotMatch(JSON.stringify(roleReport),/"changes":/);
+   assert.equal(roleReport.people[0].comment,'到着が遅れます。');
    for(const [state,name] of [['none','01-no-meal'],['considering','02-considering'],['cancelled','09-cancelled']]){
     card=await harness(page,{state});
     assert.equal(await card.locator('[data-field="mealStatus"]').count(),0);
@@ -144,7 +154,7 @@ async function capture(browser,width,role,engine){
    assert.equal(await card.locator('[data-manage]').count(),0);
    assert.equal(await card.locator('[aria-pressed=true]').count(),0);
    assert.equal(await card.locator('[data-submit]').count(),0);
-   assert.equal(await card.locator('details.attendance-count').count(),0);
+   assert.equal(await card.locator('details.attendance-count').count(),2);
    assert.deepEqual(await card.locator('[data-totals]').allTextContents(),[
     '出席3人・欠席2人・未定2人・未回答2人','出席2人・欠席2人・未定3人・未回答2人'
    ]);
@@ -180,7 +190,9 @@ async function capture(browser,width,role,engine){
    await card.getByText(/保存済み /).waitFor();
 
    await shot('07-saved');
-   assert.doesNotMatch(await card.innerText(),/模擬会員/);
+   const breakdown=card.locator('[data-breakdown=status]');
+   assert(!await breakdown.evaluate(el=>el.open));
+   await checkComments();
    await shot('10-counts');
   }else{
    card=await harness(page,{});
@@ -188,7 +200,8 @@ async function capture(browser,width,role,engine){
    assert.doesNotMatch(await manage.locator(':scope > summary').textContent(),/回答変更/);
    await manage.locator(':scope > summary').click();
    assert.equal(await manage.locator('[data-totals]').count(),0);
-   assert.equal(await card.locator('[data-breakdown] p').count(),8);
+   assert.equal(await card.locator('[data-breakdown] p:not(.memo)').count(),8);
+   await checkComments();
    await shot('11-management');
    const history=manage.locator('summary').getByText('回答変更あり：9人',{exact:true});
    await history.click();
