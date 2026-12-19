@@ -1,4 +1,4 @@
-import {cloud} from './cloud.js?v=20261212-design';
+import {cloud} from './cloud.js?v=20261220-speed';
 let legacyRoster;
 export function loadLegacyRoster({force=false}={}){
  if(force)legacyRoster=null;
