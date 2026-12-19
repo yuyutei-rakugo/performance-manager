@@ -230,6 +230,7 @@ async function capture(browser,width,role,engine){
      await page.unroute(new URL(harnessPath,base).href);
      card=await harness(page,{state});
      await card.locator('[data-manage]>summary').click();
+     await card.locator('[data-manage] [data-refresh-attendance]').waitFor();
      assert.equal(await card.locator('[data-totals=mealStatus],th,td').count(),0);
      assert(await card.getByText(/過去：出席/).count()>0);
     }
