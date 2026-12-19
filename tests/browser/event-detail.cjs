@@ -58,7 +58,7 @@ const plan={id:'event-test',title:'第六回 結友亭落語会',date:'2026-12-2
     }
    });
    const dialog=page.locator('#event-dialog');
-   const go=async()=>{if(page.url()!=='about:blank')await page.evaluate(()=>sessionStorage.removeItem('yuitei.session.views.v1'));await page.goto(new URL('?detail=event-test',base).href);await dialog.locator('#event-heading').waitFor()};
+   const go=async()=>{if(page.url()!=='about:blank')await page.evaluate(()=>localStorage.removeItem('yuitei.session.views.v1'));await page.goto(new URL('?detail=event-test',base).href);await dialog.locator('#event-heading').waitFor()};
    const shot=async name=>{
     await page.evaluate(()=>document.fonts.ready);
     assert(await dialog.evaluate(el=>el.scrollWidth<=el.clientWidth+1));

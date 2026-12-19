@@ -79,10 +79,12 @@ function attendanceReport_(db,actor,plan){
   answer,people.filter(row=>!row.former&&row[field]===answer).length
  ]));
  const own=attendanceMemberRow_(rows,actor);
- return {checkedAttendanceSave:1,own:{...(rehearsal?{status:attendanceValue_(own,'status')}:{}),...(manage||plan.meal.state==='planned'?{mealStatus:own?.mealStatus||'未回答'}:{}),comment:own?.comment||''},
-  ...(rehearsal?{present:manage?people.filter(row=>!row.former&&row.status==='出席').map(row=>row.name):[]}:{}),
-  mealPresent:!manage||plan.meal.state!=='planned'?[]:people.filter(row=>row.mealStatus==='出席').map(row=>row.name),
-  ...(manage?{people,mealHistory:hasMealResponses_(rows)}:{counts:{
+ return {checkedAttendanceSave:1,own:{...(rehearsal?{status:attendanceValue_(own,'status')}:{}),...(manage||plan.meal.state==='planned'?{mealStatus:own?.mealStatus||'未回答'}:{}),...(manage?{comment:own?.comment||''}:{})},
+  ...(rehearsal?{present:people.filter(row=>!row.former&&row.status==='出席').map(row=>row.name)}:{}),
+  mealPresent:plan.meal.state!=='planned'?[]:people.filter(row=>row.mealStatus==='出席').map(row=>row.name),
+  ...(manage?{people,mealHistory:hasMealResponses_(rows)}:{
+   people:people.map(({name,status,mealStatus})=>({name,...(rehearsal?{status}:{}),...(plan.meal.state==='planned'?{mealStatus}:{})})),
+   counts:{
    ...(rehearsal?{status:totals('status')}:{}),
    ...(plan.meal.state==='planned'?{mealStatus:totals('mealStatus')}:{})
   }}), meal:plan.meal, mealGeneration:plan.item.mealGeneration||0, archived:!!plan.item.archivedAt, writable:!attendancePaused_()&&attendanceEligible_(plan.item)};

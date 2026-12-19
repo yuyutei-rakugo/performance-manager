@@ -1,7 +1,26 @@
-// Always use the network: never cache member records or serve an old application shell.
+const prefix='notebook-static-'+self.registration.scope+'-';
+const staticCache=prefix+'20261220-pr3';
 self.addEventListener('install',()=>self.skipWaiting());
-self.addEventListener('activate',event=>event.waitUntil(self.clients.claim()));
+self.addEventListener('activate',event=>event.waitUntil((async()=>{
+ if(typeof caches!=='undefined')for(const key of await caches.keys().catch(()=>[]))if(key.startsWith(prefix)&&key!==staticCache)await caches.delete(key);
+ await self.clients.claim();
+})()));
+async function staticAsset(request){
+ const hit=await caches.match(request,{cacheName:staticCache}).catch(()=>null);
+ if(hit)return hit;
+ const response=await fetch(request);
+ if(response.ok&&!response.redirected&&/javascript|text\/css/i.test(response.headers.get('content-type'))){
+  try{await (await caches.open(staticCache)).put(request,response.clone())}catch{}
+ }
+ return response;
+}
 self.addEventListener('fetch',event=>{
+ const request=event.request,url=new URL(request.url);
+ if(request.method==='GET'&&request.mode!=='navigate'&&request.url.startsWith(self.registration.scope)&&
+    /\.(js|css)$/.test(url.pathname)&&/^\?v=[\w.-]+$/.test(url.search)){
+  event.respondWith(staticAsset(request));
+  return;
+ }
  if(event.request.mode!=='navigate'||new URL(event.request.url).origin!==self.location.origin)return;
  event.respondWith(fetch(event.request,{cache:'no-store'}).catch(()=>new Response('<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>結友亭</title><body style="font-family:system-ui;padding:24px;color:#071d42"><h1>インターネットに接続してください</h1><p>接続後にもう一度開いてください。保存済みの記録は消去していません。</p><button onclick="location.reload()">再読み込み</button></body></html>',{status:503,headers:{'Content-Type':'text/html; charset=utf-8'}})));
 });

@@ -90,12 +90,13 @@ async function main(){
    const manifestLink=await page.locator('link[rel=manifest]').getAttribute('href');
    const manifest=await (await context.request.get(new URL(manifestLink,origin).href)).json();
    assert.deepEqual(manifest,baselineManifest);
-   assert.deepEqual(await page.evaluate(()=>caches.keys()),[]);
+   const urls=await page.evaluate(async()=>Promise.all((await caches.keys()).map(async key=>(await (await caches.open(key)).keys()).map(r=>r.url))));
+   for(const url of urls.flat())assert.match(url,/\.(js|css)\?v=[\w.-]+$/);
    assert.equal(await page.evaluate(()=>localStorage.getItem('yuitei.session')),token);
   }
   assert.equal(loginCount,1);
   assert(answerReads>=3);
-  console.log('PASS same-origin old → candidate → old app and worker, one login, stored answer, stable manifest and empty Cache Storage (simulated GAS)');
+  console.log('PASS same-origin old → candidate → old app and worker, one login, stored answer, stable manifest and versioned static assets only (simulated GAS)');
  }finally{
   await browser?.close();
   await new Promise(resolve=>server.close(resolve));

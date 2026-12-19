@@ -133,7 +133,9 @@ async function capture(browser,width,role,engine){
  });
  try{
   if(role==='viewer'){
-   assert(!('people' in roleReport));
+   assert(roleReport.people.length);
+   assert.doesNotMatch(JSON.stringify(roleReport),/"(?:comment|changes)":/);
+   delete own.comment;
    for(const [state,name] of [['none','01-no-meal'],['considering','02-considering'],['cancelled','09-cancelled']]){
     card=await harness(page,{state});
     assert.equal(await card.locator('[data-field="mealStatus"]').count(),0);
@@ -144,7 +146,7 @@ async function capture(browser,width,role,engine){
    assert.equal(await card.locator('[data-manage]').count(),0);
    assert.equal(await card.locator('[aria-pressed=true]').count(),0);
    assert.equal(await card.locator('[data-submit]').count(),0);
-   assert.equal(await card.locator('details.attendance-count').count(),0);
+   assert.equal(await card.locator('details.attendance-count').count(),2);
    assert.deepEqual(await card.locator('[data-totals]').allTextContents(),[
     '出席3人・欠席2人・未定2人・未回答2人','出席2人・欠席2人・未定3人・未回答2人'
    ]);
@@ -175,12 +177,14 @@ async function capture(browser,width,role,engine){
    await button('mealStatus','出席').click();
    await card.getByText('自分の回答：欠席',{exact:true}).waitFor();
    await shot('05-absent-meal-present');
-   await card.locator('textarea').fill('少し遅れて到着予定です。');
-   await card.locator('textarea').blur();
+   assert.equal(await card.locator('textarea').count(),0);
    await card.getByText(/保存済み /).waitFor();
 
    await shot('07-saved');
-   assert.doesNotMatch(await card.innerText(),/模擬会員/);
+   const breakdown=card.locator('[data-breakdown=status]');
+   assert(!await breakdown.evaluate(el=>el.open));
+   await breakdown.locator('summary').click();
+   assert.match(await breakdown.innerText(),/模擬会員/);
    await shot('10-counts');
   }else{
    card=await harness(page,{});

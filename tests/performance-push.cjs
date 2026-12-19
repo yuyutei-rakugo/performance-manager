@@ -129,6 +129,26 @@ vm.runInContext(read('sw.js'),worker);
   respondWith:waitUntil});
  assert.equal(await (await done).text(),'new shell');
  assert.equal(navigationCache,'no-store');
+ const scope=worker.self.registration.scope,deleted=[],assets=new Map();
+ let hits=0;
+ worker.caches={
+  keys:async()=>['unrelated','notebook-static-'+scope+'-old'],
+  delete:async key=>deleted.push(key),
+  match:async req=>assets.get(req.url)?.clone(),
+  open:async()=>({put:async(req,res)=>assets.set(req.url,res)})
+ };
+ worker.fetch=async()=>new Response(String(++hits),{headers:{'content-type':'text/javascript'}});
+ listeners.activate({waitUntil});
+ await done;
+ assert.deepEqual(deleted,['notebook-static-'+scope+'-old']);
+ for(const file of ['app.js','cloud-config.json?v=1','index.html?v=2','app.js?v=1&x=2','https://other.example/a.js?v=2']){
+  listeners.fetch({request:{method:'GET',url:new URL(file,scope).href},respondWith:()=>assert.fail(file)});
+ }
+ for(const version of [1,1,2]){
+  listeners.fetch({request:{method:'GET',url:scope+'app.js?v='+version},respondWith:waitUntil});
+  assert.equal(await (await done).text(),String(version));
+ }
+ assert.equal(hits,2);
  console.log('PASS worker update claims clients and requests a fresh navigation shell');
  listeners.push({data:{json:()=>claim.payload},waitUntil});
  await done;
