@@ -240,7 +240,7 @@ class NotebookAttendance extends HTMLElement {
    <p class="attendance-feedback" role="status"></p>
    ${pastMeal?'':counts}
    ${!report.people&&!report.counts?'<span class="attendance-private">出席人数のみ表示しています。</span>':''}
-   ${report.people?'<details data-manage><summary>管理用出欠一覧</summary><div></div></details>':''}</section>`;
+   ${report.people?'<details data-manage><summary>管理操作</summary><div></div></details>':''}</section>`;
   const comment=this.querySelector('textarea');
   if(comment)comment.value=draft.comment??report.own.comment;
   if(comment){

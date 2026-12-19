@@ -11,15 +11,16 @@ const member={id:'viewer',name:'模擬会員',status:'未回答',mealStatus:'出
 const other={id:'editor',name:'模擬編集者',status:'未回答',mealStatus:'未回答',comment:'',changes:[]};
 
 async function captureSummary(browser){
- for(const version of ['before','after']){
+ for(const version of ['before','review-before','after']){
   const page=await browser.newPage({viewport:{width:390,height:844},serviceWorkers:'block'});
   await page.clock.setFixedTime(new Date('2026-12-19T03:00:00Z'));
-  if(version==='before'){
-   // Serve the PR baseline locally, with the same mocked attendance as the new UI.
+  if(version!=='after'){
+   // Keep the original main comparison and the pre-review version of PR #99.
+   const revision=version==='before'?'469e4ed36a3be088c172fe93ac5736db196f6a44':'451dd8b9922f4394108ea636bdb9875308489c5c';
    const {execFileSync}=require('node:child_process');
    await page.route(/\/(app|rehearsals|member-home|meal-attendance|rakugo-theme)\.(js|css)\?/,route=>{
      const file=new URL(route.request().url()).pathname.split('/').pop();
-     return route.fulfill({contentType:file.endsWith('.css')?'text/css':'text/javascript',body:execFileSync('git',['show','469e4ed36a3be088c172fe93ac5736db196f6a44:'+file])});
+     return route.fulfill({contentType:file.endsWith('.css')?'text/css':'text/javascript',body:execFileSync('git',['show',revision+':'+file])});
     });
   }
   const endpoint='https://script.google.com/macros/s/demo/exec';
@@ -49,6 +50,29 @@ async function captureSummary(browser){
    await page.waitForTimeout(350);
    await page.screenshot({path:'test-artifacts/summary-first/'+version+name+'.png'});
   }
+  async function checkSummary(row,name){
+   if(version==='before')return;
+   for(const [width,zoom] of [[390,100],[320,100],[390,200],[320,200]]){
+    await page.setViewportSize({width,height:844});
+    await page.evaluate(zoom=>document.documentElement.style.fontSize=zoom===100?'':'200%',zoom);
+    await row.evaluate(el=>el.scrollIntoView({block:'center'}));
+    const metrics=await row.evaluate(el=>{
+     const size=node=>parseFloat(getComputedStyle(node).fontSize);
+     const rect=el.getBoundingClientRect();
+     return {height:rect.height,root:size(document.documentElement),counts:size(el.querySelector('[data-totals]')),
+      action:size(el.querySelector('strong')),fits:rect.left>=0&&rect.right<=innerWidth&&el.scrollWidth<=el.clientWidth+1};
+    });
+    console.log(version,name,width,zoom,metrics);
+    if(version==='after'){
+     assert(metrics.height>=44);
+     assert(metrics.counts>=metrics.root*.95&&metrics.action>=metrics.root*.95);
+     assert(metrics.fits);
+    }
+    if(width===320||zoom===200)await shot('-'+name+'-'+width+'-'+zoom,row);
+   }
+   await page.evaluate(()=>document.documentElement.style.fontSize='');
+   await page.setViewportSize({width:390,height:844});
+  }
   for(const rehearsal of [false,true]){
    const n=rehearsal?4:1;
    await page.goto(new URL(rehearsal?'rehearsals.html':'',base).href);
@@ -56,6 +80,7 @@ async function captureSummary(browser){
    const card=page.locator(rehearsal?'.member-home':'.featured-performance').first();
    await card.locator('[data-totals]').first().waitFor();
    await shot(n,card);
+   if(!rehearsal)await checkSummary(card.locator('details.attendance-count summary').first(),'event-card');
    if(rehearsal){
     await shot(5,page.locator('.rehearsal-card').first());
     await page.evaluate(()=>scrollTo(0,document.body.scrollHeight));await page.waitForTimeout(600);console.log(version,reads);
@@ -67,13 +92,14 @@ async function captureSummary(browser){
    await shot(rehearsal?6:2);
    const detail=dialog.locator('details.attendance-count summary').first();
    if(version==='after'||await detail.count()){
-    if(version==='after')assert(await detail.evaluate(row=>Math.abs(row.querySelector('[data-totals]').getBoundingClientRect().y-row.querySelector('strong').getBoundingClientRect().y)<8));
+    if(rehearsal)await checkSummary(detail,'rehearsal-detail');
     await detail.click();await shot(rehearsal?9:8,detail);await detail.click();
    }
    const mode=dialog.locator('[data-management-mode]');
    if(await mode.getAttribute('aria-pressed')!=='true')await mode.click();
    if(version==='after')assert.equal(await dialog.locator('[data-field]:visible').count(),0);
    const manage=dialog.locator('[data-manage]>summary');
+   if(version==='after')assert.equal(await manage.innerText(),'管理操作');
    await manage.click();await dialog.locator('[data-refresh-attendance]').waitFor();
    await shot(rehearsal?7:3,manage);
   }

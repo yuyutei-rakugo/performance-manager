@@ -261,7 +261,8 @@ notebook-attendance .attendance-group legend{font-size:1.15rem;line-height:1.4;b
 notebook-attendance .attendance-group:has([data-field="mealStatus"]) legend{background:#f7ead6;color:#79501e}
 notebook-attendance .quick-attendance [data-current]{margin:0 0 3px;line-height:1.35}
 body:has(nav [data-management-mode][aria-pressed=true]) .quick-attendance:has(> [data-manage]) > :is(.attendance-group,label:has(textarea)){display:none}
-notebook-attendance .attendance-count summary{margin-inline:-5px;font-size:.76rem;letter-spacing:-.045em;display:flex;align-items:center;justify-content:space-between;gap:4px;flex-wrap:wrap;background:#eef4fa;color:#193c60;padding:4px;border-radius:6px}
+notebook-attendance .attendance-count summary{min-height:44px;font-size:1rem;display:flex;align-items:center;justify-content:space-between;gap:4px;flex-wrap:wrap;background:#eef4fa;color:#193c60;padding:4px;border-radius:6px}
+notebook-attendance div.attendance-count{font-size:1rem}
 notebook-attendance .attendance-count summary::-webkit-details-marker{display:none}
 notebook-attendance .attendance-count[open] summary strong span:first-child,
 notebook-attendance .attendance-count:not([open]) summary strong span:last-child{display:none}
