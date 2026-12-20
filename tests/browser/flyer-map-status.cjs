@@ -1,13 +1,35 @@
 const assert=require('node:assert/strict');
 const {chromium}=require('playwright');
 (async()=>{
+ require('node:fs').mkdirSync('test-artifacts',{recursive:true});
  const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH});
  try{
   for(const [role,archived] of [['admin',false],['editor',false],['viewer',false],['admin',true]]){
    const page=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true,serviceWorkers:'block'});
    page.setDefaultTimeout(5000);
-   const row={id:'one',name:'中央公民館',region:'銚子市',category:'公共施設',memo:'受付でお渡し',location:{lat:35.734,lng:140.827},status:'未依頼',revision:1};
+   const row={id:'one',name:'セブンイレブン銚子中央町店',region:'銚子市',category:'公共施設',memo:'受付でお渡し',location:{lat:35.734,lng:140.827},status:'未依頼',revision:1};
    const writes=[];
+   async function checkRow(selector,kind){
+    const items=page.locator(selector);
+    await items.first().waitFor();
+    for(const width of [320,390]){
+     await page.setViewportSize({width,height:844});
+     await items.first().evaluate(el=>el.scrollIntoView({block:'center'}));
+     const boxes=await items.evaluateAll(nodes=>nodes.map(el=>{
+      const {x,y,width,height}=el.getBoundingClientRect();
+      return {x,y,width,height,overflow:el.scrollWidth-el.clientWidth};
+     }));
+     assert.equal(boxes.length,4);
+     assert(boxes.every((b,i)=>b.height===48&&b.y===boxes[0].y&&Math.abs(b.width-boxes[0].width)<1&&b.overflow<=0&&
+      (!i||Math.abs(b.x-boxes[i-1].x-boxes[i-1].width-4)<1)),kind+JSON.stringify(boxes));
+     if(kind.endsWith('map')){
+      const legend=await page.locator('.flyer-map-legend .flyer-status').evaluateAll(nodes=>nodes.map(el=>el.getBoundingClientRect().toJSON()));
+      assert.equal(legend.length,4);
+      assert(legend.every((b,i)=>b.y===legend[0].y&&b.height===24&&(!i||Math.abs(b.x-legend[i-1].right-6)<1)));
+     }
+     await page.screenshot({path:'test-artifacts/'+kind+'-'+width+'.png'});
+    }
+   }
    await page.route('**/*',async route=>{
     const url=new URL(route.request().url());
     if(url.hostname!=='127.0.0.1')return route.abort();
@@ -31,37 +53,103 @@ const {chromium}=require('playwright');
    });
    await page.goto('http://127.0.0.1:8151/');
    await page.evaluate(async()=> (await import('/flyer-venues.js')).openFlyerVenues({id:'event',title:'落語会'}));
+   await page.locator('[data-focus-pin]').waitFor({state:'attached'});
+   assert(await page.locator('[data-region]').isVisible());
+   if(role==='admin'&&!archived){
+    const filters=page.locator('.flyer-chips button');
+    assert.deepEqual(await filters.allTextContents(),['すべて','未依頼','依頼済み','掲示済み','見送り']);
+    for(const width of [320,390]){
+     await page.setViewportSize({width,height:844});
+     for(const button of await filters.all()){
+      await button.tap();
+      const boxes=await filters.evaluateAll(nodes=>nodes.map(el=>{
+       const range=document.createRange();
+       range.selectNodeContents(el);
+       const text=range.getBoundingClientRect(),box=el.getBoundingClientRect();
+       return {x:box.x,y:box.y,right:box.right,width:box.width,height:box.height,
+        fits:text.left>=box.left&&text.right<=box.right&&el.scrollWidth<=el.clientWidth};
+      }));
+      assert(boxes.every((box,i)=>box.fits&&box.height===48&&box.y===boxes[0].y&&
+       Math.abs(box.width-boxes[0].width)<1&&box.x>=0&&box.right<=width&&
+       (!i||box.x>boxes[i-1].right)),JSON.stringify(boxes));
+     }
+     await filters.first().tap();
+     await page.locator('.flyer-dialog').evaluate(el=>el.scrollTop=0);
+     await page.screenshot({path:'test-artifacts/filters-'+width+'.png'});
+    }
+   }
+   for(const label of ['要約','明細']){
+    const summary=page.locator('[data-results] summary',{hasText:label});
+    await summary.tap();
+    assert(await summary.evaluate(el=>!el.parentElement.open));
+    await summary.tap();
+   }
+   await page.locator('.flyer-chips button',{hasText:'掲示済み'}).tap();
+   assert.equal(await page.locator('.flyer-item').count(),0);
+   await page.locator('.flyer-chips button',{hasText:'すべて'}).tap();
+   await page.locator('.flyer-dialog').evaluate(el=>el.scrollTop=0);
+   await page.screenshot({path:'test-artifacts/list-390.png'});
+   await page.locator('.flyer-item').evaluate(el=>el.scrollIntoView({block:'center'}));
+   const listButtons='.flyer-item [data-quick-status]';
+   if(role==='viewer'||archived)assert.equal(await page.locator(listButtons).count(),0);
+   else if(role==='admin')await checkRow(listButtons,'normal-list');
    await page.locator('[data-focus-pin]').evaluate(el=>el.click());
    const card=page.locator('[data-pin-details]');
    await card.waitFor();
-   assert.equal(await card.locator('textarea,button:text("詳細を編集")').count(),0);
+   assert.equal(await card.locator('button:text("詳細を編集")').count(),0);
    assert(!await page.locator('[data-add]').isVisible());
    if(role==='viewer'||archived){
-    assert.equal(await card.locator('button').count(),0);
+    assert.equal(await card.locator('button,textarea').count(),0);
+    await card.getByText(row.memo).waitFor();
+    await page.screenshot({path:'test-artifacts/'+(archived?'archived':'viewer')+'-390.png'});
    }else{
     const buttons=card.locator('[data-quick-status]');
     assert.deepEqual(await buttons.allTextContents(),['未依頼','依頼済み','掲示済み','見送り']);
     assert(await buttons.evaluateAll(items=>items.every(el=>el.scrollWidth<=el.clientWidth)));
     for(const status of ['依頼済み','掲示済み','今回は見送り','未依頼']){
      const label=status.replace('今回は','');
+     if(status==='未依頼')await card.locator('textarea').fill('下書き');
      await card.getByRole('button',{name:label,exact:true}).tap();
      await card.getByRole('button',{name:label,pressed:true}).waitFor();
      assert.equal(writes.at(-1).action,'flyerSave');
      assert.deepEqual(writes.at(-1).data,{eventId:'event',id:'one',revision:writes.length,sharedFacility:false,entry:{name:row.name,region:row.region,category:row.category,memo:'受付でお渡し',status}});
+     if(status==='依頼済み'&&role==='admin')await checkRow('[data-pin-details] [data-quick-status]','normal-map');
      if(status==='掲示済み'){
       await card.evaluate(el=>el.scrollIntoView({block:'center'}));
       await page.screenshot({path:'test-artifacts/flyer-'+role+'-390.png'});
       assert(await card.evaluate(el=>el.scrollWidth<=el.clientWidth));
      }
     }
-    await buttons.nth(1).tap();
+    const memo=card.locator('textarea');
+    assert.equal(await memo.inputValue(),'下書き');
+    await memo.fill('次回は午後に訪問');
+    await card.locator('[data-save-memo]').tap();
     await card.getByText(/競合/).waitFor();
     assert.equal(await buttons.first().getAttribute('aria-pressed'),'true');
+    assert.equal(await memo.inputValue(),'次回は午後に訪問');
+    await card.locator('[data-save-memo]').tap();
+    await card.getByText('保存しました。',{exact:true}).waitFor();
+    assert.equal(row.memo,'次回は午後に訪問');
+    assert.equal(row.status,'未依頼');
+    await page.locator('[data-open-map]').tap();
+    await page.locator('.flyer-visible-memo',{hasText:row.memo}).waitFor();
+    await page.locator(listButtons).nth(1).tap();
+    await page.locator('.flyer-item [data-quick-status][aria-pressed=true]',{hasText:'依頼済み'}).waitFor();
+    assert.equal(row.memo,'次回は午後に訪問');
+    assert.equal(row.status,'依頼済み');
+    await page.locator('[data-focus-pin]').evaluate(el=>el.click());
     await page.evaluate(()=>{document.body.classList.remove('standard-view');window.dispatchEvent(new Event('notebook-mode'))});
     await card.getByText('詳細を編集').waitFor();
     await card.locator('textarea').waitFor();
+    if(role==='admin'){
+     await checkRow('[data-pin-details] [data-quick-status]','manage-map');
+     await page.locator('[data-open-map]').tap();
+     await checkRow(listButtons,'manage-list');
+     await page.locator('[data-edit-flyer]').evaluate(el=>el.click());
+     await checkRow('.flyer-editor .flyer-choice','manage-form');
+    }
    }
-   assert.equal(writes.length,role==='viewer'||archived?0:5);
+   assert.equal(writes.length,role==='viewer'||archived?0:7);
    console.log('PASS',role,{archived});
    await page.close();
   }

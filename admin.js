@@ -1,7 +1,7 @@
 import {escapeHtml as esc,errorMessage} from './ui-text.js?v=20261208-final-review';
 import {previewFlyerMigration} from './flyer-migration.js?v=20261208-final-review';
-import {cloud,startCloud,mountAccount} from './cloud.js?v=20261221-flyer-cache';
-import {toRecord,readRecords} from './record-transfer.js?v=20261221-flyer-cache';
+import {cloud,startCloud,mountAccount} from './cloud.js?v=20261221-flyer-stage1b';
+import {toRecord,readRecords} from './record-transfer.js?v=20261221-flyer-stage1b';
 let backupExpected='',backupOwner='',backupBusy=false;
 const $=id=>document.getElementById(id),status=$('admin-status');let docs={},past=[],members=[],accountGeneration=0,archiveBusy=false;
 const today=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Tokyo'}).format(new Date());

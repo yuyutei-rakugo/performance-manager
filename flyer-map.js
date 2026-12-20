@@ -63,7 +63,7 @@ export async function mountFlyerMap(host,actions){
  const view=map(canvas,{preferCanvas:true,scrollWheelZoom:false,maxZoom:21}).setView([35.85,140.72],11);
  const background=tileLayer('https://cyberjapandata.gsi.go.jp/xyz/pale/{z}/{x}/{y}.png',{
   attribution:'<a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank" rel="noopener noreferrer">地理院タイル</a> | © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors</a>',updateWhenIdle:true,keepBuffer:0,updateWhenZooming:false,maxNativeZoom:17,maxZoom:21,referrerPolicy:'no-referrer'
- }).addTo(view);
+ });
  const warning=host.querySelector('[data-tile-warning]');
  background.on('loading',()=>{warning.hidden=true});
  background.on('tileerror',()=>{warning.hidden=false});
@@ -151,7 +151,8 @@ export async function mountFlyerMap(host,actions){
   const title=document.createElement('strong');title.textContent=row.name;
   const status=document.createElement('span');status.className='flyer-badge';status.textContent=row.status;
   const memo=document.createElement('p');memo.className='memo';memo.textContent=row.memo||'';
-  content.append(title,' ',status,memo);
+  content.append(title,' ',status);
+  if(readOnly&&!mapStatus&&row.memo)content.append(memo);
   if(approximate){
    const notice=document.createElement('p');notice.textContent='概略位置（住所に基づく目安）';content.append(notice);
   }
@@ -165,7 +166,7 @@ export async function mountFlyerMap(host,actions){
    button.disabled=busy;button.onclick=event=>{event.stopPropagation();actions.edit(row.id)};
    content.append(actions.quick(row,{withMemo:true}),button);
   }
-  if(mapStatus)content.append(actions.quick(row,{mapStatus:true}));
+  if(mapStatus)content.append(actions.quick(row,{mapStatus:true,withMemo:true}));
   if(result&&readOnly&&!mapStatus){
    const feedback=document.createElement('p');feedback.setAttribute('role','status');feedback.textContent=result.text;
    content.append(feedback);
@@ -233,6 +234,7 @@ export async function mountFlyerMap(host,actions){
    if(selected&&!pins.has(selected))show(null);
    const idsKey=JSON.stringify([...ids]);
    if(!userPosition&&idsKey!==previousIds&&located.length)view.fitBounds(latLngBounds(located.map(position)),{padding:[28,28],maxZoom:15,animate:false});
+   if(!view.hasLayer(background))background.addTo(view);
    previousIds=idsKey;drawVisible();
    const approximateCount=located.filter(row=>!flyerLocation(row)).length;
    approximateLabel.hidden=!approximateCount;

@@ -40,7 +40,7 @@ export const cloud={
   catch(error){if(/この操作は利用できません/.test(error.message))throw Error('予約書類には共通保存の更新が必要です。');throw error}
  },
  async flyer(action,data){
-  // Only existing map rows may use the status shortcut outside editing mode.
+  // Only existing flyer rows may use the status shortcut outside editing mode.
   if(action==='flyerMapStatus'){
    const {eventId,row,status,sharedFacility}=data;
    if(!can('edit')||!row?.id||!Number.isInteger(row.revision)||!['未依頼','依頼済み','掲示済み','今回は見送り'].includes(status))throw Error('状況を変更できません。');
