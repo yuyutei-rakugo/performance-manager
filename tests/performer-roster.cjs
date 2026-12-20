@@ -57,17 +57,21 @@ for(const type of ['event','rehearsal']){
    id:'test',title:'試験',date:'2020-01-02',time:'14:00',venue:'会場',
    performers:entries,practices:entries
   },names,{[names[1]]:'出席'});
+  assert.equal(record.note,'会場：会場\n開始：14:00');
   entries.forEach((entry,i)=>{
    assert.match(record.pieces[entry.stageName],new RegExp('演目'+i));
-   if(type==='event')assert.match(record.note,new RegExp((i+1)+'\\. '+entry.stageName+'｜'+entry.piece));
   });
   assert.equal(record.sourceData[type==='event'?'performers':'practices'].length,kinds.length);
   if(type==='rehearsal'){
    assert.equal(record.pieces[names[1]],'○');
-   assert.equal(record.note,'会場：会場\n開始：14:00');
    assert.equal(record.attendance[names[1]],'出席');
    assert.equal(record.sourceData.practices[0].durationSeconds,305);
   }
  }
 }
+const breaks=[{type:'break',stageName:'仲入り',piece:'休憩',minutes:10},{stageName:' 仲入り ',piece:'休憩',minutes:5}];
+const event=window.toRecord('event',{id:'e',venue:'ホール',time:'13:30',memo:'仲入りで換気',performers:breaks});
+assert.deepEqual(Object.keys(event.pieces),[]);
+assert.equal(event.note,'会場：ホール\n開始：13:30\n仲入りで換気');
+assert.deepEqual(event.sourceData.performers,breaks);
 console.log('PASS explicit member/guest input, roster state and retry, late updates preserve guest input, stored names, mixed and repeated performers, ordered transfers');

@@ -6,7 +6,7 @@ import {performerPicker,updatePerformerPickers,readPerformer,showPerformerRoster
 import {mountMemberHome} from './member-home.js?v=20261220-pr3-comments2';
 import {readCategories,saveCategories,validCategories} from './categories.js?v=20261212-design';
 import {mountScheduleImport} from './schedule-import.js?v=20261208-final-review';
-import {loadLegacyRoster,scheduleChange,scheduleChangeBadge,duplicateSchedule,copyScheduleInvite,toRecord,rehearsalTitle,readRecords,importRecords,mergedRecords} from './record-transfer.js?v=20261220-pr3';
+import {loadLegacyRoster,scheduleChange,scheduleChangeBadge,duplicateSchedule,copyScheduleInvite,toRecord,rehearsalTitle,readRecords,importRecords,mergedRecords} from './record-transfer.js?v=20261221-records';
 import {cloud,startCloud,mountAccount} from './cloud.js?v=20261220-pr3';
 import {statuses,rehearsalNames,validRehearsal,validAttendance,attendanceSummary,japanDate,rehearsalBadge,rehearsalDateTime} from './rehearsal-model.js?v=20261208-final-review';
 const $=id=>document.getElementById(id),esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));

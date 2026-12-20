@@ -459,7 +459,11 @@ async function main(){
     const longRecordPiece='とても長い演目'.repeat(20);
     docs.history.items.push({id:'custom-event',date:'2026-11-21',kind:'交流寄席',occasion:'独自の公演',pieces:{'試験会員':longRecordPiece+'（3分5秒）／猫と金魚（0分）'},note:'会場：試験会場'});
     const exportProbe={id:'csv-text',date:'2026-11-22',kind:'交流寄席',occasion:'=1+1',pieces:{'試験会員':'＋1'},note:' @試験 "引用"\n次行'};
-    docs.history.items.push(exportProbe);
+    const memo='仲入りに換気（10分）\n1. 受付｜案内係';
+    const oldEvent={id:'transferred:event:old',date:'2026-11-19',kind:'交流寄席',occasion:'秋の落語会',
+      pieces:{'試験会員':'寿限無（15分）','仲入り':'10分00秒'},attendance:{' 仲入り ':'出席'},
+      sourceData:{memo},note:'会場：市民会館\n開始：13:30\n'+memo+'\n1. 試験会員｜寿限無｜15分｜終了予定 13:45\n2. 仲入り｜休憩｜10分00秒｜終了予定 13:55'};
+    docs.history.items.push(exportProbe,oldEvent);
     docs.history.revision++;
     await page.goto(new URL('history.html',base).href);
     await page.locator('[data-record-id=custom-event]').getByText('独自の公演').waitFor();
@@ -467,6 +471,28 @@ async function main(){
     assert.equal(await page.locator('#year-records').count(),0);
     assert.equal(await page.locator('#body tr').filter({hasText:'第6回 予定'}).count(),0);
     await page.locator('.record-filters summary').click();
+    await page.locator('#query').fill('秋の落語会');
+    const oldRow=page.locator('[data-record-id="transferred:event:old"]');
+    const cleanNote='会場：市民会館\n開始：13:30\n'+memo;
+    assert.equal(await oldRow.locator('td').last().textContent(),cleanNote);
+    assert.equal(await page.locator('#head th,#person option').filter({hasText:/仲入り/}).count(),0);
+    const eventCsv=await downloadRecords();
+    assert(!/終了予定|"仲入り"|10分00秒/.test(eventCsv));
+    assert(eventCsv.includes(cleanNote));
+    await page.evaluate(()=>window.dispatchEvent(new Event('beforeprint')));
+    assert.equal(await oldRow.locator('td').last().textContent(),cleanNote);
+    await page.evaluate(()=>window.dispatchEvent(new Event('afterprint')));
+    await page.setViewportSize({width:390,height:844});
+    await mkdir('test-artifacts',{recursive:true});
+    await page.locator('#person').selectOption('試験会員');
+    await page.locator('.record-filters summary').click();
+    await page.evaluate(()=>window.scrollTo(0,document.body.scrollHeight));
+    for(const [name,left] of [['performers',0],['notes',128]]){
+      await page.locator('.scroll').evaluate((el,x)=>el.scrollLeft=x,left);
+      await page.screenshot({path:'test-artifacts/records-'+name+'-390.png',scale:'css'});
+    }
+    await page.locator('.record-filters summary').click();
+    await page.locator('#person').selectOption('');
     await page.locator('#query').fill('試験会場');
     assert.equal(await page.locator('#body [data-record-id]').count(),1);
     await page.locator('#kind').selectOption('交流寄席');
@@ -489,7 +515,7 @@ async function main(){
     const legacy=page.locator('[data-record-id=legacy-rehearsal]');
     const legacyNotes=legacy.locator('td').last();
     await legacyNotes.getByText(/手入力の連絡事項/).waitFor();
-    assert.equal(await legacyNotes.textContent(),'会場：旧会場\n手入力の連絡事項\n別の会員｜注記だけに残っているネタ');
+    assert.equal(await legacyNotes.textContent(),'会場：旧会場\n手入力の連絡事項');
     const expectedMemberCells={'試験会員':'時そば3分05秒','別の会員':'','旧記録の会員':'○','出席のみの会員':'○','未定の会員':'','未回答の会員':''};
     async function assertMemberCells(){
       const names=await page.locator('#head tr').last().locator('th').allTextContents();
@@ -520,7 +546,7 @@ async function main(){
     await page.locator('#query').fill('旧形式の稽古');
     assert(csv.includes('"時そば（3分05秒）"'));
     assert(!/"(?:出席|欠席|未定|未登録|未回答)"/.test(csv));
-    assert(csv.includes('"会場：旧会場\n手入力の連絡事項\n別の会員｜注記だけに残っているネタ"'));
+    assert(csv.includes('"会場：旧会場\n手入力の連絡事項"'));
     assert(!csv.includes('試験会員：出席'));
     assert(!csv.includes('別の会員：欠席'));
     assert(!csv.includes('1. 試験会員'));
@@ -538,7 +564,7 @@ async function main(){
     await assertMemberCells();
     assert(await page.locator('#body .duration-value').getByText('3分05秒',{exact:true}).first().isVisible());
     assert((await page.pdf({format:'A4'})).length>1000);
-    assert.equal(await legacyNotes.textContent(),'会場：旧会場\n手入力の連絡事項\n別の会員｜注記だけに残っているネタ');
+    assert.equal(await legacyNotes.textContent(),'会場：旧会場\n手入力の連絡事項');
     await page.emulateMedia({media:'screen'});
     await page.locator('[data-record-type=all]').click();
     assert.equal(await page.locator('[data-record-id="transferred:rehearsal:today-archive"]').count(),1);
@@ -553,6 +579,11 @@ async function main(){
     await editorPage.locator('body > nav [data-management-mode]').click();
 
     await editorPage.locator('[data-record-edit=history-old]').waitFor();
+
+    await editorPage.locator('[data-record-edit="transferred:event:old"]').click();
+    assert.equal(await editorPage.locator('.record-dialog [name=note]').inputValue(),cleanNote);
+    assert.equal(await editorPage.locator('[data-piece="仲入り"]').count(),0);
+    await editorPage.locator('.record-dialog [data-cancel]').click();
 
     const checklistViewer=await session('viewer');
     await checklistViewer.goto(base.href);
