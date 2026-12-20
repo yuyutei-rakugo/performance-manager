@@ -4,6 +4,27 @@ const {chromium}=require('playwright');
  require('node:fs').mkdirSync('test-artifacts',{recursive:true});
  const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH});
  try{
+  const login=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true,serviceWorkers:'block'});
+  login.setDefaultTimeout(6000);
+  const endpoint='https://script.google.com/macros/s/test-login/exec';
+  await login.route('**/*',route=>{
+   const url=new URL(route.request().url());
+   if(url.href===endpoint)return route.fulfill({json:{ok:false,error:'ログインに繰り返し失敗したため、あと180秒後にお試しください。'}});
+   if(url.hostname!=='127.0.0.1')return route.abort();
+   if(url.pathname==='/cloud-config.json')return route.fulfill({json:{enabled:true,provider:'apps-script',endpoint}});
+   return route.continue();
+  });
+  await login.goto('http://127.0.0.1:8151/');
+  await login.locator('#cloud-login.primary').waitFor();
+  assert(!await login.locator('body > .return-bar [data-return]').isVisible());
+  await login.click('#cloud-login');
+  assert(!await login.locator('.pin-login-dialog [data-return]').isVisible());
+  await login.fill('[name=memberName]','試験亭');
+  await login.fill('.pin-login-dialog [name=pin]','0000');
+  await login.click('.pin-login-dialog .primary');
+  await login.getByText(/失敗.*180秒/).waitFor();
+  await login.screenshot({path:'test-artifacts/login-390.png'});
+  await login.close();
   for(const [role,archived] of [['admin',false],['editor',false],['viewer',false],['admin',true]]){
    const page=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true,serviceWorkers:'block'});
    page.setDefaultTimeout(5000);
@@ -17,10 +38,14 @@ const {chromium}=require('playwright');
      await items.first().evaluate(el=>el.scrollIntoView({block:'center'}));
      const boxes=await items.evaluateAll(nodes=>nodes.map(el=>{
       const {x,y,width,height}=el.getBoundingClientRect();
-      return {x,y,width,height,overflow:el.scrollWidth-el.clientWidth};
+      const range=document.createRange();
+      range.selectNodeContents(el.querySelector('span')||el);
+      const text=range.getBoundingClientRect();
+      return {x,y,width,height,overflow:el.scrollWidth-el.clientWidth,
+       fits:text.left>=x&&text.right<=x+width&&text.top>=y&&text.bottom<=y+height&&x>=0&&x+width<=innerWidth};
      }));
      assert.equal(boxes.length,4);
-     assert(boxes.every((b,i)=>b.height===48&&b.y===boxes[0].y&&Math.abs(b.width-boxes[0].width)<1&&b.overflow<=0&&
+     assert(boxes.every((b,i)=>b.fits&&b.height===48&&b.y===boxes[0].y&&Math.abs(b.width-boxes[0].width)<1&&b.overflow<=0&&
       (!i||Math.abs(b.x-boxes[i-1].x-boxes[i-1].width-4)<1)),kind+JSON.stringify(boxes));
      if(kind.endsWith('map')){
       const legend=await page.locator('.flyer-map-legend .flyer-status').evaluateAll(nodes=>nodes.map(el=>el.getBoundingClientRect().toJSON()));
@@ -47,7 +72,7 @@ const {chromium}=require('playwright');
     if(action!=='flyerRead'){
      writes.push({action,data});
      if(writes.length===5)throw Error('競合');
-     Object.assign(row,data.entry);row.revision++;
+     Object.assign(row,data.entry??{status:data.status,memo:data.memo});row.revision++;
     }
     return {rows:[row],categories:['公共施設'],sources:[],refused:[],archived};
    });
@@ -67,11 +92,11 @@ const {chromium}=require('playwright');
        range.selectNodeContents(el);
        const text=range.getBoundingClientRect(),box=el.getBoundingClientRect();
        return {x:box.x,y:box.y,right:box.right,width:box.width,height:box.height,
-        fits:text.left>=box.left&&text.right<=box.right&&el.scrollWidth<=el.clientWidth};
+        fits:text.top>=box.top&&text.bottom<=box.bottom&&text.left>=box.left&&text.right<=box.right&&el.scrollWidth<=el.clientWidth};
       }));
-      assert(boxes.every((box,i)=>box.fits&&box.height===48&&box.y===boxes[0].y&&
+      assert(boxes.every((box,i)=>box.fits&&box.height===48&&box.y===boxes[i<3?0:3].y&&(i<3||box.y>boxes[0].y+48)&&
        Math.abs(box.width-boxes[0].width)<1&&box.x>=0&&box.right<=width&&
-       (!i||box.x>boxes[i-1].right)),JSON.stringify(boxes));
+       (!i||i===3||box.x>boxes[i-1].right)),JSON.stringify(boxes));
      }
      await filters.first().tap();
      await page.locator('.flyer-dialog').evaluate(el=>el.scrollTop=0);
@@ -91,17 +116,17 @@ const {chromium}=require('playwright');
    await page.screenshot({path:'test-artifacts/list-390.png'});
    await page.locator('.flyer-item').evaluate(el=>el.scrollIntoView({block:'center'}));
    const listButtons='.flyer-item [data-quick-status]';
-   if(role==='viewer'||archived)assert.equal(await page.locator(listButtons).count(),0);
+   if(archived)assert.equal(await page.locator(listButtons).count(),0);
    else if(role==='admin')await checkRow(listButtons,'normal-list');
    await page.locator('[data-focus-pin]').evaluate(el=>el.click());
    const card=page.locator('[data-pin-details]');
    await card.waitFor();
    assert.equal(await card.locator('button:text("詳細を編集")').count(),0);
    assert(!await page.locator('[data-add]').isVisible());
-   if(role==='viewer'||archived){
+   if(archived){
     assert.equal(await card.locator('button,textarea').count(),0);
     await card.getByText(row.memo).waitFor();
-    await page.screenshot({path:'test-artifacts/'+(archived?'archived':'viewer')+'-390.png'});
+    await page.screenshot({path:'test-artifacts/archived-390.png'});
    }else{
     const buttons=card.locator('[data-quick-status]');
     assert.deepEqual(await buttons.allTextContents(),['未依頼','依頼済み','掲示済み','見送り']);
@@ -111,8 +136,12 @@ const {chromium}=require('playwright');
      if(status==='未依頼')await card.locator('textarea').fill('下書き');
      await card.getByRole('button',{name:label,exact:true}).tap();
      await card.getByRole('button',{name:label,pressed:true}).waitFor();
-     assert.equal(writes.at(-1).action,'flyerSave');
-     assert.deepEqual(writes.at(-1).data,{eventId:'event',id:'one',revision:writes.length,sharedFacility:false,entry:{name:row.name,region:row.region,category:row.category,memo:'受付でお渡し',status}});
+     if(role==='viewer'){
+      assert.deepEqual(writes.at(-1),{action:'flyerRecord',data:{eventId:'event',id:'one',revision:writes.length,memo:'受付でお渡し',status}});
+     }else{
+      assert.equal(writes.at(-1).action,'flyerSave');
+      assert.deepEqual(writes.at(-1).data,{eventId:'event',id:'one',revision:writes.length,sharedFacility:false,entry:{name:row.name,region:row.region,category:row.category,memo:'受付でお渡し',status}});
+     }
      if(status==='依頼済み'&&role==='admin')await checkRow('[data-pin-details] [data-quick-status]','normal-map');
      if(status==='掲示済み'){
       await card.evaluate(el=>el.scrollIntoView({block:'center'}));
@@ -137,6 +166,21 @@ const {chromium}=require('playwright');
     await page.locator('.flyer-item [data-quick-status][aria-pressed=true]',{hasText:'依頼済み'}).waitFor();
     assert.equal(row.memo,'次回は午後に訪問');
     assert.equal(row.status,'依頼済み');
+    if(role==='viewer'){
+     assert.equal(await page.locator('[data-find-flyer],[data-edit-flyer]').count(),0);
+     await page.locator('.flyer-item textarea').fill('一覧から保存');
+     await page.locator('.flyer-item [data-save-memo]').tap();
+     await page.locator('.flyer-visible-memo',{hasText:'一覧から保存'}).waitFor();
+     assert.equal(row.memo,'一覧から保存');
+     delete row.location;
+     await page.locator('.flyer-tools summary').tap();
+     await page.locator('[data-refresh]').tap();
+     await page.locator('[data-review-places]',{hasText:'ピンのない施設（1件）'}).tap();
+     await page.getByText(/施設名と住所を管理者・編集者/).waitFor();
+     await page.locator('.flyer-card-name',{hasText:row.name}).waitFor();
+     await page.screenshot({path:'test-artifacts/no-pin-390.png'});
+     await page.close();console.log('PASS viewer');continue;
+    }
     await page.locator('[data-focus-pin]').evaluate(el=>el.click());
     await page.evaluate(()=>{document.body.classList.remove('standard-view');window.dispatchEvent(new Event('notebook-mode'))});
     await card.getByText('詳細を編集').waitFor();
@@ -149,7 +193,7 @@ const {chromium}=require('playwright');
      await checkRow('.flyer-editor .flyer-choice','manage-form');
     }
    }
-   assert.equal(writes.length,role==='viewer'||archived?0:7);
+   assert.equal(writes.length,archived?0:7);
    console.log('PASS',role,{archived});
    await page.close();
   }

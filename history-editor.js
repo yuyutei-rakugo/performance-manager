@@ -1,7 +1,7 @@
 import {escapeHtml as esc} from './ui-text.js?v=20261208-final-review';
 import {startEditor,finishEditor,leaveEditor,guardEditor,editorState,saveRecovery,recoveryScope,recoveredEditState} from './editor-dialog.js?v=20261212-design';
 import {categoryOptions,mountCategoryAdder} from './categories.js?v=20261212-design';
-import {cloud} from './cloud.js?v=20261221-flyer-stage1b';
+import {cloud} from './cloud.js?v=20261221-stage2';
 export function historyEditor(getData,refresh,refreshRows=()=>{},recordNote=record=>record.note){
  const section=document.createElement('section');section.className='record-edit-panel';section.innerHTML='<div class="record-edit-actions"><button id="history-add" class="primary" type="button" disabled hidden>＋ 稽古・公演記録を追加</button></div><p id="history-edit-result" class="save-feedback" role="status"></p><p id="history-edit-status" role="status">共通保存の接続を確認しています…</p>';
  (document.getElementById('history-tools')||document.querySelector('main')).append(section);

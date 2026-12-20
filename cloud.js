@@ -43,10 +43,14 @@ export const cloud={
   // Only existing flyer rows may use the status shortcut outside editing mode.
   if(action==='flyerMapStatus'){
    const {eventId,row,status,sharedFacility}=data;
-   if(!can('edit')||!row?.id||!Number.isInteger(row.revision)||!['未依頼','依頼済み','掲示済み','今回は見送り'].includes(status))throw Error('状況を変更できません。');
+   if(!state.role||!row?.id||!Number.isInteger(row.revision)||!['未依頼','依頼済み','掲示済み','今回は見送り'].includes(status))throw Error('状況を変更できません。');
    const {id,revision,name,region,category,memo}=row;
-   action='flyerSave';
-   data={eventId,id,revision,sharedFacility,entry:{name,region,category,memo:memo??'',status}};
+   if(state.role==='viewer'){
+    action='flyerRecord';data={eventId,id,revision,memo:memo??'',status};
+   }else{
+    action='flyerSave';
+    data={eventId,id,revision,sharedFacility,entry:{name,region,category,memo:memo??'',status}};
+   }
   }else if(action!=='flyerRead'&&!can('editing'))throw Error('編集権限が必要です。');
   if(!pinClient||!state.role)throw Error('会員ログインが必要です。');
   try{return await pinClient.flyer(action,data)}
@@ -146,7 +150,7 @@ export function mountAccount(){
  <div class="settings-actions">
   <button type="button" class="secondary" data-install>ホーム画面に追加</button>
   <button type="button" class="secondary" data-share>LINEで共有</button>
-  <a class="secondary" id="settings-admin" href="./admin.html?v=20261208-final-review" hidden>管理者ページ</a>
+  <a class="secondary" id="settings-admin" href="./admin.html?v=20261221-stage2" hidden>管理者ページ</a>
 
  </div>
  <section data-push-settings hidden><h3>公演の通知を受け取る</h3><p>「通知を受け取る」を押して許可します。</p><button type="button" class="secondary" data-push-toggle>通知を受け取る</button> <button type="button" class="secondary" data-push-test hidden>テスト通知を送る</button><p role="status"></p></section>
@@ -164,7 +168,7 @@ export function mountAccount(){
  document.body.append(menu);
  const settings=document.createElement('button'),login=document.createElement('button');
  settings.type=login.type='button';settings.id='settings-open';login.id='cloud-login';
- settings.className=login.className='data-button';
+ settings.className='data-button';login.className='data-button primary';
  settings.textContent='設定';login.textContent='会員ログイン';login.hidden=true;
  settings.setAttribute('aria-haspopup','dialog');
  actions.append(login);
@@ -377,4 +381,4 @@ export function mountAccount(){
  };
 }
 
-export function showPinLogin(){const dialog=document.createElement('dialog');dialog.className='record-dialog pin-login-dialog';dialog.innerHTML='<form class="dialog-body"><h2>会員ログイン</h2><label>登録名<input name="memberName" autocomplete="username" required placeholder="高座名"></label><label>暗証番号（数字4桁）<input name="pin" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="current-password" required></label><label class="remember-login"><input name="remember" type="checkbox" checked>この端末でログイン状態を記憶する</label><p class="muted">30日間使わなかった場合は再ログインします。共有端末ではチェックを外してください。</p><p role="alert"></p><div class="form-actions"><button class="primary">ログイン</button><button type="button" data-close>キャンセル</button></div></form>';document.body.append(dialog);try{dialog.querySelector('[name=memberName]').value=localStorage.getItem('yuitei.login.name')||''}catch{}dialog.querySelector('[data-close]').onclick=()=>{dialog.close();dialog.remove()};dialog.querySelector('form').onsubmit=async e=>{e.preventDefault();const f=e.target,b=f.querySelector('button');b.disabled=true;try{await cloud.login(f.elements.memberName.value.trim(),f.elements.pin.value,f.elements.remember.checked);try{if(f.elements.remember.checked)localStorage.setItem('yuitei.login.name',f.elements.memberName.value.trim());else localStorage.removeItem('yuitei.login.name')}catch{}f.elements.pin.value='';dialog.close();dialog.remove()}catch(error){f.querySelector('[role=alert]').textContent=error.message}finally{b.disabled=false}};dialog.showModal()}
+export function showPinLogin(){const dialog=document.createElement('dialog');dialog.className='record-dialog pin-login-dialog';dialog.innerHTML='<form class="dialog-body"><h2>会員ログイン</h2><p>登録名は高座名です。ログインできないときは結友亭の管理者にご連絡ください。</p><label>登録名<input name="memberName" autocomplete="username" required placeholder="高座名"></label><label>暗証番号（数字4桁）<input name="pin" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="current-password" required></label><label class="remember-login"><input name="remember" type="checkbox" checked>この端末でログイン状態を記憶する</label><p class="muted">180日間使わなかった場合は再ログインします。共有端末ではチェックを外してください。</p><p role="alert"></p><div class="form-actions"><button class="primary">ログイン</button><button type="button" data-close>キャンセル</button></div></form>';document.body.append(dialog);try{dialog.querySelector('[name=memberName]').value=localStorage.getItem('yuitei.login.name')||''}catch{}dialog.querySelector('[data-close]').onclick=()=>{dialog.close();dialog.remove()};dialog.querySelector('form').onsubmit=async e=>{e.preventDefault();const f=e.target,b=f.querySelector('button');b.disabled=true;try{await cloud.login(f.elements.memberName.value.trim(),f.elements.pin.value,f.elements.remember.checked);try{if(f.elements.remember.checked)localStorage.setItem('yuitei.login.name',f.elements.memberName.value.trim());else localStorage.removeItem('yuitei.login.name')}catch{}f.elements.pin.value='';dialog.close();dialog.remove()}catch(error){f.querySelector('[role=alert]').textContent=error.message}finally{b.disabled=false}};dialog.showModal()}

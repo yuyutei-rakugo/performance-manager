@@ -701,7 +701,7 @@ async function main(){
     await flyerForm.waitFor({state:'hidden'});
     await flyerPanel.locator('[data-message]').filter({hasText:'場所は確認待ち'}).waitFor();
     assert.equal(flyerRows.length,1);assert.equal(flyerRows[0].location,undefined);
-    await flyerPanel.getByRole('button',{name:/場所の要確認/}).click();
+    await flyerPanel.getByRole('button',{name:/ピンのない施設/}).click();
     assert.equal(await flyerPanel.locator('[data-venue-id]').count(),1);
     await flyerPanel.getByRole('button',{name:'すべての施設に戻る',exact:true}).click();
     await flyerPanel.getByRole('button',{name:'場所を設定する（任意）',exact:true}).click();
@@ -716,7 +716,7 @@ async function main(){
     await flyerForm.getByRole('button',{name:'保存する',exact:true}).click();
     await flyerForm.waitFor({state:'hidden'});
     assert.deepEqual(flyerRows[0].location,{address:'',mapUrl:'https://maps.app.goo.gl/example'});
-    await flyerPanel.getByRole('button',{name:/場所の要確認/}).click();
+    await flyerPanel.getByRole('button',{name:/ピンのない施設/}).click();
     assert.equal(await flyerPanel.locator('[data-venue-id]').count(),1,'short link alone remains in review');
     await flyerPanel.getByRole('button',{name:'すべての施設に戻る',exact:true}).click();
 
@@ -832,7 +832,7 @@ async function main(){
     await flyerForm.waitFor({state:'hidden'});
     assert.deepEqual(flyerRows.find(row=>row.id===postal.id).location,originalLocation);
     assert.equal(flyerRows.find(row=>row.id===postal.id).status,'掲示済み');
-    await flyerPanel.getByRole('button',{name:/場所の要確認/}).click();
+    await flyerPanel.getByRole('button',{name:/ピンのない施設/}).click();
     assert.equal(await flyerPanel.locator('[data-venue-id]').count(),1);
     await flyerPanel.getByRole('button',{name:'すべての施設に戻る',exact:true}).click();
 
@@ -849,7 +849,7 @@ async function main(){
     await flyerPanel.locator('[data-location-result][data-located=true]').waitFor({state:'attached'});
     await flyerPanel.locator('.flyer-chips').evaluate(el=>el.scrollIntoView({block:'start'}));
     await flyerPanel.locator('.leaflet-currentPosition-pane canvas').waitFor();
-    assert.equal(await flyerPanel.locator('[data-map-count]').textContent(),'ピン1件・場所未登録1件');
+    assert.equal(await flyerPanel.locator('[data-map-count]').textContent(),'ピン1件・ピンのない施設1件');
     await flyerPanel.screenshot({path:'test-artifacts/88-map.png'});
     await flyerPanel.locator('.flyer-map-canvas').click();
     const card=flyerPanel.locator('[data-pin-details]');
