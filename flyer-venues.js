@@ -43,7 +43,8 @@ export function openFlyerVenues(event,addImmediately=false){
   filter.parentElement.append(chip);
  }
  q('.flyer-quick-filters').append(q('[data-review-places]'));
- const pinHelp=document.createElement('p');
+ const pinHelp=document.createElement('section');
+ pinHelp.innerHTML='<h3>ピンのない施設</h3><p></p>';
  q('[data-review-places]').after(pinHelp);
  q('[data-results]').after(q('.flyer-tools'));
  const message=q('[data-message]'),source=q('[data-source]'),region=q('[data-region]'),category=q('[data-category]');
@@ -144,7 +145,7 @@ export function openFlyerVenues(event,addImmediately=false){
   const missing=registered.filter(row=>!flyerLocation(row));
   q('[data-review-places]').textContent=reviewOnly?'すべての施設に戻る':'ピンのない施設（'+missing.length+'件）';
   pinHelp.hidden=!reviewOnly;
-  pinHelp.textContent=data?.archived?'転記済みのため場所は変更できません。':editing()?'施設名を押し、「場所を登録・変更」で地図上の位置を指定して保存してください。':cloud.can('edit')?'「管理」または「編集」を押して施設名を選び、「場所を登録・変更」から位置を指定して保存してください。':'場所を登録するには、施設名と住所を管理者・編集者にお知らせください。';
+  pinHelp.querySelector('p').textContent=data?.archived?'転記済みのため場所は変更できません。':editing()?'施設名を押し、「場所を登録・変更」で地図上の位置を指定して保存してください。':cloud.can('edit')?'「管理」または「編集」を押して施設名を選び、「場所を登録・変更」から位置を指定して保存してください。':'場所を登録するには、施設名と住所を管理者・編集者にお知らせください。';
   const match=rows.filter(row=>(!reviewOnly||missing.some(item=>item.id===row.id))&&(!region.value||row.region===region.value)&&(!category.value||row.category===category.value)&&(!q('[data-filter-status]').value||row.status===q('[data-filter-status]').value)&&matchesSearch([row.name,...(row.aliases||[]),...(flyerLocationInfo(row)?.aliases||[])],q('[data-search]').value));
   const scrollTop=dialog.scrollTop;
   if(!mapView)renderList(match,rows,visibleOnMap,pastDeclines);
