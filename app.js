@@ -6,7 +6,7 @@ import {startEditor,finishEditor,hasEditorDraft,leaveEditor,guardEditor,editorSt
 import {performerPicker,updatePerformerPickers,readPerformer,showPerformerRoster} from './performer-picker.js?v=20261208-final-review';
 import {readCategories,saveCategories,validCategories,categoryOptions,mountCategories,mountCategoryAdder} from './categories.js?v=20261212-design';
 import {mountScheduleImport} from './schedule-import.js?v=20261208-final-review';
-import {loadLegacyRoster,scheduleChange,scheduleChangeBadge,preparationTemplates,draftTask,duplicateSchedule,copyScheduleInvite,eventAfterparty,validPerformer,timeline,formatDuration,toRecord,readRecords,importRecords,mergedRecords} from './record-transfer.js?v=20261220-pr3';
+import {loadLegacyRoster,scheduleChange,scheduleChangeBadge,preparationTemplates,draftTask,duplicateSchedule,copyScheduleInvite,eventAfterparty,validPerformer,timeline,formatDuration,toRecord,readRecords,importRecords,mergedRecords} from './record-transfer.js?v=20261221-records';
 import {cloud,startCloud,mountAccount} from './cloud.js?v=20261220-pr3';
 'use strict';
 

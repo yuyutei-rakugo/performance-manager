@@ -46,15 +46,28 @@ export function formatDuration(seconds){
 }
 const duration=seconds=>`（${formatDuration(seconds)}）`;
 function memberName(name,names){const short=name.replace(/^結友亭[ 　]*/, '').trim();return names.includes(short)?short:name;}
-export function toRecord(type,source,names=[],responses={}){const pieces=Object.create(null);const add=(name,piece,guest)=>{const n=guest?name:memberName(name,names);pieces[n]=[pieces[n],piece].filter(Boolean).join('／')};let lines=[];
- if(type==='event'){const rows=timeline(source.time,source.performers);rows.forEach((p,i)=>{lines.push(`${i+1}. ${p.type==='break'?'仲入り':p.stageName}｜${p.piece}｜${formatDuration(Number.isFinite(p.minutes)?p.minutes*60:null)}｜終了予定 ${p.end}`);if(p.type!=='break')add(p.stageName,p.piece+duration(Number.isFinite(p.minutes)?p.minutes*60:null),p.guest)});}
+export function isIntermission(name){
+ return /^(仲入り|中入り|仲入|中入)$/.test(name.replace(/\s/g,'').replace(/^結友亭/,''));
+}
+export function toRecord(type,source,names=[],responses={}){
+ const pieces=Object.create(null);
+ const add=(name,piece,guest)=>{
+  if(isIntermission(name))return;
+  const n=guest?name:memberName(name,names);
+  pieces[n]=[pieces[n],piece].filter(Boolean).join('／');
+ };
+ if(type==='event'){
+  for(const p of source.performers){
+   if(p.type!=='break')add(p.stageName,p.piece+duration(Number.isFinite(p.minutes)?p.minutes*60:null),p.guest);
+  }
+ }
  else{
   const practices=source.practices||[];
   practices.forEach(p=>add(p.stageName,p.piece+duration(p.durationSeconds),p.guest));
-  for(const n of names)if(responses[n]==='出席'&&!pieces[n])pieces[n]='○';
+  for(const n of names)if(!isIntermission(n)&&responses[n]==='出席'&&!pieces[n])pieces[n]='○';
  }
 
- return {id:`transferred:${type}:${source.id}`,date:source.date,kind:type==='event'?(source.kind||'その他公演'):(source.title==='師匠稽古'?'師匠稽古':source.title==='自主稽古'?'自主稽古':source.title==='通常稽古'?'通常稽古':'その他'),occasion:type==='event'?source.title:rehearsalTitle(source),pieces,note:[`会場：${source.venue}`,`開始：${source.time||'時間未定'}`,source.memo||source.notes||'',...lines].filter(Boolean).join('\n'),sourceType:type,sourceId:source.id,sourceData:structuredClone(source),attendance:type==='rehearsal'?structuredClone(responses):{},transferredAt:new Date().toISOString()};
+ return {id:`transferred:${type}:${source.id}`,date:source.date,kind:type==='event'?(source.kind||'その他公演'):(source.title==='師匠稽古'?'師匠稽古':source.title==='自主稽古'?'自主稽古':source.title==='通常稽古'?'通常稽古':'その他'),occasion:type==='event'?source.title:rehearsalTitle(source),pieces,note:[`会場：${source.venue}`,`開始：${source.time||'時間未定'}`,source.memo||source.notes||''].filter(Boolean).join('\n'),sourceType:type,sourceId:source.id,sourceData:structuredClone(source),attendance:type==='rehearsal'?structuredClone(responses):{},transferredAt:new Date().toISOString()};
 }
 
 export function draftTask(label){return {label,done:false,excluded:false,assignees:[],dueDate:''}}

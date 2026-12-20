@@ -2,14 +2,14 @@
 import {attendanceSlot} from './meal-attendance.js?v=20261220-pr3-comments2';
 import {escapeHtml as esc} from './ui-text.js?v=20261208-final-review';
 import {readCategories,mountCategories} from './categories.js?v=20261212-design';
-import {readRecords,formatDuration} from './record-transfer.js?v=20261220-pr3';
+import {readRecords,formatDuration,isIntermission} from './record-transfer.js?v=20261221-records';
 import {cloud,startCloud,mountAccount} from "./cloud.js?v=20261220-pr3";
-import {historyEditor} from "./history-editor.js?v=20261220-pr3";
+import {historyEditor} from "./history-editor.js?v=20261221-records";
 document.getElementById('data-open').onclick=()=>location.assign('./#data');
 let editor;
 const $=id=>document.getElementById(id);let data,shown,cols,originalNames;
 function updatePerformerColumns(records){
- const names=[...new Set([...originalNames,...records.flatMap(record=>[...Object.keys(record.pieces),...Object.keys(record.attendance||{})])])];
+ const names=[...new Set([...originalNames,...records.flatMap(record=>[...Object.keys(record.pieces),...Object.keys(record.attendance||{})])])].filter(name=>!isIntermission(name));
  if(names.length===data.names.length&&names.every((name,index)=>name===data.names[index])&&$('person').options.length>1)return;
  const selected=$('person').value;
  $('person').replaceChildren(new Option('全演者',''),...names.map(name=>new Option(name,name)));
@@ -32,44 +32,43 @@ function durationText(text){
  return match?formatDuration(Number(match[1])*60+Number(match[2]||0)):null;
 }
 function recordParts(value,notes){
- return String(value??'').split(notes?'\n':'／').map(part=>{
+ if(notes)return [{text:value}];
+ return String(value??'').split('／').map(part=>{
   const suffix=/^(.*)（([^（）]+)）$/.exec(part);
-  const program=notes?/^(\d+\. .*｜.*)｜([^｜]+)(｜終了予定 .*)$/.exec(part):null;
-  const time=durationText((program||suffix)?.[2]||'');
-  return time?{text:(program||suffix)[1],time,end:program?.[3]}:{text:part};
+  const time=durationText(suffix?.[2]||'');
+  return time?{text:suffix[1],time}:{text:part};
  });
 }
 function recordCell(parts,notes){
- return parts.map(({text,time,end})=>time
-  ?'<span class="record-performance"><span>'+esc(text)+'</span><span class="duration-value">'+esc(time)+'</span></span>'+(end?esc(end.slice(1)):'')
+ return parts.map(({text,time})=>time
+  ?'<span class="record-performance"><span>'+esc(text)+'</span><span class="duration-value">'+esc(time)+'</span></span>'
   :esc(text)).join(notes?'\n':'<wbr>／');
 }
-function rehearsalNote(record){
- const visiblePieces=new Map(Object.entries(record.pieces).map(([name,value])=>[name,value.split('／').map(part=>{
-  const match=/^(.*)（([^（）]+)）$/.exec(part);
-  const time=match&&durationText(match[2]);
-  return time?[match[1],time]:[part,'未入力'];
- })]));
+function recordNote(record){
  const source=record.sourceData;
- const manualLines=new Set(String(source?.memo||source?.notes||'').split('\n'));
+ const rehearsal=typeOf(record)==='rehearsal';
  const attendance=record.attendance||{};
- return record.note.split('\n').flatMap(line=>{
-  if(manualLines.delete(line))return [line];
-  const answer=/^([^：:]+)[：:]\s*(出席|欠席|未定|未回答|未登録)$/.exec(line);
-  if(answer){
-   const [,name,status]=answer;
-   if(attendance[name]===status||(status==='出席'&&record.pieces[name]==='○')||
-      (status==='未登録'&&attendance[name]==='未回答'))return [];
+ // Original memo lines precede generated rows. Protect repeated lines individually.
+ const manual=String(source?.memo||source?.notes||'').split(/\r?\n/);
+ const counts=new Map();
+ for(const line of manual)counts.set(line,(counts.get(line)||0)+1);
+ return record.note.split('\n').filter(line=>{
+  const text=line.replace(/\r$/,'');
+  if(counts.get(text)){
+   counts.set(text,counts.get(text)-1);
+   return true;
   }
-  const entry=/^\d+\. ([^｜]+)｜(.+)$/.exec(line);
-  if(!entry)return [line];
-  const [,name,description]=entry;
-  const suffix=/^(.*)（([^（）]+)）$/.exec(description);
-  const time=suffix&&durationText(suffix[2]);
-  const piece=time?suffix[1]:description;
-  const member=name.replace(/^結友亭[ 　]*/,'').trim();
-  const pieces=visiblePieces.get(name)||visiblePieces.get(member)||[];
-  return pieces.some(([title,elapsed])=>title===piece&&elapsed===(time||'未入力'))?[]:[name+'｜'+description];
+  if(/^\d+\. [^｜]+｜.+｜(?:未入力|[\d.]+分(?:\d+秒)?)｜終了予定 .+$/.test(text))return false;
+  if(!rehearsal)return true;
+  const entry=/^\d+\. ([^｜]+)｜.+$/.exec(text);
+  if(entry&&(Object.hasOwn(record.pieces,entry[1].replace(/^結友亭[ 　]*/,''))||
+     Object.hasOwn(record.pieces,entry[1])||Object.hasOwn(attendance,entry[1])||
+     source?.practices?.some(p=>p.stageName===entry[1])))return false;
+  const answer=/^([^：:]+)[：:]\s*(出席|欠席|未定|未回答|未登録)$/.exec(text);
+  if(!answer)return true;
+  const [,name,status]=answer;
+  return !(attendance[name]===status||(status==='出席'&&record.pieces[name]==='○')||
+    (status==='未登録'&&attendance[name]==='未回答'));
  }).join('\n');
 }
 function sorted(records,order){
@@ -104,7 +103,7 @@ function recordValues(record){
   if(attendance===undefined||piece?.trim()&&piece.trim()!=='○')return {value:piece};
   return {value:attendance==='出席'?'○':''};
  });
- return [{value:record.date},{value:record.occasion},...members,{value:rehearsal?rehearsalNote(record):record.note,notes:true}];
+ return [{value:record.date},{value:record.occasion},...members,{value:recordNote(record),notes:true}];
 }
 function renderRows(){
 
@@ -122,9 +121,9 @@ function renderRows(){
 function csvValues(record){
  return recordValues(record).map(({value,notes},index)=>{
   if(index<2)return value;
-  return recordParts(value,notes).map(({text,time,end})=>{
+  return recordParts(value,notes).map(({text,time})=>{
    if(!time)return text;
-   return end?text+'｜'+time+end:text+'（'+time+'）';
+   return text+'（'+time+'）';
   }).join(notes?'\n':'／');
  });
 }
@@ -154,7 +153,7 @@ fetch('history-data.json?v=20261208-final-review').then(response=>{
  mountCategories($('history-tools'),()=>data.records.map(record=>record.kind));
  window.addEventListener('categories-changed',()=>render());
  render();
- editor=historyEditor(()=>data,render,renderRows);
+ editor=historyEditor(()=>data,render,renderRows,recordNote);
  renderRows();
 }).catch(()=>$('count').textContent='記録を読み込めませんでした。再読み込みしてください。');
 for(const id of ['person','kind','query','display-order'])$(id).oninput=()=>data&&render();
