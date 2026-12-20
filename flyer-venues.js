@@ -54,7 +54,17 @@ export function openFlyerVenues(event,addImmediately=false){
  let mapView,mapOpening=false,refusedMarkup;
  const snapshotCatalog=()=>catalogPromise||(catalogPromise=fetch('./flyer-candidates.json?v=20261208-final-review').then(response=>{if(!response.ok)throw Error('施設一覧を読み込めませんでした。');return response.json()}).catch(error=>{catalogPromise=null;throw error}));
  const normalize=value=>String(value||'').normalize('NFKC').toLowerCase().replace(/\s+/g,'');
- const request=(action,payload={})=>action!=='flyerRead'&&!editing()?Promise.reject(Error('編集モードが必要です。')):cloud.flyer(action,{eventId:event.id,...payload});
+ const canMapStatus=()=>cloud.can('edit')&&allowed()&&cloud.state.user?.uid===identity&&!!data&&!data.archived;
+ async function request(action,payload={}){
+  if(action==='flyerMapStatus'){
+   if(!canMapStatus())throw Error('状況を変更できません。');
+   const row=data.rows.find(item=>item.id===payload.id);
+   if(!row||row.revision!==payload.revision)throw Error('この掲示先は更新されました。');
+   return cloud.flyer(action,{eventId:event.id,row,status:payload.status,sharedFacility:!!data.sharedFacilities});
+  }
+  if(action!=='flyerRead'&&!editing())throw Error('編集モードが必要です。');
+  return cloud.flyer(action,{eventId:event.id,...payload});
+ }
  const usageKey='flyerUsage:'+identity;
  let usage={};
  try{usage=JSON.parse(localStorage.getItem(usageKey))||{}}catch{}
@@ -68,16 +78,21 @@ export function openFlyerVenues(event,addImmediately=false){
   return (y?.count||0)-(x?.count||0)||(y?.last||0)-(x?.last||0);
  }
  const drafts=new Map();
- function quick(row,withMemo=false){
+ function quick(row,{withMemo=false,mapStatus=false}={}){
   const box=document.createElement('div');box.className='flyer-quick';
+  if(mapStatus)box.dataset.mapStatus='';
   const feedback=document.createElement('p');feedback.setAttribute('role','status');
   async function save(status){
-   if(!editing()||busy||!allowed()||data.archived)return;
+   if(busy||!allowed()||data.archived||!(mapStatus?canMapStatus():editing()))return;
    const {name,region,category}=row;
    const draft=withMemo?drafts.get(row.id):null;
    if(draft&&draft.revision!==row.revision){feedback.textContent='他の変更があります。メモを確認して入力し直してください。';return}
    const entry={name,region,category,status,memo:draft?.text??row.memo??''};
-   if(await run('flyerSave',{id:row.id,revision:row.revision,sharedFacility:!!data.sharedFacilities,entry},name+'を保存しました。')){
+   const sharedFacility=!!data.sharedFacilities;
+   const saved=mapStatus
+    ?await run('flyerMapStatus',{id:row.id,revision:row.revision,status},name+'を保存しました。')
+    :await run('flyerSave',{id:row.id,revision:row.revision,sharedFacility,entry},name+'を保存しました。');
+   if(saved){
     if(draft===drafts.get(row.id))drafts.delete(row.id);
     remember(row);
     rowMessages.set(row.id,{text:'保存しました。'});
@@ -190,6 +205,7 @@ export function openFlyerVenues(event,addImmediately=false){
   q('[data-flyer-migration]').hidden=!(data?.migrationRequired===true&&!data?.archived&&editing());
   q('[data-migration-preview]').disabled=busy;
   for(const button of dialog.querySelectorAll('[data-add],[data-quick-status],[data-edit-flyer],[data-find-flyer],[data-restore-flyer]'))button.disabled=!available;
+  for(const button of dialog.querySelectorAll('[data-map-status] button'))button.disabled=busy||!canMapStatus();
   source.disabled=!available;region.disabled=category.disabled=busy;
   q('[data-close-flyers]').disabled=busy;
   q('[data-carry]').disabled=!available||!source.value;
@@ -815,7 +831,7 @@ export function openFlyerVenues(event,addImmediately=false){
    const {mountFlyerMap}=await import('./flyer-map.js?v=20261212-93b');
    if(!dialog.open)return;
    mapView=await mountFlyerMap(host,{
-    canEdit:editing,
+    canEdit:editing,canMapStatus,
     quick,
     edit:id=>{const row=data?.rows.find(row=>row.id===id);if(row)edit(row)},
     find:id=>{const row=data?.rows.find(row=>row.id===id);if(row)edit(row,true)}
@@ -856,7 +872,7 @@ export function openFlyerVenues(event,addImmediately=false){
  const refreshTimer=setInterval(onVisible,60000);
  document.body.append(dialog);
  dialog.showModal();
- const stop=cloud.onState(()=>{if(!allowed()||cloud.state.user?.uid!==identity){editor?.close();dialog.close()}});
+ const stop=cloud.onState(()=>{if(!allowed()||cloud.state.user?.uid!==identity){editor?.close();dialog.close()}else redraw()});
  dialog.addEventListener('close',()=>{stop();window.removeEventListener('notebook-mode',onMode);clearInterval(refreshTimer);document.removeEventListener('visibilitychange',onVisible);window.removeEventListener('focus',onVisible);window.removeEventListener('pageshow',onVisible);mapView?.destroy();editor?.close();dialog.remove()},{once:true});
  redraw();void loadAllVenues().then(()=>{
   if(addImmediately&&dialog.open&&data&&!data.archived)edit();
