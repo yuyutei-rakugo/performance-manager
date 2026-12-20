@@ -40,7 +40,14 @@ export const cloud={
   catch(error){if(/この操作は利用できません/.test(error.message))throw Error('予約書類には共通保存の更新が必要です。');throw error}
  },
  async flyer(action,data){
-  if(action!=='flyerRead'&&!can('editing'))throw Error('編集権限が必要です。');
+  // Only existing map rows may use the status shortcut outside editing mode.
+  if(action==='flyerMapStatus'){
+   const {eventId,row,status,sharedFacility}=data;
+   if(!can('edit')||!row?.id||!Number.isInteger(row.revision)||!['未依頼','依頼済み','掲示済み','今回は見送り'].includes(status))throw Error('状況を変更できません。');
+   const {id,revision,name,region,category,memo}=row;
+   action='flyerSave';
+   data={eventId,id,revision,sharedFacility,entry:{name,region,category,memo:memo??'',status}};
+  }else if(action!=='flyerRead'&&!can('editing'))throw Error('編集権限が必要です。');
   if(!pinClient||!state.role)throw Error('会員ログインが必要です。');
   try{return await pinClient.flyer(action,data)}
   catch(error){if(/この操作は利用できません/.test(error.message))throw Error('掲示先を利用するには共通保存の更新が必要です。');throw error}

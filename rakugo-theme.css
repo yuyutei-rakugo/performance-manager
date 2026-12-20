@@ -681,7 +681,7 @@ aside[aria-label="通知からの移動"]:not([hidden]) {
  .flyer-editor .place-search-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:6px;margin:6px 0}
  .flyer-editor .place-search-row select{min-width:0;width:100%}
  .flyer-editor .place-search-row button{max-width:9em}
- .standard-view .flyer-dialog :is([data-add],.flyer-quick,[data-add-from-search],[data-edit-flyer],[data-find-flyer],.flyer-actions:has([data-carry])){display:none!important}
+ .standard-view .flyer-dialog :is([data-add],.flyer-quick:not([data-map-status]),[data-add-from-search],[data-edit-flyer],[data-find-flyer],.flyer-actions:has([data-carry])){display:none!important}
  .standard-view .record-edit-panel:not(.has-edit-guide):has(#history-edit-result:empty){display:none}
 }
 .place-search-row{display:flex;align-items:end;gap:8px;flex-wrap:wrap}
@@ -694,4 +694,7 @@ aside[aria-label="通知からの移動"]:not([hidden]) {
 @media screen{
  body dialog .return-bar button[data-dismiss]{color:white;background:#ffffff1f;border-color:#ffffff90}
  body .return-bar button.secondary:hover{background:#ffffff35;color:white}
+}
+@media (max-width:440px){
+ .flyer-dialog .flyer-pin-details .flyer-quick{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
 }

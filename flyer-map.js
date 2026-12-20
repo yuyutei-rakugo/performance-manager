@@ -146,7 +146,7 @@ export async function mountFlyerMap(host,actions){
   else details.replaceChildren();
   if(pin&&scroll)details.scrollIntoView({block:'nearest'});
  }
- function venueDetails(row,readOnly,busy,result,neighbors,approximate){
+ function venueDetails(row,readOnly,mapStatus,busy,result,neighbors,approximate){
   const content=document.createElement('div');
   const title=document.createElement('strong');title.textContent=row.name;
   const status=document.createElement('span');status.className='flyer-badge';status.textContent=row.status;
@@ -163,9 +163,10 @@ export async function mountFlyerMap(host,actions){
   if(!readOnly){
    const button=document.createElement('button');button.type='button';button.className='secondary';button.textContent='詳細を編集';
    button.disabled=busy;button.onclick=event=>{event.stopPropagation();actions.edit(row.id)};
-   content.append(actions.quick(row,true),button);
+   content.append(actions.quick(row,{withMemo:true}),button);
   }
-  if(result&&readOnly){
+  if(mapStatus)content.append(actions.quick(row,{mapStatus:true}));
+  if(result&&readOnly&&!mapStatus){
    const feedback=document.createElement('p');feedback.setAttribute('role','status');feedback.textContent=result.text;
    content.append(feedback);
   }
@@ -208,6 +209,7 @@ export async function mountFlyerMap(host,actions){
  function update(rows,archived,busy,messages){
    lastUpdate=[rows,archived,busy,messages];
    const readOnly=archived||!actions.canEdit();
+   const mapStatus=readOnly&&!archived&&actions.canMapStatus();
    const located=rows.filter(position),ids=new Set(located.map(row=>row.id));
    for(const [id,pin] of pins)if(!ids.has(id)){pin.node?.remove();pins.delete(id)}
    const byCoordinate=new Map();
@@ -219,13 +221,13 @@ export async function mountFlyerMap(host,actions){
    for(const row of located){
     const coordinate=position(row),approximate=!flyerLocation(row);
     const neighbors=byCoordinate.get(String(coordinate)).filter(item=>item.id!==row.id);
-    const signature=JSON.stringify([row.name,row.status,row.memo,coordinate,approximate,readOnly,busy,messages.get(row.id),neighbors.map(item=>[item.id,item.name])]);
+    const signature=JSON.stringify([row.revision,row.name,row.status,row.memo,coordinate,approximate,readOnly,mapStatus,busy,messages.get(row.id),neighbors.map(item=>[item.id,item.name])]);
     const current=pins.get(row.id);
     if(current?.signature===signature)continue;
     const index=statuses.indexOf(row.status);
     current?.node?.remove();
     const label=row.name+' '+row.status+(approximate?' 概略位置':'');
-    pins.set(row.id,{signature,coordinate,approximate,label,statusIndex:index,content:()=>venueDetails(row,readOnly,busy,messages.get(row.id),neighbors,approximate)});
+    pins.set(row.id,{signature,coordinate,approximate,label,statusIndex:index,content:()=>venueDetails(row,readOnly,mapStatus,busy,messages.get(row.id),neighbors,approximate)});
     if(row.id===selected)show(selected);
    }
    if(selected&&!pins.has(selected))show(null);
