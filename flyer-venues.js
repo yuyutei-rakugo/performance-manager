@@ -32,7 +32,7 @@ export function openFlyerVenues(event,addImmediately=false){
  const dialog=document.createElement('dialog');
  dialog.className='flyer-dialog';
  dialog.setAttribute('aria-label','チラシ配布・掲示');
- dialog.innerHTML='<div class="dialog-body"><div class="dialog-head"><h2>チラシ配布・掲示</h2><button type="button" data-close-flyers aria-label="閉じる">×</button></div><p></p><div class="flyer-actions form-actions"><button type="button" class="secondary" data-open-map>地図で見る</button><button type="button" data-add>施設を追加</button></div><p data-message role="status"></p><div class="flyer-quick-filters"><div class="flyer-list-search"><label>登録済みの施設を探す<input type="search" data-search placeholder="施設名を入力" enterkeyhint="search"></label><button type="button" class="primary" data-search-flyers>検索する</button></div><div class="flyer-chips" role="group" aria-label="状況で絞り込み"><input type="hidden" data-filter-status></div></div><div data-flyer-migration hidden><button type="button" class="secondary" data-migration-preview>既存施設の共通化を確認</button><div data-migration-plan></div></div><p data-count class="muted" role="status"></p><details class="flyer-tools"><summary>その他の操作</summary><button type="button" data-refresh class="secondary">一覧を更新</button><p data-updated class="muted" role="status"></p><p data-position-count class="muted"></p><div class="record-filters flyer-filters"><label>地域<select data-region></select></label><label>区分<select data-category></select></label></div><div class="flyer-actions form-actions"><label>引き継ぎ元<select data-source></select></label><button type="button" data-carry>選んだ公演から引き継ぐ</button></div></details><button type="button" class="secondary" data-review-places>場所の要確認</button><section data-map-panel hidden></section><div data-list></div><details><summary>お断りの履歴</summary><ul data-refused></ul></details></div>';
+ dialog.innerHTML='<div class="dialog-body"><div class="dialog-head"><h2>チラシ配布・掲示</h2><button type="button" data-close-flyers aria-label="閉じる">×</button></div><p></p><div class="flyer-actions form-actions"><button type="button" class="secondary" data-open-map>地図で見る</button><button type="button" data-add>施設を追加</button></div><p data-message role="status"></p><div class="flyer-quick-filters"><div class="flyer-list-search"><label>登録済みの施設を探す<input type="search" data-search placeholder="施設名を入力" enterkeyhint="search"></label><button type="button" class="primary" data-search-flyers>検索する</button></div><div class="record-filters flyer-filters"><label>地域<select data-region></select></label><label>区分<select data-category></select></label></div><div class="flyer-chips" role="group" aria-label="状況で絞り込み"><input type="hidden" data-filter-status></div></div><div data-flyer-migration hidden><button type="button" class="secondary" data-migration-preview>既存施設の共通化を確認</button><div data-migration-plan></div></div><p data-count class="muted" role="status"></p><details class="flyer-tools"><summary>その他の操作</summary><button type="button" data-refresh class="secondary">一覧を更新</button><p data-updated class="muted" role="status"></p><p data-position-count class="muted"></p><div class="flyer-actions form-actions"><label>引き継ぎ元<select data-source></select></label><button type="button" data-carry>選んだ公演から引き継ぐ</button></div></details><button type="button" class="secondary" data-review-places>場所の要確認</button><section data-map-panel hidden></section><div data-results><details open><summary>要約</summary><div data-totals></div></details><details open><summary>明細</summary><div data-list></div></details></div><details><summary>お断りの履歴</summary><ul data-refused></ul></details></div>';
  dialog.querySelector('.dialog-head + p').textContent=event.title;
  const q=selector=>dialog.querySelector(selector);
  const filter=q('[data-filter-status]');
@@ -42,7 +42,8 @@ export function openFlyerVenues(event,addImmediately=false){
   chip.onclick=()=>{filter.value=value;redraw()};
   filter.parentElement.append(chip);
  }
- q('[data-list]').after(q('[data-review-places]'),q('.flyer-tools'));
+ q('.flyer-quick-filters').append(q('[data-review-places]'));
+ q('[data-results]').after(q('.flyer-tools'));
  const message=q('[data-message]'),source=q('[data-source]'),region=q('[data-region]'),category=q('[data-category]');
  const allowed=()=>cloud.state.provider==='apps-script'&&!!cloud.state.role;
  const editing=()=>cloud.can('editing');
@@ -60,7 +61,7 @@ export function openFlyerVenues(event,addImmediately=false){
    if(!canMapStatus())throw Error('状況を変更できません。');
    const row=data.rows.find(item=>item.id===payload.id);
    if(!row||row.revision!==payload.revision)throw Error('この掲示先は更新されました。');
-   return cloud.flyer(action,{eventId:event.id,row,status:payload.status,sharedFacility:!!data.sharedFacilities});
+   return cloud.flyer(action,{eventId:event.id,row:{...row,memo:payload.memo??row.memo},status:payload.status,sharedFacility:!!data.sharedFacilities});
   }
   if(action!=='flyerRead'&&!editing())throw Error('編集モードが必要です。');
   return cloud.flyer(action,{eventId:event.id,...payload});
@@ -82,18 +83,22 @@ export function openFlyerVenues(event,addImmediately=false){
   const box=document.createElement('div');box.className='flyer-quick';
   if(mapStatus)box.dataset.mapStatus='';
   const feedback=document.createElement('p');feedback.setAttribute('role','status');
-  async function save(status){
+  async function save(status,saveMemo=false){
    if(busy||!allowed()||data.archived||!(mapStatus?canMapStatus():editing()))return;
    const {name,region,category}=row;
-   const draft=withMemo?drafts.get(row.id):null;
+   const draft=withMemo&&(!mapStatus||saveMemo)?drafts.get(row.id):null;
    if(draft&&draft.revision!==row.revision){feedback.textContent='他の変更があります。メモを確認して入力し直してください。';return}
    const entry={name,region,category,status,memo:draft?.text??row.memo??''};
    const sharedFacility=!!data.sharedFacilities;
    const saved=mapStatus
-    ?await run('flyerMapStatus',{id:row.id,revision:row.revision,status},name+'を保存しました。')
+    ?await run('flyerMapStatus',{id:row.id,revision:row.revision,status,memo:entry.memo},name+'を保存しました。')
     :await run('flyerSave',{id:row.id,revision:row.revision,sharedFacility,entry},name+'を保存しました。');
    if(saved){
     if(draft===drafts.get(row.id))drafts.delete(row.id);
+    else if(mapStatus&&!saveMemo){
+     const pending=drafts.get(row.id),updated=data.rows.find(item=>item.id===row.id);
+     if(pending?.revision===row.revision&&updated&&updated.memo===row.memo)pending.revision=updated.revision;
+    }
     remember(row);
     rowMessages.set(row.id,{text:'保存しました。'});
    }else rowMessages.set(row.id,{text:message.textContent});
@@ -109,9 +114,10 @@ export function openFlyerVenues(event,addImmediately=false){
   if(withMemo){
    const memo=document.createElement('textarea');memo.maxLength=2000;memo.rows=2;
    memo.setAttribute('aria-label','メモ');memo.value=drafts.get(row.id)?.text??row.memo??'';
-   memo.oninput=()=>drafts.set(row.id,{revision:row.revision,text:memo.value});
-   const button=document.createElement('button');button.type='button';button.dataset.quickStatus='';
-   button.textContent='メモを保存';button.onclick=()=>save(row.status);box.append(memo,button);
+   const label=document.createElement('label');label.textContent='メモ';label.append(memo);
+   memo.oninput=()=>{feedback.textContent='';rowMessages.delete(row.id);drafts.set(row.id,{revision:row.revision,text:memo.value})};
+   const button=document.createElement('button');button.type='button';button.dataset.saveMemo='';
+   button.textContent='メモを保存';button.onclick=()=>save(row.status,true);box.append(label,button);
   }
   feedback.textContent=rowMessages.get(row.id)?.text||'';box.append(feedback);
   return box;
@@ -136,8 +142,24 @@ export function openFlyerVenues(event,addImmediately=false){
   const missing=registered.filter(row=>!flyerLocation(row));
   q('[data-review-places]').textContent=reviewOnly?'すべての施設に戻る':'場所の要確認（'+missing.length+'件）';
   const match=rows.filter(row=>(!reviewOnly||missing.some(item=>item.id===row.id))&&(!region.value||row.region===region.value)&&(!category.value||row.category===category.value)&&(!q('[data-filter-status]').value||row.status===q('[data-filter-status]').value)&&matchesSearch([row.name,...(row.aliases||[]),...(flyerLocationInfo(row)?.aliases||[])],q('[data-search]').value));
-  const list=q('[data-list]'),desired=[];
   const scrollTop=dialog.scrollTop;
+  if(!mapView)renderList(match,rows,visibleOnMap,pastDeclines);
+  q('[data-count]').textContent=data?match.length+'施設':'';
+  const refused=(data?.declineHistory||data?.refused||[]).map(row=>`<li><strong>${esc(row.name)}</strong> ／ ${esc(row.eventTitle)} ／ ${esc(row.refusedOn)}${row.memo?`<p class="memo">${esc(row.memo)}</p>`:''}</li>`).join('')||'<li>履歴はありません。</li>';
+  const recovery=data?.declineFields&&!data.archived&&editing()?(data.refused||[]).filter(row=>!row.restoredAt):[];
+  const restoreMarkup=recovery.map(row=>`<li><button type="button" class="secondary" data-restore-flyer="${esc(row.id)}" data-from="${esc(row.eventId)}">一覧に戻す</button> ${esc(row.region)} ／ ${esc(row.name)}</li>`).join('');
+  if(refused+restoreMarkup!==refusedMarkup){q('[data-refused]').innerHTML=refused+restoreMarkup;refusedMarkup=refused+restoreMarkup}
+  mapView?.update(match.filter(visibleOnMap),!!data?.archived,busy,rowMessages);
+  if(dialog.scrollTop!==scrollTop)dialog.scrollTop=scrollTop;
+  updateControls();
+ }
+ function renderList(match,rows,visibleOnMap,pastDeclines){
+  const list=q('[data-list]'),desired=[];
+  q('[data-totals]').replaceChildren(...statuses.map(status=>{
+   const item=document.createElement('span');
+   item.textContent=status+' '+match.filter(row=>row.status===status).length+'件';
+   return item;
+  }));
   let lastGroup;
   for(const row of match.sort((a,b)=>compare(a.region,b.region)||compare(a.category,b.category)||compare(orderName(a),orderName(b)))){
    const group=JSON.stringify([row.region,row.category]);
@@ -189,14 +211,6 @@ export function openFlyerVenues(event,addImmediately=false){
     const add=document.createElement('button');add.type='button';add.className='primary';add.dataset.addFromSearch='';add.textContent='「'+term+'」を新しく追加';add.disabled=busy||!allowed();list.append(add);
    }
   }
-  q('[data-count]').textContent=data?match.length+'施設':'';
-  const refused=(data?.declineHistory||data?.refused||[]).map(row=>`<li><strong>${esc(row.name)}</strong> ／ ${esc(row.eventTitle)} ／ ${esc(row.refusedOn)}${row.memo?`<p class="memo">${esc(row.memo)}</p>`:''}</li>`).join('')||'<li>履歴はありません。</li>';
-  const recovery=data?.declineFields&&!data.archived&&editing()?(data.refused||[]).filter(row=>!row.restoredAt):[];
-  const restoreMarkup=recovery.map(row=>`<li><button type="button" class="secondary" data-restore-flyer="${esc(row.id)}" data-from="${esc(row.eventId)}">一覧に戻す</button> ${esc(row.region)} ／ ${esc(row.name)}</li>`).join('');
-  if(refused+restoreMarkup!==refusedMarkup){q('[data-refused]').innerHTML=refused+restoreMarkup;refusedMarkup=refused+restoreMarkup}
-  mapView?.update(match.filter(visibleOnMap),!!data?.archived,busy,rowMessages);
-  if(dialog.scrollTop!==scrollTop)dialog.scrollTop=scrollTop;
-  updateControls();
  }
  function updateControls(){
   q('[data-add]').hidden=source.closest('.flyer-actions').hidden=!editing()||!!data?.archived;
@@ -204,8 +218,8 @@ export function openFlyerVenues(event,addImmediately=false){
   q('[data-refresh]').disabled=busy||!allowed();
   q('[data-flyer-migration]').hidden=!(data?.migrationRequired===true&&!data?.archived&&editing());
   q('[data-migration-preview]').disabled=busy;
-  for(const button of dialog.querySelectorAll('[data-add],[data-quick-status],[data-edit-flyer],[data-find-flyer],[data-restore-flyer]'))button.disabled=!available;
-  for(const button of dialog.querySelectorAll('[data-map-status] button'))button.disabled=busy||!canMapStatus();
+  for(const button of dialog.querySelectorAll('[data-add],[data-save-memo],.flyer-quick textarea,[data-quick-status],[data-edit-flyer],[data-find-flyer],[data-restore-flyer]'))button.disabled=!available;
+  for(const button of dialog.querySelectorAll('[data-map-status] :is(button,textarea)'))button.disabled=busy||!canMapStatus();
   source.disabled=!available;region.disabled=category.disabled=busy;
   q('[data-close-flyers]').disabled=busy;
   q('[data-carry]').disabled=!available||!source.value;
@@ -820,15 +834,19 @@ export function openFlyerVenues(event,addImmediately=false){
   if(!mapView)return false;
   void openMap();return true;
  };
+ const loadMap=()=>import('./flyer-map.js?v=20261221-stage1');
+ if(window.requestIdleCallback)window.requestIdleCallback(()=>{
+  if(dialog.open&&!mapView&&!mapOpening)loadMap().then(module=>module.loadStyles()).catch(()=>{});
+ });
  q('[data-open-map]').onclick=()=>openMap();
  async function openMap(focusId){
   const host=q('[data-map-panel]'),button=q('[data-open-map]');
   if(mapOpening)return;
   if(mapView&&focusId){mapView.focus(focusId);return}
-  if(mapView){mapView.destroy();mapView=null;host.hidden=true;q('[data-list]').hidden=false;button.textContent='地図で見る';return}
-  mapOpening=true;host.hidden=false;host.textContent='地図を読み込み中…';
+  if(mapView){mapView.destroy();mapView=null;host.hidden=true;q('[data-results]').hidden=false;button.textContent='地図で見る';redraw();return}
+  mapOpening=true;host.hidden=false;host.textContent='地図を読み込み中…';host.scrollIntoView({block:'nearest'});
   try{
-   const {mountFlyerMap}=await import('./flyer-map.js?v=20261212-93b');
+   const {mountFlyerMap}=await loadMap();
    if(!dialog.open)return;
    mapView=await mountFlyerMap(host,{
     canEdit:editing,canMapStatus,
@@ -837,7 +855,7 @@ export function openFlyerVenues(event,addImmediately=false){
     find:id=>{const row=data?.rows.find(row=>row.id===id);if(row)edit(row,true)}
    });
    if(!dialog.open){mapView.destroy();mapView=null;return}
-   button.textContent='一覧に戻る';q('[data-list]').hidden=true;redraw();
+   button.textContent='一覧に戻る';q('[data-results]').hidden=true;redraw();
    if(focusId)mapView.focus(focusId);
    else host.querySelector('.flyer-map-canvas').scrollIntoView({block:'center'});
   }catch{if(dialog.open)host.textContent='地図を読み込めませんでした。「地図で見る」で再試行できます。'}
