@@ -55,7 +55,29 @@ const {chromium}=require('playwright');
    await page.evaluate(async()=> (await import('/flyer-venues.js')).openFlyerVenues({id:'event',title:'落語会'}));
    await page.locator('[data-focus-pin]').waitFor({state:'attached'});
    assert(await page.locator('[data-region]').isVisible());
-   assert(await page.locator(".flyer-chips button").evaluateAll(items=>items.every(el=>el.scrollWidth<=el.clientWidth)));
+   if(role==='admin'&&!archived){
+    const filters=page.locator('.flyer-chips button');
+    assert.deepEqual(await filters.allTextContents(),['すべて','未依頼','依頼済み','掲示済み','見送り']);
+    for(const width of [320,390]){
+     await page.setViewportSize({width,height:844});
+     for(const button of await filters.all()){
+      await button.tap();
+      const boxes=await filters.evaluateAll(nodes=>nodes.map(el=>{
+       const range=document.createRange();
+       range.selectNodeContents(el);
+       const text=range.getBoundingClientRect(),box=el.getBoundingClientRect();
+       return {x:box.x,y:box.y,right:box.right,width:box.width,height:box.height,
+        fits:text.left>=box.left&&text.right<=box.right&&el.scrollWidth<=el.clientWidth};
+      }));
+      assert(boxes.every((box,i)=>box.fits&&box.height===48&&box.y===boxes[0].y&&
+       Math.abs(box.width-boxes[0].width)<1&&box.x>=0&&box.right<=width&&
+       (!i||box.x>boxes[i-1].right)),JSON.stringify(boxes));
+     }
+     await filters.first().tap();
+     await page.locator('.flyer-dialog').evaluate(el=>el.scrollTop=0);
+     await page.screenshot({path:'test-artifacts/filters-'+width+'.png'});
+    }
+   }
    for(const label of ['要約','明細']){
     const summary=page.locator('[data-results] summary',{hasText:label});
     await summary.tap();

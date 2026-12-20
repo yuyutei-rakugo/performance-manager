@@ -42,37 +42,80 @@ const server=http.createServer((req,res)=>{
  try{
   await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
   const url='http://127.0.0.1:'+server.address().port+'/';
-  const page=await browser.newPage({viewport:{width:390,height:844},isMobile:true});
-  page.on('pageerror',e=>console.error(e.message));
-  page.setDefaultTimeout(6000);
+  async function start(){
+   const page=await browser.newPage({viewport:{width:390,height:844},isMobile:true});
+   page.on('pageerror',e=>console.error(e.message));
+   page.setDefaultTimeout(6000);
 
-  await page.goto(url);
-  await page.evaluate(async worker=>{
-   await navigator.serviceWorker.register(worker);
-   await navigator.serviceWorker.ready;
-  },ref(source('install.js'),'sw.js'));
-  await page.waitForFunction(()=>!!navigator.serviceWorker.controller);
-  const card=page.locator('[data-pin-details]');
+   await page.goto(url);
+   await page.evaluate(async worker=>{
+    await navigator.serviceWorker.register(worker);
+    await navigator.serviceWorker.ready;
+   },ref(source('install.js'),'sw.js'));
+   await page.waitForFunction(()=>!!navigator.serviceWorker.controller);
+   await page.reload();
+   await page.locator('[data-focus-pin]').waitFor({state:'attached'});
+   return page;
+  }
+  let page=await start();
+  let card=page.locator('[data-pin-details]');
   async function open(){
    await page.reload();
-   await page.locator('[data-focus-pin]').evaluate(el=>el.click());
+   await page.locator('[data-focus-pin]').waitFor({state:'attached'});
+   await page.locator('[data-open-map]').click();
+   await page.locator('.flyer-map-canvas.leaflet-container canvas').waitFor();
+   await page.locator('.flyer-pin-keys button').evaluate(el=>el.click());
    await card.waitFor();
   }
   await open();
   const cached=()=>page.evaluate(async()=> (await Promise.all((await caches.keys()).map(async k=>(await (await caches.open(k)).keys()).map(r=>r.url)))).flat());
-  const old=await cached();
+  let old=await cached();
   const files=['app.js','cloud.js','flyer-venues.js','flyer-map.js','rakugo-theme.css'];
   for(const file of files)assert(old.some(u=>u.includes('/'+file+'?v=')),file);
   revision=after;
   await open();
   assert.equal(await card.locator('[data-quick-status]').count(),0);
   console.log('PASS reproduced missing buttons with cached pre-103 modules');
+  // A different device cached the list but has not requested the lazy map yet.
+  await page.close();
+  revision=before;
+  page=await start();
+  card=page.locator('[data-pin-details]');
+  assert(!(await cached()).some(u=>u.includes('/flyer-map.js?')));
+  revision=after;
+  const session=await page.context().newCDPSession(page);
+  await session.send('Debugger.enable');
+  const caught=[];
+  session.on('Debugger.paused',async event=>{
+   caught.push(event.data?.description);
+   await session.send('Debugger.resume');
+  });
+  await session.send('Debugger.setPauseOnExceptions',{state:'all'});
+  await page.reload();
+  await page.locator('[data-focus-pin]').waitFor({state:'attached'});
+  await page.locator('[data-open-map]').click();
+  await page.getByText(/地図を読み込めませんでした/).waitFor();
+  old=await cached();
+  for(const file of files)assert(old.some(u=>u.includes('/'+file+'?v=')),file);
+  assert.equal(await page.locator('[data-open-map]').innerText(),'一覧に戻る');
+  assert.match(caught.join(' '),/actions\.canMapStatus is not a function/);
+  console.log('PASS mixed modules:',caught.find(e=>e?.includes('canMapStatus')).split('\n')[0]);
+  await session.detach();
   if(process.env.FLYER_CACHE_FIX) {
    revision=process.env.FLYER_CACHE_FIX;
    await open();
    assert.equal(await card.locator('[data-quick-status]:visible').count(),4);
    assert.equal(await card.locator('textarea').count(),0);
-   console.log('PASS version-only update');
+   const fixed=await cached();
+   for(const file of files){
+    assert(old.some(u=>u.includes('/'+file+'?v=')&&fixed.includes(u)));
+    assert(fixed.some(u=>u.includes('/'+file+'?v=')&&!old.includes(u)));
+   }
+   assert.equal(await card.locator('[aria-pressed=true]').textContent(),'依頼済み');
+   fs.mkdirSync('test-artifacts',{recursive:true});
+   await card.evaluate(el=>el.scrollIntoView({block:'center'}));
+   await page.screenshot({path:'test-artifacts/cache-fix-390.png'});
+   console.log('PASS version-only update: map canvas, pin and 4 status buttons');
   }
   revision=null;
   await open();
