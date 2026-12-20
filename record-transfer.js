@@ -1,4 +1,4 @@
-import {cloud} from './cloud.js?v=20261220-pr3';
+import {cloud} from './cloud.js?v=20261221-flyer-stage1b';
 let legacyRoster;
 export function loadLegacyRoster({force=false}={}){
  if(force)legacyRoster=null;

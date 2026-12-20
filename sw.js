@@ -1,5 +1,5 @@
 const prefix='notebook-static-'+self.registration.scope+'-';
-const staticCache=prefix+'20261221-flyer-stage1';
+const staticCache=prefix+'20261221-flyer-stage1b';
 self.addEventListener('install',()=>self.skipWaiting());
 self.addEventListener('activate',event=>event.waitUntil((async()=>{
  if(typeof caches!=='undefined')for(const key of await caches.keys().catch(()=>[]))if(key.startsWith(prefix)&&key!==staticCache)await caches.delete(key);

@@ -7,8 +7,29 @@ const {chromium}=require('playwright');
   for(const [role,archived] of [['admin',false],['editor',false],['viewer',false],['admin',true]]){
    const page=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true,serviceWorkers:'block'});
    page.setDefaultTimeout(5000);
-   const row={id:'one',name:'中央公民館',region:'銚子市',category:'公共施設',memo:'受付でお渡し',location:{lat:35.734,lng:140.827},status:'未依頼',revision:1};
+   const row={id:'one',name:'セブンイレブン銚子中央町店',region:'銚子市',category:'公共施設',memo:'受付でお渡し',location:{lat:35.734,lng:140.827},status:'未依頼',revision:1};
    const writes=[];
+   async function checkRow(selector,kind){
+    const items=page.locator(selector);
+    await items.first().waitFor();
+    for(const width of [320,390]){
+     await page.setViewportSize({width,height:844});
+     await items.first().evaluate(el=>el.scrollIntoView({block:'center'}));
+     const boxes=await items.evaluateAll(nodes=>nodes.map(el=>{
+      const {x,y,width,height}=el.getBoundingClientRect();
+      return {x,y,width,height,overflow:el.scrollWidth-el.clientWidth};
+     }));
+     assert.equal(boxes.length,4);
+     assert(boxes.every((b,i)=>b.height===48&&b.y===boxes[0].y&&Math.abs(b.width-boxes[0].width)<1&&b.overflow<=0&&
+      (!i||Math.abs(b.x-boxes[i-1].x-boxes[i-1].width-4)<1)),kind+JSON.stringify(boxes));
+     if(kind.endsWith('map')){
+      const legend=await page.locator('.flyer-map-legend .flyer-status').evaluateAll(nodes=>nodes.map(el=>el.getBoundingClientRect().toJSON()));
+      assert.equal(legend.length,4);
+      assert(legend.every((b,i)=>b.y===legend[0].y&&b.height===24&&(!i||Math.abs(b.x-legend[i-1].right-6)<1)));
+     }
+     await page.screenshot({path:'test-artifacts/'+kind+'-'+width+'.png'});
+    }
+   }
    await page.route('**/*',async route=>{
     const url=new URL(route.request().url());
     if(url.hostname!=='127.0.0.1')return route.abort();
@@ -47,7 +68,9 @@ const {chromium}=require('playwright');
    await page.locator('.flyer-dialog').evaluate(el=>el.scrollTop=0);
    await page.screenshot({path:'test-artifacts/list-390.png'});
    await page.locator('.flyer-item').evaluate(el=>el.scrollIntoView({block:'center'}));
-   await page.screenshot({path:'test-artifacts/details-390.png'});
+   const listButtons='.flyer-item [data-quick-status]';
+   if(role==='viewer'||archived)assert.equal(await page.locator(listButtons).count(),0);
+   else if(role==='admin')await checkRow(listButtons,'normal-list');
    await page.locator('[data-focus-pin]').evaluate(el=>el.click());
    const card=page.locator('[data-pin-details]');
    await card.waitFor();
@@ -68,6 +91,7 @@ const {chromium}=require('playwright');
      await card.getByRole('button',{name:label,pressed:true}).waitFor();
      assert.equal(writes.at(-1).action,'flyerSave');
      assert.deepEqual(writes.at(-1).data,{eventId:'event',id:'one',revision:writes.length,sharedFacility:false,entry:{name:row.name,region:row.region,category:row.category,memo:'受付でお渡し',status}});
+     if(status==='依頼済み'&&role==='admin')await checkRow('[data-pin-details] [data-quick-status]','normal-map');
      if(status==='掲示済み'){
       await card.evaluate(el=>el.scrollIntoView({block:'center'}));
       await page.screenshot({path:'test-artifacts/flyer-'+role+'-390.png'});
@@ -87,12 +111,23 @@ const {chromium}=require('playwright');
     assert.equal(row.status,'未依頼');
     await page.locator('[data-open-map]').tap();
     await page.locator('.flyer-visible-memo',{hasText:row.memo}).waitFor();
+    await page.locator(listButtons).nth(1).tap();
+    await page.locator('.flyer-item [data-quick-status][aria-pressed=true]',{hasText:'依頼済み'}).waitFor();
+    assert.equal(row.memo,'次回は午後に訪問');
+    assert.equal(row.status,'依頼済み');
     await page.locator('[data-focus-pin]').evaluate(el=>el.click());
     await page.evaluate(()=>{document.body.classList.remove('standard-view');window.dispatchEvent(new Event('notebook-mode'))});
     await card.getByText('詳細を編集').waitFor();
     await card.locator('textarea').waitFor();
+    if(role==='admin'){
+     await checkRow('[data-pin-details] [data-quick-status]','manage-map');
+     await page.locator('[data-open-map]').tap();
+     await checkRow(listButtons,'manage-list');
+     await page.locator('[data-edit-flyer]').evaluate(el=>el.click());
+     await checkRow('.flyer-editor .flyer-choice','manage-form');
+    }
    }
-   assert.equal(writes.length,role==='viewer'||archived?0:6);
+   assert.equal(writes.length,role==='viewer'||archived?0:7);
    console.log('PASS',role,{archived});
    await page.close();
   }
