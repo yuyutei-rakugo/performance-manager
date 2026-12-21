@@ -679,7 +679,6 @@ aside[aria-label="通知からの移動"]:not([hidden]) {
  body :is(.primary,.event-actions .primary):not(:disabled){background-color:#b85450;border-color:#b85450}
  body dialog .editor-bar:not(.flyer-save-footer),body .schedule-editor .editor-bar .form-actions{top:49px}
  body .flyer-map{font-size:.78rem;font-weight:400;text-decoration:underline}
- body .flyer-editor button.link-assist{display:block;margin:8px auto;font-size:.82rem;background:transparent;border:0;text-decoration:underline;color:#325e85}
  .flyer-editor .flyer-location-buttons{grid-template-columns:1fr 1fr}
  .flyer-editor .flyer-location-buttons button:last-child{grid-column:auto}
  .flyer-editor .place-search-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:6px;margin:6px 0}
@@ -690,7 +689,7 @@ aside[aria-label="通知からの移動"]:not([hidden]) {
 }
 .place-search-row{display:flex;align-items:end;gap:8px;flex-wrap:wrap}
 .place-search-row>div{flex:1;min-width:120px}
-.flyer-item a[aria-label*="Google"],button.link-assist{font-size:13px;background:none;color:#435d74;border:0;text-decoration:underline;padding:4px}
+.flyer-item a[aria-label*="Google"]{font-size:13px;background:none;color:#435d74;border:0;text-decoration:underline;padding:4px}
 @media screen and (max-width:480px){
  body dialog .return-bar{gap:4px;padding-inline:4px;flex-wrap:wrap}
  body dialog .return-bar button:not([hidden]){padding-inline:4px;font-size:13px;min-width:32px}
@@ -745,3 +744,31 @@ body:has(#cloud-login:not([hidden])) > .return-bar [data-return],
 .pin-login-dialog .return-bar [data-return]{display:none}
 body #cloud-login.primary{background:#a61c30;color:white;border-color:#a61c30}
 .flyer-dialog .flyer-quick,.flyer-editor .flyer-choices,.flyer-dialog .flyer-chips{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+
+.flyer-editor button.link-assist,.flyer-editor .pin-guide,.flyer-editor .flyer-save-footer .pin-caution{
+ display:block;width:100%;margin:6px 0;padding:8px 10px;font-size:1rem;font-weight:700;line-height:1.45;
+ color:#163857;background:#edf6ff;border:2px solid #36658a;border-radius:10px;white-space:normal;overflow-wrap:anywhere
+}
+.flyer-editor .pin-guide,.flyer-editor .flyer-save-footer .pin-caution{background:#fff4d6;color:#503504;border:0;text-align:left}
+.flyer-editor .pin-guide{font-size:1.1rem}
+.flyer-editor .flyer-save-footer .pin-caution[hidden]{display:none}
+.flyer-dialog .flyer-pin-details{scroll-margin-top:70px}
+.flyer-pin-details strong{font-size:1.2rem}
+.flyer-dialog :is([data-find-flyer],[data-nearby-list] button,.flyer-pin-details>div>button),.flyer-editor button.link-assist{
+ min-height:48px;max-width:100%;white-space:normal;overflow-wrap:anywhere
+}
+.flyer-confirmation .flyer-inline-map{scroll-margin-top:0}
+.flyer-editor .flyer-inline-map>button{padding-inline:6px;white-space:normal}
+@media(max-height:720px){
+ .flyer-editor .flyer-editor-name,.flyer-editor .flyer-save-footer{margin-block:2px}
+ .flyer-editor .flyer-save-footer{padding-block:4px}
+ .flyer-editor .pin-guide,.flyer-editor .flyer-save-footer .pin-caution{padding:4px;font-size:1rem;line-height:1.35}
+}
+dialog.flyer-editor[open]{display:flex;flex-direction:column}
+dialog.flyer-editor>.return-bar{flex:none}
+dialog.flyer-editor>.dialog-body{min-height:0;overflow:hidden}
+.flyer-confirmation .flyer-map-canvas{height:clamp(160px,28dvh,280px)}
+.flyer-editor .flyer-inline-map .leaflet-control-zoom a{width:44px;height:44px;line-height:44px}
+@media(max-height:720px){
+ .flyer-confirmation .flyer-map-canvas{height:clamp(144px,23dvh,166px)}
+}
