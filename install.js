@@ -21,7 +21,7 @@
    window.open('https://line.me/R/share?text='+encodeURIComponent('結友亭の帳面\n公演予定・稽古出欠はこちら\n'+url.href),'_blank','noopener,noreferrer');
   }
  });
- const worker='./sw.js?v=20261221-refresh';
+ const worker='./sw.js?v=20261222-toolbar';
  const current=new URL(document.currentScript?.src||worker,location.href).searchParams.get('v');
  const service=navigator.serviceWorker;
  let registration,lastCheck=0,checking,opening=false,available;
@@ -70,9 +70,10 @@
  const manual=button('最新に更新',()=>{
   if(!editing()||confirm('保存していない入力は失われます。開き直しますか？'))reopen();
  });
- const hero=document.querySelector('main .hero');
- if(hero)hero.after(manual);
- else document.querySelector('main')?.prepend(manual);
+ manual.className='secondary';manual.dataset.refresh='';
+ document.addEventListener('DOMContentLoaded',()=>{
+  document.querySelector('body > .return-bar :is([data-open-settings],#settings-open)')?.before(manual);
+ });
 
  const banner=document.createElement('aside');
  banner.className='version-notice';banner.setAttribute('role','alert');
@@ -94,7 +95,7 @@
  }
  async function latest(){
   // update() keeps the original script URL, even when its contents change.
-  const url=new URL('./index.html?v=20261221-refresh',location.href);
+  const url=new URL('./index.html?v=20261222-toolbar',location.href);
   url.searchParams.set('_check',Date.now());
   const response=await fetch(url,{cache:'no-store',signal:AbortSignal.timeout(8000)});
   if(!response.ok)throw Error();
