@@ -1,13 +1,13 @@
 import {mountAttendanceLink} from './attendance-link.js?v=20261208-final-review';
-import {attendanceEdits,attendanceLinkForm,attendanceSlot,mountMealEditor,mealFormValues} from './meal-attendance.js?v=20261221-pin-save';
+import {attendanceEdits,attendanceLinkForm,attendanceSlot,mountMealEditor,mealFormValues} from './meal-attendance.js?v=20261221-refresh';
 import {escapeHtml as esc} from './ui-text.js?v=20261208-final-review';
 import {performanceCountdown,japanDay} from './performance-countdown.js?v=20261208-final-review';
 import {startEditor,finishEditor,hasEditorDraft,leaveEditor,guardEditor,editorState,saveRecovery,recoveryScope,recoveredEditState} from './editor-dialog.js?v=20261212-design';
 import {performerPicker,updatePerformerPickers,readPerformer,showPerformerRoster} from './performer-picker.js?v=20261208-final-review';
 import {readCategories,saveCategories,validCategories,categoryOptions,mountCategories,mountCategoryAdder} from './categories.js?v=20261212-design';
 import {mountScheduleImport} from './schedule-import.js?v=20261208-final-review';
-import {loadLegacyRoster,scheduleChange,scheduleChangeBadge,preparationTemplates,draftTask,duplicateSchedule,copyScheduleInvite,eventAfterparty,validPerformer,timeline,formatDuration,toRecord,readRecords,importRecords,mergedRecords} from './record-transfer.js?v=20261221-pin-save';
-import {cloud,startCloud,mountAccount} from './cloud.js?v=20261221-pin-save';
+import {loadLegacyRoster,scheduleChange,scheduleChangeBadge,preparationTemplates,draftTask,duplicateSchedule,copyScheduleInvite,eventAfterparty,validPerformer,timeline,formatDuration,toRecord,readRecords,importRecords,mergedRecords} from './record-transfer.js?v=20261221-refresh';
+import {cloud,startCloud,mountAccount} from './cloud.js?v=20261221-refresh';
 'use strict';
 
 const key = 'yuitei.events.v1';
@@ -70,7 +70,7 @@ let events = [];
 let noticeTimer;
 let storageReadable = true;
 
-async function openFlyerVenues(event,add=false){
+async function openFlyerVenues(event,add=false,restoreMap=false){
   const actions=eventDialog.querySelector('.event-flyer-actions');
   if(actions.hasAttribute('aria-busy'))return;
   actions.setAttribute('aria-busy','true');
@@ -79,11 +79,16 @@ async function openFlyerVenues(event,add=false){
   status.textContent='掲示先を読み込んでいます…';
   actions.after(status);
   try{
-    const flyers=await import('./flyer-venues.js?v=20261221-pin-save');
+    const flyers=await import('./flyer-venues.js?v=20261221-refresh');
     status.remove();
-    if(actions.isConnected&&eventDialog.open&&(!add||cloud.can('editing')))flyers.openFlyerVenues(event,add);
+    if(actions.isConnected&&eventDialog.open&&(!add||cloud.can('editing')))flyers.openFlyerVenues(event,add,restoreMap);
   }catch{
-    status.textContent='掲示先を読み込めませんでした。ページを再読み込みしてください。';
+    window.notebookUpdate?.check();
+    status.textContent=navigator.onLine?'掲示先を読み込めませんでした。':'通信が切れています。接続後に再試行してください。';
+    const reload=document.createElement('button');
+    reload.type='button';reload.className='primary version-action';reload.textContent='新しい版に開き直す';
+    reload.onclick=()=>window.notebookUpdate.reopen();
+    status.append(reload);
   }finally{
     actions.removeAttribute('aria-busy');
   }
@@ -137,11 +142,24 @@ const updateAttendanceLink=mountAttendanceLink('event',{
  keepPage:()=>attendanceEdits()!=='clean'||hasEditorDraft(eventDialog),
 });
 let requestedEvent=new URLSearchParams(location.search).get('detail');
+const entryUrl=new URL(location.href);
+const restoreFlyers=entryUrl.searchParams.get('flyers');
+if(entryUrl.searchParams.has('_refresh')){
+  entryUrl.searchParams.delete('_refresh');
+  entryUrl.searchParams.delete('flyers');
+  if(restoreFlyers)entryUrl.searchParams.delete('detail');
+  history.replaceState(history.state,'',entryUrl);
+}
 function render() {
   updateAttendanceLink();
   if(requestedEvent&&cloud.state.ready!==false&&(!cloud.state.configured||cloudLoaded)){
     const id=requestedEvent;requestedEvent='';
-    if(events.some(item=>item.id===id&&!item.archivedAt))queueMicrotask(()=>renderDetails(id));
+    if(events.some(item=>item.id===id&&!item.archivedAt))queueMicrotask(()=>{
+      renderDetails(id);
+      if(restoreFlyers&&eventDialog.querySelector('[data-flyers]')){
+        openFlyerVenues(events.find(item=>item.id===id),false,restoreFlyers==='map');
+      }
+    });
     else notify('指定の公演予定は見つかりませんでした。');
   }
   eventRecovery.render();
@@ -528,7 +546,7 @@ $('schedule').onclick = async click => {
 };
 document.getElementById('next-performance')?.addEventListener('click',event=>{const button=event.target.closest('[data-event]');if(button)renderDetails(button.dataset.event)});
 $('list-tab').onclick = () => render();
-$('calendar-tab').onclick = () => {location.href = 'rehearsals.html?v=20261221-pin-save';};
+$('calendar-tab').onclick = () => {location.href = 'rehearsals.html?v=20261221-refresh';};
 $('new-event').onclick = () => renderForm();
 $('data-open').onclick = () => $('data-dialog').showModal();
 guardEditor(eventDialog);
@@ -607,6 +625,6 @@ document.querySelector('.workspace')?.append(reservationsButton);
 cloud.onState(state=>{reservationsButton.hidden=state.provider!=='apps-script'||!cloud.can('edit')});
 reservationsButton.onclick=async()=>{
  if(!cloud.can('editing'))return;
- const {openReservationDocuments}=await import('./reservation-documents.js?v=20261221-pin-save');
+ const {openReservationDocuments}=await import('./reservation-documents.js?v=20261221-refresh');
  if(cloud.state.role)openReservationDocuments();
 };
