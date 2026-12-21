@@ -772,3 +772,16 @@ dialog.flyer-editor>.dialog-body{min-height:0;overflow:hidden}
 @media(max-height:720px){
  .flyer-confirmation .flyer-map-canvas{height:clamp(144px,23dvh,166px)}
 }
+
+body button.version-action{
+ display:block;width:100%;min-height:52px;margin:8px 0;
+ font-size:18px;font-weight:700;line-height:1.4;white-space:normal
+}
+body .version-notice{
+ position:sticky;top:0;z-index:10000;flex:none;box-sizing:border-box;
+ width:100%;padding:12px 16px;background:#fff3cc;color:#442c10;
+ border-bottom:3px solid #a61c30;font-size:18px;font-weight:700;line-height:1.5
+}
+body>.version-notice{position:fixed;left:0}
+.version-notice button.version-action{margin-bottom:0}
+body button.version-action[hidden]{display:none}
