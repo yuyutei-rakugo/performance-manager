@@ -31,7 +31,9 @@ const server=http.createServer((req,res)=>{
  if(path==='cloud.js')body+="\nObject.assign(state,{provider:'apps-script',ready:true,configured:true,user:{uid:'test'},role:'admin'});";
  if(path==='app.js')body=`
   import {cloud} from './${ref(body,'cloud.js')}';
-  cloud.flyer=async()=>({rows:[{id:'one',name:'セブンイレブン銚子中央町店',region:'銚子市',category:'店舗',memo:'',location:{lat:35.734,lng:140.827},status:'依頼済み',revision:1}],categories:['店舗'],sources:[],refused:[],archived:false});
+  cloud.flyer=async action=>action==='flyerResolveGoogleLink'
+    ?{address:'千葉県銚子市川口町一丁目2050番地の3',name:'セブンイレブン銚子中央町店'}
+    :({googleShare:true,locationFields:true,rows:[{id:'one',name:'セブンイレブン銚子中央町店',region:'銚子市',category:'店舗',memo:'',location:{lat:35.734,lng:140.827},status:'依頼済み',revision:1}],categories:['店舗'],sources:[],refused:[],archived:false});
   const flyers=await import('./${ref(body,'flyer-venues.js')}');
   flyers.openFlyerVenues({id:'event',title:'落語会'});`;
  res.writeHead(200,{'Content-Type':path.endsWith('.js')?'text/javascript':'text/css','Cache-Control':path==='sw.js'?'no-cache':'public,max-age=86400'});
@@ -127,5 +129,39 @@ const server=http.createServer((req,res)=>{
   assert.equal(await card.locator('[data-quick-status]:visible').count(),4);
   await card.locator('textarea').waitFor();
   console.log('PASS new UI with old worker and old cache entries still present');
+  await page.close();
+  revision='1ba6857996ed894b601bcdbbac5218a1dc313449'; // #106
+  page=await start();
+  async function preview(){
+   await page.evaluate(()=>{
+    document.body.classList.remove('standard-view');
+    window.dispatchEvent(new Event('notebook-mode'));
+    const remote=window.fetch;
+    window.fetch=(url,...args)=>{
+     if(String(url).startsWith('https://msearch.gsi.go.jp/'))return Promise.resolve(Response.json([
+      {properties:{title:'千葉県銚子市川口町一丁目2050番地'},geometry:{coordinates:[140.85,35.73]}}
+     ]));
+     if(String(url).startsWith('https://photon.komoot.io/'))return Promise.resolve(Response.json({features:[]}));
+     return remote(url,...args);
+    };
+   });
+   await page.locator('[data-find-flyer]').evaluate(el=>el.click());
+   await page.locator('.link-assist').click();
+   await page.locator('[name=mapUrl]').fill('https://maps.app.goo.gl/rough');
+   await page.locator('.flyer-confirmation .flyer-adjust-pin').waitFor();
+  }
+  await preview();
+  const previous=await cached();
+  revision=null;
+  await page.reload();
+  await preview();
+  await page.getByRole('button',{name:'この位置で保存'}).waitFor();
+  await page.locator('.pin-caution').waitFor();
+  const refreshed=await cached();
+  for(const file of [...files,'flyer-place-picker.js']){
+   assert(previous.some(u=>u.includes('/'+file+'?v=')&&refreshed.includes(u)),file);
+   assert(refreshed.some(u=>u.includes('/'+file+'?v=')&&!previous.includes(u)),file);
+  }
+  console.log('PASS approximate save action with #106 worker and cache still present');
  }finally{await browser.close();server.close()}
 })();

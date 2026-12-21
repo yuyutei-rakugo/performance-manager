@@ -59,7 +59,8 @@ export async function mountFlyerMap(host,actions){
  }
  const approximateLabel=document.createElement('span');
  approximateLabel.className='flyer-approx-label';approximateLabel.textContent='輪郭のピンは概略位置';host.querySelector('[data-map-count]').after(approximateLabel);
- canvas.after(legend,host.querySelector('[data-map-count]'),approximateLabel,host.querySelector('[data-unlocated]'));
+ const details=host.querySelector('[data-pin-details]');
+ canvas.after(details,legend,host.querySelector('[data-map-count]'),approximateLabel,host.querySelector('[data-unlocated]'));
  const view=map(canvas,{preferCanvas:true,scrollWheelZoom:false,maxZoom:21}).setView([35.85,140.72],11);
  const background=tileLayer('https://cyberjapandata.gsi.go.jp/xyz/pale/{z}/{x}/{y}.png',{
   attribution:'<a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank" rel="noopener noreferrer">地理院タイル</a> | © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors</a>',updateWhenIdle:true,keepBuffer:0,updateWhenZooming:false,maxNativeZoom:17,maxZoom:21,referrerPolicy:'no-referrer'
@@ -67,7 +68,7 @@ export async function mountFlyerMap(host,actions){
  const warning=host.querySelector('[data-tile-warning]');
  background.on('loading',()=>{warning.hidden=true});
  background.on('tileerror',()=>{warning.hidden=false});
- const pins=new Map(),details=host.querySelector('[data-pin-details]');
+ const pins=new Map();
  const estimated=new Map();
  const nearbyList=host.querySelector('[data-nearby-list]'),nearbyButton=host.querySelector('[data-nearby]');
  const locateButton=host.querySelector('[data-locate-me]'),locationResult=host.querySelector('[data-location-result]');
@@ -76,7 +77,7 @@ export async function mountFlyerMap(host,actions){
  const position=row=>flyerLocation(row)||estimated.get(addressKey(row));
  const distanceText=pin=>{
   const meters=view.distance(userPosition,pin.coordinate);
-  return (pin.approximate?'概略位置 · 距離の目安 ':'直線距離の目安 ')+(meters<1000?Math.round(meters)+' m':(meters/1000).toFixed(1)+' km');
+  return (pin.approximate?'概略位置 · 現在地から直線で約 ':'現在地から直線で約 ')+(meters<1000?Math.round(meters)+' m':(meters/1000).toFixed(1)+' km');
  };
  function renderNearby(){
   if(nearbyList.hidden||!userPosition)return;
@@ -85,7 +86,7 @@ export async function mountFlyerMap(host,actions){
   for(const [id,pin] of sorted){
    const item=document.createElement('li'),button=document.createElement('button');
    button.type='button';button.textContent=pin.label+' ／ '+distanceText(pin);
-   button.onclick=()=>show(id,true);
+   button.onclick=()=>focus(id);
    item.append(button);list.append(item);
   }
   nearbyList.replaceChildren(sorted.length?list:'条件に合う施設がありません。');
@@ -99,6 +100,7 @@ export async function mountFlyerMap(host,actions){
   if(automatic&&pins.size){
    if(!view.getBounds().pad(-.1).contains(xy))view.fitBounds([xy,...Array.from(pins.values(),pin=>pin.coordinate)],{padding:[30,30],maxZoom:16,animate:false});
   }else view.setView(xy,Math.max(view.getZoom(),16),{animate:false});
+  if(selected)details.querySelector('[data-distance]').textContent=distanceText(pins.get(selected));
   renderNearby();
  });
  function showUnlocated(rows,readOnly,busy){
@@ -147,7 +149,7 @@ export async function mountFlyerMap(host,actions){
   details.hidden=!pin;
   if(pin){details.dataset.status=pin.statusIndex;details.replaceChildren(pin.content());}
   else details.replaceChildren();
-  if(pin&&scroll)details.scrollIntoView({block:'nearest'});
+  if(pin&&scroll)details.scrollIntoView({block:'start'});
  }
  function venueDetails(row,readOnly,mapStatus,busy,result,neighbors,approximate){
   const content=document.createElement('div');
@@ -159,12 +161,16 @@ export async function mountFlyerMap(host,actions){
   if(approximate){
    const notice=document.createElement('p');notice.textContent='概略位置（住所に基づく目安）';content.append(notice);
   }
-  if(userPosition){
-   const distance=document.createElement('p');distance.textContent=distanceText(pins.get(row.id));content.append(distance);
-  }
+  const distance=document.createElement('p');distance.dataset.distance='';
+  if(userPosition)distance.textContent=distanceText(pins.get(row.id));
+  content.append(distance);
   const search=document.createElement('a');
   search.href=flyerSearchUrl(row);search.textContent='Googleマップで探す';search.target='_blank';search.rel='noopener noreferrer';content.append(search);
   if(!readOnly){
+   const place=document.createElement('button');
+   place.type='button';place.className='secondary';place.textContent=approximate?'場所を登録':'場所を変更';
+   place.disabled=busy;place.onclick=()=>actions.find(row.id);
+   content.append(place);
    const button=document.createElement('button');button.type='button';button.className='secondary';button.textContent='詳細を編集';
    button.disabled=busy;button.onclick=event=>{event.stopPropagation();actions.edit(row.id)};
    content.append(actions.quick(row,{withMemo:true}),button);

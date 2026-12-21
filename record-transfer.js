@@ -1,4 +1,4 @@
-import {cloud} from './cloud.js?v=20261221-link-map';
+import {cloud} from './cloud.js?v=20261221-pin-save';
 let legacyRoster;
 export function loadLegacyRoster({force=false}={}){
  if(force)legacyRoster=null;
@@ -88,7 +88,7 @@ export function eventAfterparty(source){
  return {name,details,urls};
 }
 export function scheduleInvite(type,source){
- const url=new URL(type==='event'?'./':'rehearsals.html?v=20261221-link-map',location.href);
+ const url=new URL(type==='event'?'./':'rehearsals.html?v=20261221-pin-save',location.href);
  url.search='';url.hash='';url.searchParams.set('detail',source.id);
  const day=/^\d{4}-\d{2}-\d{2}$/.test(source.date)?new Intl.DateTimeFormat('ja-JP',{timeZone:'Asia/Tokyo',year:'numeric',month:'long',day:'numeric',weekday:'short'}).format(new Date(source.date+'T12:00:00+09:00')):source.date;
  const party=type==='event'?eventAfterparty(source):null;
