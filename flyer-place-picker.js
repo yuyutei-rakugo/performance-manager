@@ -1,4 +1,4 @@
-import {loadStyles,showCurrentPosition} from './flyer-map.js?v=20261221-flyer-stage1b';
+import {loadStyles,showCurrentPosition} from './flyer-map.js?v=20261221-stage2';
 import {map, tileLayer, marker, divIcon, control} from './vendor/leaflet/leaflet.min.esm.js';
 export async function mountPlacePicker(host,initial,choose,options={}){
  host.textContent='地図を読み込み中…';
@@ -44,7 +44,7 @@ export async function mountPlacePicker(host,initial,choose,options={}){
   positionMarker.on('dragend',()=>placed(positionMarker.getLatLng()));
  };
  if(initial)setMarker(initial);
- if(initial){submit.disabled=!!options.requireMove;feedback.textContent='赤いピンを指で動かすか、正しい場所を押してください。拡大・縮小は＋／−で操作できます。'}
+ if(initial){submit.disabled=!!options.requireMove;feedback.textContent=options.instruction||'赤いピンを指で動かすか、正しい場所を押してください。拡大・縮小は＋／−で操作できます。'}
  const locate=document.createElement('button');locate.type='button';locate.className='secondary';locate.textContent='現在地へ戻る';
  if(!options.readOnly)host.insertBefore(locate,canvas);
  if(options.readOnly){feedback.textContent='この場所で登録します。違う場合だけ「場所を変更」を押してください。';canvas.setAttribute('aria-label','登録する施設の場所')}

@@ -108,6 +108,9 @@ export async function mountFlyerMap(host,actions){
   if(list.dataset.signature===signature)return;
   list.dataset.signature=signature;panel.hidden=!missing.length;
   panel.querySelector('summary').textContent='ピンのない施設（'+missing.length+'件）';
+  let help=panel.querySelector('p');
+  if(!help){help=document.createElement('p');list.before(help)}
+  help.textContent=readOnly?'場所の登録は管理者・編集者が「管理」または「編集」から行います。施設名と住所をお知らせください。':'「場所を登録」で地図上の位置を指定して保存してください。';
   // Keep the optional review list collapsed so the map remains visible.
   const items=missing.map(row=>{
    const item=document.createElement('li'),address=flyerLocationInfo(row)?.address;
@@ -238,7 +241,7 @@ export async function mountFlyerMap(host,actions){
    previousIds=idsKey;drawVisible();
    const approximateCount=located.filter(row=>!flyerLocation(row)).length;
    approximateLabel.hidden=!approximateCount;
-   host.querySelector('[data-map-count]').textContent='ピン'+located.length+'件・場所未登録'+(rows.length-located.length)+'件';
+   host.querySelector('[data-map-count]').textContent='ピン'+located.length+'件・ピンのない施設'+(rows.length-located.length)+'件';
    showUnlocated(rows,readOnly,busy);renderNearby();
  }
  return {focus,update,destroy(){stopLocation();active=false;view.remove();host.replaceChildren()}

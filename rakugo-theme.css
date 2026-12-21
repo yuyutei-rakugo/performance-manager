@@ -536,7 +536,7 @@ aside[aria-label="通知からの移動"]:not([hidden]) {
 .flyer-dialog .flyer-quick p{font-size:.84rem;margin:2px}
 .flyer-dialog .flyer-row-details button{margin-block:3px}
 .flyer-dialog:has([data-map-panel]:not([hidden])) [data-count]{display:none}
-.flyer-dialog .flyer-chips{scroll-margin-top:74px}
+.flyer-dialog :is(.flyer-chips,[data-review-places]){scroll-margin-top:74px}
 .flyer-dialog [data-map-panel] .flyer-map-canvas{height:clamp(220px,36dvh,380px)}
 .flyer-dialog .flyer-map-actions{margin:4px 0}
 .flyer-dialog .flyer-map-actions button{min-height:44px;padding:5px 10px}
@@ -717,8 +717,12 @@ aside[aria-label="通知からの移動"]:not([hidden]) {
  .flyer-dialog{max-width:calc(100% - 16px)}
  .flyer-dialog>.dialog-body{padding-inline:10px}
 }
-@media(max-width:319px){
- .flyer-dialog .flyer-chips{grid-template-columns:repeat(3,minmax(0,1fr))}
+@media(max-width:480px){
+ .flyer-dialog .flyer-chips{grid-template-columns:repeat(6,minmax(0,1fr));gap:4px}
+ .flyer-dialog .flyer-chips button{grid-column:span 2}
+ .flyer-dialog .flyer-chips button:nth-of-type(4){grid-column:2/span 2}
+ .flyer-dialog .flyer-quick-filters .flyer-chips button{font-size:15px}
+
 }
 
 /* 一覧・地図・編集フォームで同じ4列を使う */
@@ -726,7 +730,7 @@ aside[aria-label="通知からの移動"]:not([hidden]) {
 .flyer-editor .flyer-choices .flyer-choice,.flyer-dialog .flyer-quick button[data-quick-status]{
  position:relative;display:flex;align-items:center;justify-content:center;
  box-sizing:border-box;width:100%;min-width:0;height:48px;margin:0;padding:4px 0;
- font-size:clamp(12px,3.7vw,16px);font-weight:700;line-height:1.25;white-space:nowrap;
+ font-size:clamp(11px,3.45vw,16px);letter-spacing:normal;font-weight:700;line-height:1.25;white-space:nowrap;
 }
 @media(max-width:360px){
  .flyer-dialog :is(.flyer-item,.flyer-pin-details){padding-inline:6px}
@@ -736,3 +740,8 @@ aside[aria-label="通知からの移動"]:not([hidden]) {
  .flyer-editor .place-search-row{grid-template-columns:minmax(0,1fr)}
  .flyer-editor .place-search-row button{max-width:none;width:100%}
 }
+
+body:has(#cloud-login:not([hidden])) > .return-bar [data-return],
+.pin-login-dialog .return-bar [data-return]{display:none}
+body #cloud-login.primary{background:#a61c30;color:white;border-color:#a61c30}
+.flyer-dialog .flyer-quick,.flyer-editor .flyer-choices,.flyer-dialog .flyer-chips{-webkit-text-size-adjust:100%;text-size-adjust:100%}

@@ -1,4 +1,4 @@
-/** 結友亭 共通保存 API。Google Apps Script V8・所有者として実行するウェブアプリ。
+/** 結友亭 共通保存 API v20261221-stage2。Google Apps Script V8・所有者として実行するウェブアプリ。
  * 権限はdrive.fileに限定。必ず同梱appsscript.jsonとセットで配置する。
  * 最初に initializeOwner をエディタで実行。初期PINは1111（OWNER_PINで任意指定も可）。
  * PIN・認証鍵・会員情報を公開リポジトリやログに記録しない。
@@ -26,7 +26,7 @@ function doPost(event){
     req.action==='save'&&['events','rehearsals','history'].includes(req.name))assertAttendanceOpen_();
  if(attendanceCompatibility_()&&['planAttendanceSave','planAttendanceSaveChecked','planAttendanceSaveFromLink','planAttendanceConfirm','planAttendanceRemind'].includes(req.action))
   throw Error('互換運用中のため、この更新は利用できません。');
- if(req.action.startsWith('reservation')||req.action.startsWith('flyer')&&req.action!=='flyerRead'||
+ if(req.action.startsWith('reservation')||req.action.startsWith('flyer')&&!['flyerRead','flyerRecord'].includes(req.action)||
     ['archivePast','attendanceProxy','save'].includes(req.action)){
   if(!attendanceCanManage_(member))throw Error('編集権限が必要です。編集者または管理者に依頼してください。');
  }
@@ -35,7 +35,7 @@ function doPost(event){
  case 'reservationList':case 'reservationPhoto':case 'reservationAdd':case 'reservationReview':case 'reservationContact':data=reservationRequest_(db,member,req);break;
  case 'flyerMigrationPreview':case 'flyerMigrationApply':data=flyerMigration_(db,req);break;
  case 'flyerRestore':data=flyerRequest_(db,req);break;
- case 'flyerRead':case 'flyerSave':case 'flyerRefuse':case 'flyerCarry':case 'flyerImport':data=flyerRequest_(db,req);break;
+ case 'flyerRecord':case 'flyerRead':case 'flyerSave':case 'flyerRefuse':case 'flyerCarry':case 'flyerImport':data=flyerRequest_(db,req);break;
  case 'roster':data={members:db.members.filter(m=>m.active).map(m=>({name:m.name}))};break;
  case 'archivePast':{
   data=archivePast_(db,req,member);
@@ -84,7 +84,7 @@ function doPost(event){
   }
   break;
  }
- case 'session':if(req.remember===true){const props=PropertiesService.getScriptProperties(),key='SESSION_'+digest_(req.token),session=JSON.parse(props.getProperty(key));session.expires=Date.now()+30*24*60*60*1000;props.setProperty(key,JSON.stringify(session))}data={member:publicMember_(member)};break;
+ case 'session':if(req.remember===true){const props=PropertiesService.getScriptProperties(),key='SESSION_'+digest_(req.token),session=JSON.parse(props.getProperty(key));session.expires=Date.now()+180*24*60*60*1000;props.setProperty(key,JSON.stringify(session))}data={member:publicMember_(member)};break;
  case 'read':checkCollection_(req.name);data={doc:attendanceSharedDoc_(db.shared[req.name],req.name,member,db)};break;
  case 'save':checkCollection_(req.name);validCollection_(req.name,req.items);if(!Array.isArray(req.items)||req.items.length>500)throw Error('データの形式を確認してください。');const current=db.shared[req.name];
  // The normal editor changes one item. Initial history also includes built-in records. A legacy client must not bypass
@@ -233,11 +233,16 @@ function output_(data){return ContentService.createTextOutput(JSON.stringify(dat
 function publicMember_(m){return {id:m.id,name:m.name,role:m.role,active:m.active,owner:!!m.owner,eventTools:true,mealAttendance:!attendanceCompatibility_(),mealAttendanceRevision:2,attendanceProxy:attendanceCanManage_(m),...(m.role==='admin'?{attendanceReminderRevision:1}:{})}}
 function login_(db,req){
  const props=PropertiesService.getScriptProperties(),name=String(req.name||'').trim().normalize('NFKC');if(name.length>40)throw Error('登録名または暗証番号が違います。');const known=db.members.some(m=>m.name===name&&m.active),key='ATTEMPT_'+digest_(known?name:'unknown'),attempt=JSON.parse(props.getProperty(key)||'{"count":0,"until":0}'),now=Date.now();
- if(attempt.until>now)throw Error('しばらく待ってからログインしてください。');const member=db.members.find(m=>m.name===name&&m.active);const good=member&&typeof req.pin==='string'&&/^\d{4}$/.test(req.pin)&&hashPin_(member,req.pin)===member.pinHash;
- if(!good){const count=attempt.count+1;props.setProperty(key,JSON.stringify({count:count>=5?0:count,until:count>=5?now+15*60*1000:0}));throw Error('登録名または暗証番号が違います。')}
+ const locked=until=>Error('ログインに繰り返し失敗したため、あと'+Math.ceil((until-now)/1000)+'秒後にお試しください。');
+ if(attempt.until>now)throw locked(attempt.until);
+ const member=db.members.find(m=>m.name===name&&m.active);const good=member&&typeof req.pin==='string'&&/^\d{4}$/.test(req.pin)&&hashPin_(member,req.pin)===member.pinHash;
+ if(!good){const count=attempt.count+1,until=count>=10?now+3*60*1000:0;
+  props.setProperty(key,JSON.stringify({count:until?0:count,until}));
+  if(until)throw locked(until);
+  throw Error('登録名または暗証番号が違います。')}
  props.deleteProperty(key);const token=Utilities.getUuid()+Utilities.getUuid();const all=props.getProperties();for(const k in all)if(k.indexOf('SESSION_')===0){try{if(JSON.parse(all[k]).expires<=now)props.deleteProperty(k)}catch{props.deleteProperty(k)}}
  const ownSessions=Object.entries(props.getProperties()).filter(([k,v])=>k.indexOf('SESSION_')===0&&JSON.parse(v).id===member.id).sort((a,b)=>JSON.parse(a[1]).expires-JSON.parse(b[1]).expires);while(ownSessions.length>=5)props.deleteProperty(ownSessions.shift()[0]);
- props.setProperty('SESSION_'+digest_(token),JSON.stringify({id:member.id,epoch:member.epoch,expires:now+(req.remember===true?30*24:12)*60*60*1000}));return {token,member:publicMember_(member)};
+ props.setProperty('SESSION_'+digest_(token),JSON.stringify({id:member.id,epoch:member.epoch,expires:now+(req.remember===true?180*24:12)*60*60*1000}));return {token,member:publicMember_(member)};
 }
 function authorize_(db,token){if(typeof token!=='string'||token.length>100)throw Error('会員ログインが必要です。');const raw=PropertiesService.getScriptProperties().getProperty('SESSION_'+digest_(token));if(!raw)throw Error('会員ログインが必要です。');const session=JSON.parse(raw),member=db.members.find(m=>m.id===session.id&&m.active);if(!member||session.expires<=Date.now()||session.epoch!==member.epoch)throw Error('ログインの期限が切れました。再ログインしてください。');return member}
 function saveMember_(db,actor,input){
@@ -570,7 +575,13 @@ function flyerRequest_(db,req){
   return true;
  };
  let sync=false,restored=false;
- if(req.action==='flyerRestore'){
+ if(req.action==='flyerRecord'){
+  const index=rows.findIndex(row=>row.id===req.id);
+  const current=rows[index];
+  if(!current||current.revision!==req.revision||keys(current).some(key=>blocked.has(key)))throw Error('この掲示先は更新されました。最新の内容を確認してください。');
+  if(!flyerStatuses_.includes(req.status))throw Error('掲示先の状況を選んでください。');
+  rows[index]={...current,status:req.status,memo:flyerText_(req.memo,2000,true),revision:current.revision+1};
+ }else if(req.action==='flyerRestore'){
   const legacy=flyers.refused.find(row=>row.id===req.id&&row.eventId===req.from&&!row.restoredAt);
   if(!legacy)throw Error('復帰対象が変わりました。一覧を更新してください。');
   const aliases=keys(legacy);
