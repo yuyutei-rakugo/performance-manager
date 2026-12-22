@@ -21,7 +21,7 @@
    window.open('https://line.me/R/share?text='+encodeURIComponent('結友亭の帳面\n公演予定・稽古出欠はこちら\n'+url.href),'_blank','noopener,noreferrer');
   }
  });
- const worker='./sw.js?v=20261222-toolbar';
+ const worker='./sw.js?v=20261222-toolbar2';
  const current=new URL(document.currentScript?.src||worker,location.href).searchParams.get('v');
  const service=navigator.serviceWorker;
  let registration,lastCheck=0,checking,opening=false,available;
@@ -95,7 +95,7 @@
  }
  async function latest(){
   // update() keeps the original script URL, even when its contents change.
-  const url=new URL('./index.html?v=20261222-toolbar',location.href);
+  const url=new URL('./index.html?v=20261222-toolbar2',location.href);
   url.searchParams.set('_check',Date.now());
   const response=await fetch(url,{cache:'no-store',signal:AbortSignal.timeout(8000)});
   if(!response.ok)throw Error();

@@ -1,5 +1,5 @@
 const prefix='notebook-static-'+self.registration.scope+'-';
-const staticCache=prefix+'20261222-toolbar';
+const staticCache=prefix+'20261222-toolbar2';
 self.addEventListener('install',()=>self.skipWaiting());
 self.addEventListener('activate',event=>event.waitUntil((async()=>{
  if(typeof caches!=='undefined')for(const key of await caches.keys().catch(()=>[]))if(key.startsWith(prefix)&&key!==staticCache)await caches.delete(key);
@@ -79,7 +79,7 @@ self.addEventListener('notificationclick',event=>{
  event.notification.close();
  event.waitUntil((async()=>{
   const windows=await self.clients.matchAll({type:'window',includeUncontrolled:true});
-  const indexPath=new URL('index.html?v=20261222-toolbar',self.registration.scope).pathname;
+  const indexPath=new URL('index.html?v=20261222-toolbar2',self.registration.scope).pathname;
   const existing=windows.find(client=>{
    const page=new URL(client.url);
    return page.origin===url.origin&&(page.pathname===url.pathname||

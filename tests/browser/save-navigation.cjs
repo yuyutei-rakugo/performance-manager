@@ -1,3 +1,4 @@
+// v20261222-toolbar2
 const assert = require('node:assert/strict');
 const {readFile,mkdir}=require('node:fs/promises');
 const { chromium, devices } = require('playwright');
@@ -392,7 +393,7 @@ async function main(){
     assert(!await viewer.locator('.reservation-launch').isVisible());
     await viewer.locator('[data-flyers]').click();
     await viewer.locator('.flyer-tools summary').click();
-    assert(await viewer.locator('[data-refresh]').isVisible());
+    assert(await viewer.locator('.flyer-tools [data-refresh]').isVisible());
     await viewer.locator('[data-updated]').filter({hasText:'最終取得'}).waitFor();
     assert(!await viewer.locator('[data-add]').isVisible());
     assert(!await viewer.locator('[data-carry]').isVisible());
