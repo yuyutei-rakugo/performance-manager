@@ -1,13 +1,13 @@
 import {mountAttendanceLink} from './attendance-link.js?v=20261208-final-review';
-import {attendanceEdits,attendanceLinkForm,attendanceSlot,mountMealEditor,mealFormValues} from './meal-attendance.js?v=20261222-toolbar2';
+import {attendanceEdits,attendanceLinkForm,attendanceSlot,mountMealEditor,mealFormValues} from './meal-attendance.js?v=20261226-stage1';
 import {escapeHtml as esc} from './ui-text.js?v=20261208-final-review';
 import {performanceCountdown,japanDay} from './performance-countdown.js?v=20261208-final-review';
 import {startEditor,finishEditor,hasEditorDraft,leaveEditor,guardEditor,editorState,saveRecovery,recoveryScope,recoveredEditState} from './editor-dialog.js?v=20261212-design';
 import {performerPicker,updatePerformerPickers,readPerformer,showPerformerRoster} from './performer-picker.js?v=20261208-final-review';
 import {readCategories,saveCategories,validCategories,categoryOptions,mountCategories,mountCategoryAdder} from './categories.js?v=20261212-design';
 import {mountScheduleImport} from './schedule-import.js?v=20261208-final-review';
-import {loadLegacyRoster,scheduleChange,scheduleChangeBadge,preparationTemplates,draftTask,duplicateSchedule,copyScheduleInvite,eventAfterparty,validPerformer,timeline,formatDuration,toRecord,readRecords,importRecords,mergedRecords} from './record-transfer.js?v=20261222-toolbar2';
-import {cloud,startCloud,mountAccount} from './cloud.js?v=20261222-toolbar2';
+import {loadLegacyRoster,scheduleChange,scheduleChangeBadge,preparationTemplates,draftTask,duplicateSchedule,copyScheduleInvite,eventAfterparty,validPerformer,timeline,formatDuration,toRecord,readRecords,importRecords,mergedRecords} from './record-transfer.js?v=20261226-stage1';
+import {cloud,startCloud,mountAccount} from './cloud.js?v=20261226-stage1';
 'use strict';
 
 const key = 'yuitei.events.v1';
@@ -79,7 +79,7 @@ async function openFlyerVenues(event,add=false,restoreMap=false){
   status.textContent='掲示先を読み込んでいます…';
   actions.after(status);
   try{
-    const flyers=await import('./flyer-venues.js?v=20261222-toolbar2');
+    const flyers=await import('./flyer-venues.js?v=20261226-stage1');
     status.remove();
     if(actions.isConnected&&eventDialog.open&&(!add||cloud.can('editing')))flyers.openFlyerVenues(event,add,restoreMap);
   }catch{
@@ -244,7 +244,8 @@ function renderDetails(id,message='') {
   const program=rows.length?`<div class="program-scroll event-program-layout"><table class="program-table event-program-table" role="table" aria-label="出演順・演目"><colgroup><col class="program-order"><col class="program-performer"><col><col class="program-duration"><col class="program-end"></colgroup><thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">順</th><th scope="col" role="columnheader">演者・仲入り</th><th scope="col" role="columnheader">ネタ・演し物</th><th scope="col" role="columnheader" class="duration-value">持ち<wbr>時間</th><th scope="col" role="columnheader">終了<wbr>予定</th></tr></thead><tbody role="rowgroup">${rows.map((p,i)=>`<tr role="row"><td role="cell">${i+1}</td><td role="cell">${esc(p.type==='break'?'仲入り':p.stageName)}</td><td role="cell">${esc(p.piece)}</td><td role="cell" class="duration-value"><span class="program-mobile-label" aria-hidden="true">持ち時間</span><span>${formatDuration(Number.isFinite(p.minutes)?p.minutes*60:null).replace('分','分<wbr>')}</span></td><td role="cell"><span class="program-mobile-label" aria-hidden="true">終了予定</span><span>${p.end}</span></td></tr>`).join('')}</tbody></table></div>`:'';
 
   const programBlock=rows.length?`<section class="block" id="event-program"><h3>出演順・演目</h3>${program}${rows.length?'<button type="button" class="secondary" id="print-program">番組表を印刷</button>':''}</section>`:'';
-  const afterShow=editable()&&event.date<day&&!event.archivedAt;
+  const showAudience=editable()&&event.date<=day&&!event.archivedAt;
+  const transfer=showAudience&&!isToday&&cloud.state.provider==='apps-script';
   eventDialog.innerHTML = `<div class="dialog-body"><div class="dialog-head"><h2 id="event-heading">${esc(event.title)}</h2><button type="button" data-close="event-dialog" aria-label="閉じる">×</button></div>
     ${scheduleChangeBadge(event,esc)}<p class="${isToday?'show-today':''}">${isToday?'<strong>本日開催</strong> ':''}${dateLabel(event.date)} ${esc(event.time||'時間未定')}<br>会場：${esc(event.venue)}<br>区分　${esc(event.kind||'その他公演')}</p>
     ${isToday?programBlock:''}
@@ -253,8 +254,8 @@ function renderDetails(id,message='') {
     <div class="event-small-actions">${editable()?'<button class="secondary" data-edit>編集する</button><button type="button" class="secondary" data-duplicate>予定を複製</button><button type="button" class="secondary" data-copy-invite>LINE案内文をコピー</button>':''}</div><p class="save-feedback" role="status">${esc(message)}</p>
     ${isToday?'':programBlock}
     <section class="block"><h3>準備チェックリスト</h3>${progressMarkup(event)}${event.checklist.map((item,index) => `<div class="check-row task-summary ${item.excluded?'is-excluded':item.done?'is-complete':'is-pending'}"><span class="task-status">${item.excluded?'対象外':item.done?'✓ 完了':'未完了'}</span><strong>${esc(item.label)}</strong><small>担当：${esc((item.assignees||[]).join('・')||'未設定')} ／ 完了予定：${esc(item.dueDate||'未設定')}</small>${taskAction(item,index,event)}</div>`).join('')}</section>
-    ${afterShow?`<form class="block" id="audience-form"><h3>公演後の記録</h3><label>来場者数（人）<input type="number" name="count" min="0" step="1" max="9007199254740991" value="${esc(event.audienceCount??'')}"></label><label>一言メモ<input name="note" maxlength="300" placeholder="天候・反響など" value="${esc(event.audienceNote)}"></label><button class="secondary">記録を保存</button><p role="status"></p></form>`:''}
-    ${event.memo?.trim()?`<section class="block"><h3>メモ</h3><p class="memo">${esc(event.memo)}</p></section>`:''}<section class="block event-transfer" ${afterShow&&cloud.state.provider==='apps-script'?'':'hidden'}><button type="button" class="primary" id="transfer-event"  ${editable()?'':'disabled'}>${event.archivedAt?'記録を更新する':'終了して記録へ移す'}</button><p class="muted">終了した内容を記録に保存します。元データは転記済みの一覧に残ります。</p></section></div>`;
+    ${showAudience?`<form class="block" id="audience-form"><h3>来場者の記録</h3><label>来場者数（人）<input type="number" name="count" min="0" step="1" max="9007199254740991" value="${esc(event.audienceCount??'')}"></label><label>一言メモ<input name="note" maxlength="300" placeholder="天候・反響など" value="${esc(event.audienceNote)}"></label>${transfer?'<button class="primary" id="transfer-event">終了して記録へ移す</button><p class="muted">来場者数とメモも保存します。元データは転記済みの一覧に残ります。</p>':'<button class="secondary">記録を保存</button>'}<p role="status"></p></form>`:''}
+    ${event.memo?.trim()?`<section class="block"><h3>メモ</h3><p class="memo">${esc(event.memo)}</p></section>`:''}</div>`;
   const current=()=>eventDialog.open&&eventDialog.dataset.eventId===id&&!$('event-form');
   for(const button of eventDialog.querySelectorAll('[data-own-task]'))button.onclick=async()=>{
    const index=Number(button.dataset.ownTask),done=!event.checklist[index].done;
@@ -267,7 +268,7 @@ function renderDetails(id,message='') {
     const result=await cloud.push('eventTask',{id,index,done,revision:detailRevision});
     if(cloudRevision===detailRevision&&events.includes(event)){
      event.checklist[index].done=done;cloudRevision=result.revision;render();
-     if(current())renderDetails(id,'準備項目を保存しました。');
+     if(current()&&!$('audience-form')?.dataset.dirty)renderDetails(id,'準備項目を保存しました。');
     }
     // The shared subscription can redraw the detail before push resolves.
     if(current()&&cloudRevision===result.revision)eventDialog.scrollTop=taskScroll;
@@ -277,30 +278,41 @@ function renderDetails(id,message='') {
    }
   };
   const audience=$('audience-form');
-  if(audience)audience.onsubmit=async e=>{
-   e.preventDefault();
-   const updated={...event,audienceNote:audience.elements.note.value.trim()};
-   if(audience.elements.count.value==='')delete updated.audienceCount;
-   else updated.audienceCount=Number(audience.elements.count.value);
-   const feedback=audience.querySelector('[role=status]');
-   if(detailRevision!==cloudRevision){feedback.textContent='最新の予定を確認してください。';return}
-   audience.querySelector('button').disabled=true;
-   const ok=await save(events.map(item=>item.id===id?updated:item),detailRevision,error=>feedback.textContent=error);
-   audience.querySelector('button').disabled=false;
-   if(ok&&current())renderDetails(id,'公演後の記録を保存しました。');
-  };
   if($('print-program'))$('print-program').onclick=()=>printProgram(event);
-  $('transfer-event').onclick=async e=>{
-   if(!afterShow||!cloud.can('editing')||!confirm('終了した公演を記録へ移しますか？'))return;
-   const button=e.currentTarget;button.disabled=true;
-   try{
-    const [history,roster]=await Promise.all([cloud.readShared('history'),cloud.roster({force:true})]);
-    const record=toRecord('event',event,roster.map(m=>m.name));
-    await cloud.archivePast({transfers:[{type:'event',id,record}],revisions:{events:detailRevision,history:history?.revision||0}});
-    if(current())eventDialog.close();
-    notify('公演を記録へ移しました。');
-   }catch(error){button.disabled=false;notify(error.message)}
-  };
+  if(audience){
+   audience.oninput=()=>audience.dataset.dirty='true';
+   audience.onsubmit=async e=>{
+    e.preventDefault();
+    if(!editable()||audience.inert||!audience.reportValidity())return;
+    if(transfer&&!confirm('終了した公演を記録へ移しますか？'))return;
+    const count=audience.elements.count.value===''?null:Number(audience.elements.count.value);
+    const note=audience.elements.note.value.trim();
+    const feedback=audience.querySelector('[role=status]');
+    audience.inert=true;
+    feedback.textContent='保存中…';
+    try{
+     const latest=events.find(item=>item.id===id);
+     if(!latest||latest.archivedAt||latest.date!==event.date)throw Error('公演日または転記状況が変わりました。公演を確認してください。');
+     const revision=cloudRevision;
+     const updated=await mergeFields(event,{audienceCount:count??undefined,audienceNote:note},latest,
+      {audienceCount:'来場者数',audienceNote:'一言メモ'});
+     if(!transfer){
+      const ok=await save(events.map(item=>item.id===id?updated:item),revision,error=>feedback.textContent=error);
+      if(ok&&current())renderDetails(id,'公演後の記録を保存しました。');
+      return;
+     }
+     const [history,roster]=await Promise.all([cloud.readShared('history'),cloud.roster({force:true})]);
+     const record=toRecord('event',updated,roster.map(m=>m.name));
+     await cloud.archivePast({transfers:[{type:'event',id,record,audience:{count:updated.audienceCount??null,note:updated.audienceNote||''}}],
+      revisions:{events:revision,history:history?.revision||0}});
+     if(current()){
+      eventDialog.dataset.eventId='';
+      eventDialog.innerHTML='<div class="dialog-body"><h2 id="event-heading">公演を記録へ移しました。</h2><a class="primary" href="history.html?v=20261226-stage1&record='+encodeURIComponent(record.id)+'">移した記録を見る</a><button data-close="event-dialog">閉じる</button></div>';
+     }else notify('公演を記録へ移しました。');
+    }catch(error){feedback.textContent=error.message}
+    finally{audience.inert=false}
+   };
+  }
   eventDialog.querySelector('[data-edit]')?.addEventListener('click',()=>renderForm(events.find(item=>item.id===id)));
   eventDialog.querySelector('[data-add-flyer]')?.addEventListener('click',()=>cloud.can('editing')&&openFlyerVenues(event,true));
   eventDialog.querySelector('[data-flyers]')?.addEventListener('click',()=>openFlyerVenues(event));
@@ -372,9 +384,99 @@ function performerRow(person) {
 const eventRecovery=saveRecovery('events',()=>recoveryScope(cloud),draft=>{
  if(editable())renderForm(events.find(item=>item.id===draft.id),draft);
 },editable);
+const eventFields={title:'公演名',date:'開催日',time:'開始時刻',venue:'会場',kind:'区分',memo:'メモ',
+ room:'部屋',endTime:'利用終了時刻',performers:'出演順・演目',checklist:'準備項目',meal:'打ち上げ',preparationTemplate:'準備のひな形'};
+const sameValue=(a,b)=>JSON.stringify(a??'')===JSON.stringify(b??'');
+
+function chooseEdit(label,remote,local){
+ const dialog=document.createElement('dialog');
+ dialog.className='compact-confirm edit-conflict';
+ const describe=value=>typeof value==='boolean'?(value?'はい':'いいえ'):Array.isArray(value)?value.map(describe).join('\n'):
+  value&&typeof value==='object'?Object.entries(value).map(([key,v])=>
+   key==='done'?(v?'完了':'未完了'):key==='excluded'?(v?'対象外':''):Array.isArray(v)?v.join('、'):v
+  ).filter(v=>v!==''&&v!=null).join(' ／ '):String(value??'')||'（空欄）';
+ dialog.innerHTML='<div class="dialog-body"><h2>'+esc(label)+'が変更されました</h2><p>保存する内容を選んでください。</p>'+
+  '<form method="dialog"><button class="secondary" value="remote">相手の内容<br>'+esc(describe(remote))+'</button>'+
+  '<button class="primary" value="local">自分の内容<br>'+esc(describe(local))+'</button>'+
+  '<button value="cancel">編集に戻る</button></form></div>';
+ document.body.append(dialog);
+ return new Promise((resolve,reject)=>{
+  dialog.onclose=()=>{
+   dialog.remove();
+   if(['remote','local'].includes(dialog.returnValue))resolve(dialog.returnValue==='local');
+   else reject(Error('保存を中断しました。入力内容は残っています。'));
+  };
+  dialog.showModal();
+ });
+}
+
+async function mergeFields(base,local,remote,fields,initial=base){
+ const result={...remote};
+ for(const [key,label] of Object.entries(fields)){
+  if(sameValue(local[key],initial[key])||sameValue(local[key],remote[key]))continue;
+  // Match stable rows only. Insertions and reordering need a choice of whole lists.
+  if((key==='checklist'||key==='performers')&&!sameValue(remote[key],base[key])){
+   const identity=key==='checklist'?'label':'stageName';
+   const labels=rows=>rows.map(row=>row[identity]);
+   const ids=labels(base[key]);
+   if(new Set(ids).size===ids.length&&[initial,local,remote].every(item=>sameValue(labels(item[key]),ids))){
+    result[key]=[];
+    for(const [index,row] of base[key].entries()){
+     const names=key==='checklist'?{done:'完了',excluded:'対象外',dueDate:'完了予定日',assignees:'担当'}:
+      {type:'種類',name:'氏名',piece:'演目',minutes:'持ち時間',endTime:'終了時刻',guest:'ゲスト'};
+     const fields=Object.fromEntries(Object.entries(names).map(([name,title])=>[name,ids[index]+'の'+title]));
+     const merged=await mergeFields(row,local[key][index],remote[key][index],fields,initial[key][index]);
+     if(merged.excluded&&merged.done){
+      const mine=await chooseEdit(ids[index]+'の状態',remote[key][index],local[key][index]);
+      const state=(mine?local:remote)[key][index];
+      merged.done=state.done;
+      merged.excluded=state.excluded;
+     }
+     result[key].push(merged);
+    }
+    if(key==='checklist')result.checklistUpdatedAt=local.checklistUpdatedAt;
+    continue;
+   }
+  }
+  if(!sameValue(remote[key],base[key])&&!await chooseEdit(label,remote[key],local[key]))continue;
+  result[key]=local[key];
+  if(key==='meal'&&local.resetMeal)result.resetMeal=true;
+  if(key==='checklist')result.checklistUpdatedAt=local.checklistUpdatedAt;
+ }
+ return result;
+}
+
+async function saveEdit(base,initial,next,revision,report){
+ const identity=cloudIdentity;
+ try{
+  let doc={items:events,revision:cloudRevision};
+  for(let attempt=0;attempt<3;attempt++){
+   let item=next;
+   if(doc.revision!==revision){
+    const remote=doc.items.find(row=>row.id===next.id);
+    if(base?(!remote||remote.archivedAt):remote)throw Error('公演が削除・転記または登録済みです。一覧を確認してください。');
+    if(base){
+     item=await mergeFields(base,next,remote,eventFields,initial);
+     item.scheduleChange=scheduleChange(remote,item);
+    }
+   }
+   if(!validEvent(item))throw Error('合わせた内容の日時・出演順・準備項目を確認してください。');
+   if(identity!==cloudIdentity||!editable())throw Error('ログイン状態を確認してください。');
+   const items=base?doc.items.map(row=>row.id===item.id?item:row):[...doc.items,item];
+   let reason='';
+   if(await save(items,doc.revision,message=>reason=message))return true;
+   if(!/ほかの端末で更新/.test(reason)||attempt===2)throw Error(reason||'保存中です。');
+   doc=await cloud.readShared('events');
+   if(!doc?.items?.every(validEvent))throw Error('最新の予定を取得できませんでした。');
+  }
+ }catch(error){report(error.message);return false}
+}
+
 function renderForm(existing,recovery) {
   if(!editable()){notify('編集できる会員でログインしてください。');return}
-  const formRevision=cloudRevision;
+  const base=recovery?.base||existing;
+  const restoringChanged=existing&&base&&!sameValue(base,existing);
+  const formRevision=restoringChanged?null:cloudRevision;
   const submissionId=existing?.id||recovery?.id||(globalThis.crypto.randomUUID?.() ?? 'event-' + Date.now() + '-' + Math.random().toString(36).slice(2));
   const event = recovery?.value || existing || {title:'',date:today(),time:'14:00',venue:'',memo:'',performers:[],checklist:copiedTasks()};
   eventDialog.onchange = null;
@@ -480,12 +582,11 @@ function renderForm(existing,recovery) {
   $('cancel-edit').onclick = () => leaveEditor(eventDialog,()=>existing ? renderDetails(existing.id) : eventDialog.close());
   if(cloud.state.mealAttendance)mountMealEditor($('event-form'),event.meal);
   startEditor(eventDialog,$('event-form'));
-  const canRetry=recovery?.duplicated?true:recoveredEditState($('event-form'),recovery,existing);
+  const canRetry=recovery?.duplicated||restoringChanged||recoveredEditState($('event-form'),recovery,existing);
+  if(restoringChanged)editorState($('event-form'),'入力を復元しました。保存時に最新の公演と照合します。');
   if(recovery?.duplicated)editorState($('event-form'),'複製した予定です。開催日を入力して保存してください。');
-  $('event-form').onsubmit = async submit => {
-    submit.preventDefault();
-    if(saving||!canRetry)return;
-    const form = new FormData(submit.currentTarget);
+  function readEdit(){
+    const form = new FormData($('event-form'));
     const text = field => (form.get(field)||'').trim();
     const meal=cloud.state.mealAttendance?mealFormValues(form,existing?.meal):{};
     if(!meal)return;
@@ -509,17 +610,25 @@ function renderForm(existing,recovery) {
     next.scheduleChange=scheduleChange(existing,next);
     const checklistShape=items=>items.map(({label,done,excluded,dueDate,assignees})=>[label,done,!!excluded,dueDate||'',assignees||[]]);
     if(!existing||JSON.stringify(checklistShape(existing.checklist))!==JSON.stringify(checklistShape(next.checklist)))next.checklistUpdatedAt=new Date().toISOString();
+    return next;
+  }
+  // Compare with the rendered defaults so legacy rows do not look like edits.
+  const initial=existing&&!recovery?readEdit():recovery?.initial||base;
+  $('event-form').onsubmit = async submit => {
+    submit.preventDefault();
+    if(saving||!canRetry)return;
+    const next=readEdit();
+    if(!next)return;
     const feedback = $('form-feedback');
     if (!validEvent(next)) {
       feedback.textContent = '必須項目と日時・持ち時間を確認してください。';
       feedback.hidden = false;
       return;
     }
-    const updated = existing ? events.map(item => item.id === next.id ? next : item) : [...events,next];
     const activeForm=submit.currentTarget;
-    const done=eventRecovery.begin(activeForm,next.title,{id:next.id,base:existing,value:next});
+    const done=eventRecovery.begin(activeForm,next.title,{id:next.id,base,initial,value:next});
     editorState(activeForm,'保存中…',true);
-    const saved=await save(updated,formRevision,reason=>editorState(activeForm,'保存できませんでした。'+reason+' 入力を確認し、もう一度保存してください。'));
+    const saved=await saveEdit(base,initial,next,formRevision,reason=>editorState(activeForm,'保存できませんでした。'+reason+' 入力を確認し、もう一度保存してください。'));
     const failure=feedback.textContent==='保存中…'?'保存できませんでした。もう一度保存してください。':feedback.textContent;
     done(saved?null:failure);
     if(!activeForm.isConnected||!eventDialog.open){
@@ -546,7 +655,7 @@ $('schedule').onclick = async click => {
 };
 document.getElementById('next-performance')?.addEventListener('click',event=>{const button=event.target.closest('[data-event]');if(button)renderDetails(button.dataset.event)});
 $('list-tab').onclick = () => render();
-$('calendar-tab').onclick = () => {location.href = 'rehearsals.html?v=20261222-toolbar2';};
+$('calendar-tab').onclick = () => {location.href = 'rehearsals.html?v=20261226-stage1';};
 $('new-event').onclick = () => renderForm();
 $('data-open').onclick = () => $('data-dialog').showModal();
 guardEditor(eventDialog);
@@ -612,7 +721,7 @@ cloud.onState(state=>{
  if(state.configured){events=[];eventDialog.close();if($('data-dialog').open)$('data-dialog').close();render();if(state.role){stopCloud=cloud.watch('events',doc=>{if(doc&&(!Array.isArray(doc.items)||!doc.items.every(validEvent))){notify('共通データの形式を確認してください。');return}const detailId=eventDialog.open&&!$('event-form')?eventDialog.dataset.eventId:'';
  const previous=detailId&&events.find(item=>item.id===detailId);
  events=doc?.items||[];cloudRevision=doc?.revision||0;cloudLoaded=true;cloudLoadError='';render();
- if(detailId&&JSON.stringify(previous)!==JSON.stringify(events.find(item=>item.id===detailId)))renderDetails(detailId)},message=>{cloudLoadError=message;notify(message);render()})}}
+ if(detailId&&!$('audience-form')?.dataset.dirty&&!$('audience-form')?.inert&&JSON.stringify(previous)!==JSON.stringify(events.find(item=>item.id===detailId)))renderDetails(detailId)},message=>{cloudLoadError=message;notify(message);render()})}}
 });
 startCloud();
 
@@ -625,6 +734,6 @@ document.querySelector('.workspace')?.append(reservationsButton);
 cloud.onState(state=>{reservationsButton.hidden=state.provider!=='apps-script'||!cloud.can('edit')});
 reservationsButton.onclick=async()=>{
  if(!cloud.can('editing'))return;
- const {openReservationDocuments}=await import('./reservation-documents.js?v=20261222-toolbar2');
+ const {openReservationDocuments}=await import('./reservation-documents.js?v=20261226-stage1');
  if(cloud.state.role)openReservationDocuments();
 };
