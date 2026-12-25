@@ -1,3 +1,4 @@
+// v20261222-toolbar2
 const assert=require('node:assert/strict');
 const {mkdir}=require('node:fs/promises');
 const {chromium}=require('playwright');
@@ -47,7 +48,7 @@ async function main(){
    };
    const check=async root=>{
     const buttons=root.locator('button:visible');
-    assert.deepEqual(await buttons.allTextContents(),root!==bar?['← 戻る','×']:role==='admin'?['← 戻る','管理','設定']:['← 戻る','設定']);
+    assert.deepEqual(await buttons.allTextContents(),root!==bar?['← 戻る','×']:role==='admin'?['← 戻る','管理','最新に更新','設定']:['← 戻る','最新に更新','設定']);
     assert(await buttons.evaluateAll(list=>list.every(b=>b.getBoundingClientRect().height>=36)));
    };
    await page.goto(base.href);

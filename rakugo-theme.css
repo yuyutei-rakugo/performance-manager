@@ -667,7 +667,7 @@ aside[aria-label="通知からの移動"]:not([hidden]) {
   display:flex;align-items:center;gap:6px;background:#16324f;padding:6px 8px;min-height:48px
  }
  body .return-bar button,body dialog .return-bar button,
- body .return-bar :is(#settings-open,[data-open-settings],[data-management-mode][aria-pressed=false]),
+ body .return-bar :is(#settings-open,[data-refresh],[data-open-settings],[data-management-mode][aria-pressed=false]),
  body>.return-bar button:first-child,body>.return-bar button:last-child{
   flex:0 0 auto;width:auto;min-width:40px;min-height:36px;padding:5px 12px;
   border:1px solid #ffffff90;border-radius:9px;background:#ffffff1f;color:white;font-size:14px;line-height:1.2
@@ -785,3 +785,13 @@ body .version-notice{
 body>.version-notice{position:fixed;left:0}
 .version-notice button.version-action{margin-bottom:0}
 body button.version-action[hidden]{display:none}
+
+@media screen{
+ body>.return-bar:has([data-refresh]){flex-wrap:wrap}
+ body>.return-bar:has([data-refresh]) button:is(.secondary,[data-management-mode],#settings-open){
+  flex:none;white-space:nowrap
+ }
+ @media (max-width:360px){
+  body>.return-bar:has([data-refresh]) button:is(.secondary,[data-management-mode],#settings-open){padding-inline:6px}
+ }
+}

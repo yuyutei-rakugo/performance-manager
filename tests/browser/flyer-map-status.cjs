@@ -1,3 +1,4 @@
+// v20261222-toolbar2
 const assert=require('node:assert/strict');
 const {chromium}=require('playwright');
 (async()=>{
@@ -174,7 +175,7 @@ const {chromium}=require('playwright');
      assert.equal(row.memo,'一覧から保存');
      delete row.location;
      await page.locator('.flyer-tools summary').tap();
-     await page.locator('[data-refresh]').tap();
+     await page.locator('.flyer-tools [data-refresh]').tap();
      await page.locator('[data-review-places]',{hasText:'ピンのない施設（1件）'}).tap();
      await page.getByText(/施設名と住所を管理者・編集者/).waitFor();
      await page.locator('.flyer-card-name',{hasText:row.name}).waitFor();
