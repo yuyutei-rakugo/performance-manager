@@ -21,8 +21,9 @@ assert.equal(call('eventTask',{...taskChange,assignees:['他人']}).revision,5);
 expectError(call('eventTask',taskChange),/最新/);
 const tasksAfter=call('read',{token,name:'events'}).doc.items;
 assert.deepEqual(tasksAfter[0].checklist[0],{label:'自分',done:true,assignees:['ぐう']});
-expectError(call('save',{token,name:'events',items:[{...tasksAfter[0],audienceCount:0}],revision:5}),/翌日/);
+expectError(call('save',{token,name:'events',items:[{...tasksAfter[0],audienceCount:0}],revision:5}),/公演当日/);
 expectError(call('save',{token,name:'events',items:[{...tasksAfter[0],audienceCount:-1}],revision:5}),/来場者/);
+assert.equal(call('save',{token,name:'events',items:[{...tasksAfter[0],date:'2026-11-19',audienceCount:0}],revision:5}).revision,6);
 files[properties.DB_FILE_ID]=JSON.stringify(originalEvents);
 console.log('PASS task ownership, revision, delivery scope and post-show restrictions');
 const fixtureDb=JSON.parse(files[properties.DB_FILE_ID]);
@@ -59,6 +60,9 @@ const editor=call('login',{name:'編集担当',pin:'3456'});
  testEvent.checklist.push({label:'未担当',done:false,assignees:[]},{label:'担当欄なし',done:false});
  db.shared.events={revision:4,items:[testEvent,{...testEvent,id:'archived',archivedAt:'2026-01-01'}]};
  files[properties.DB_FILE_ID]=JSON.stringify(db);
+ const stale=db.shared.events.items.map(row=>({...row,venue:'変更前の会館'}));
+ expectError(call('save',{token:editor.token,name:'events',revision:3,items:stale}),/ほかの端末で更新/);
+ expectError(call('save',{token:editor.token,name:'events',revision:4,items:stale}),/管理者/);
  let revision=4;
  const update=(token,index,changes={})=>call('eventTask',{...taskChange,token,index,revision,...changes});
  for(const index of [1,2,3,4])expectError(update(member.token,index),/担当/);
@@ -95,7 +99,10 @@ assert.equal(call('attendanceRead',{token,id:rehearsal.id}).rows.find(r=>r.stage
 expectError(call('attendanceProxy',{...proxy,id:'missing'}),/予定/);
 expectError(call('attendanceProxy',{...proxy,status:'未回答'}),/出欠/);
 console.log('PASS editor and admin proxy, both write orders, repeat refusal and self-only ownership');
-const event={id:'past-1',date:'2026-11-18',title:'試験寄席',time:'14:00',venue:'和室',memo:'',performers:[],checklist:[{label:'確認',done:false}]};assert(call('save',{token,name:'events',items:[event,{...event,id:'future-1',date:'2026-11-21'}],revision:0}).ok);expectError(call('save',{token,name:'events',items:[],revision:0}),/更新/);const record={id:'transferred:event:past-1',date:event.date,kind:'その他公演',occasion:'試験寄席',note:'テスト',pieces:{'勇水':'寿限無'}};expectError(call('archivePast',{token:member.token,transfers:[]}),/管理者/);const future={type:'event',id:'future-1',record:{...record,id:'transferred:event:future-1',date:'2026-11-21'}};expectError(call('archivePast',{token,revisions:{events:1,history:0},transfers:[future]}),/日付が過ぎた/);assert.equal(call('archivePast',{token:other.token,revisions:{events:1,history:0},transfers:[{type:'event',id:event.id,record}]}).count,1);assert(call('read',{token,name:'events'}).doc.items[0].archivedAt);assert.equal(call('read',{token,name:'history'}).doc.items[0].pieces['勇水'],'寿限無');expectError(call('archivePast',{token,revisions:{events:2,history:1},transfers:[{type:'event',id:event.id,record}]}),/未転記/);
+const event={id:'past-1',date:'2026-11-18',title:'試験寄席',time:'14:00',venue:'和室',memo:'',performers:[],checklist:[{label:'確認',done:false}]};assert(call('save',{token,name:'events',items:[event,{...event,id:'future-1',date:'2026-11-21'}],revision:0}).ok);expectError(call('save',{token,name:'events',items:[],revision:0}),/更新/);const record={id:'transferred:event:past-1',date:event.date,kind:'その他公演',occasion:'試験寄席',note:'テスト',pieces:{'勇水':'寿限無'}};expectError(call('archivePast',{token:member.token,transfers:[]}),/管理者/);const future={type:'event',id:'future-1',record:{...record,id:'transferred:event:future-1',date:'2026-11-21'}};expectError(call('archivePast',{token,revisions:{events:1,history:0},transfers:[future]}),/日付が過ぎた/);assert.equal(call('archivePast',{token:other.token,revisions:{events:1,history:0},transfers:[{type:'event',id:event.id,record,audience:{count:58,note:'満席'}}]}).count,1);assert(call('read',{token,name:'events'}).doc.items[0].archivedAt);assert.equal(call('read',{token,name:'history'}).doc.items[0].pieces['勇水'],'寿限無');expectError(call('archivePast',{token,revisions:{events:2,history:1},transfers:[{type:'event',id:event.id,record}]}),/未転記/);
+for(const row of [call('read',{token,name:'events'}).doc.items[0],call('read',{token,name:'history'}).doc.items[0].sourceData]){
+ assert.equal(row.audienceCount,58);assert.equal(row.audienceNote,'満席');
+}
 const sameDay={...rehearsal,id:'archive-today',date:'2026-11-19'};
 const later={...rehearsal,id:'archive-future',date:'2026-11-20'};
 assert(call('save',{token,name:'rehearsals',items:[expanded,sameDay,later],revision:2}).ok);

@@ -1,4 +1,4 @@
-/** 結友亭 共通保存 API v20261221-stage2。Google Apps Script V8・所有者として実行するウェブアプリ。
+/** 結友亭 共通保存 API v20261226-stage1。Google Apps Script V8・所有者として実行するウェブアプリ。
  * 権限はdrive.fileに限定。必ず同梱appsscript.jsonとセットで配置する。
  * 最初に initializeOwner をエディタで実行。初期PINは1111（OWNER_PINで任意指定も可）。
  * PIN・認証鍵・会員情報を公開リポジトリやログに記録しない。
@@ -87,6 +87,8 @@ function doPost(event){
  case 'session':if(req.remember===true){const props=PropertiesService.getScriptProperties(),key='SESSION_'+digest_(req.token),session=JSON.parse(props.getProperty(key));session.expires=Date.now()+180*24*60*60*1000;props.setProperty(key,JSON.stringify(session))}data={member:publicMember_(member)};break;
  case 'read':checkCollection_(req.name);data={doc:attendanceSharedDoc_(db.shared[req.name],req.name,member,db)};break;
  case 'save':checkCollection_(req.name);validCollection_(req.name,req.items);if(!Array.isArray(req.items)||req.items.length>500)throw Error('データの形式を確認してください。');const current=db.shared[req.name];
+ // Detect a stale list before counting another editor's changes as a bulk edit.
+ if(req.name==='events'&&(current?current.revision:0)!==req.revision)throw Error('ほかの端末で更新されています。再読み込みしてください。');
  // The normal editor changes one item. Initial history also includes built-in records. A legacy client must not bypass
  // the import gate by omitting the data-management flag on a bulk write.
  if(member.role==='editor'&&!(req.name==='history'&&(!current||current.useBuiltInHistory))){
@@ -100,8 +102,8 @@ function doPost(event){
   if(edits+previous.size>1)admin_(member);
  }
  if(['events','rehearsals'].includes(req.name)){const old=new Map((current?current.items:[]).map(r=>[r.id,r]));for(const r of req.items){
- if(req.name==='events'&&(r.audienceCount!==undefined||r.audienceNote!==undefined)&&r.date>=flyerNow_().slice(0,10))throw Error('来場者数は公演翌日から記録できます。');
- if((r.archivedAt||null)!==(old.get(r.id)?.archivedAt||null))throw Error('記録への移動は終了した予定の転記操作から行ってください。')}for(const r of old.values())if(r.archivedAt&&!req.items.some(n=>n.id===r.id))throw Error('転記済みの予定は保持してください。')}if((current?current.revision:0)!==req.revision)throw Error('ほかの端末で更新されています。再読み込みしてください。');if(['events','rehearsals'].includes(req.name))prepareMealSettings_(db,req.name,req.items,current,member);preserveAttendanceFields_(req.name,req.items,current);if(typeof attendanceAutoStopRemoved_==='function'&&['events','rehearsals'].includes(req.name))attendanceAutoStopRemoved_(PropertiesService.getScriptProperties(),req.name==='events'?'event':'rehearsal',req.items,current?.items||[]);db.shared[req.name]={items:req.items,revision:req.revision+1,updatedBy:member.id,updatedAt:new Date().toISOString()};if(req.name==='events'&&db.flyers?.facilities)seedFlyerFacilities_(db.flyers,req.items);writeDb_(db);data={revision:req.revision+1};break;
+ if(req.name==='events'&&(r.audienceCount!==undefined||r.audienceNote!==undefined)&&r.date>flyerNow_().slice(0,10))throw Error('来場者数は公演当日から記録できます。');
+ if((r.archivedAt||null)!==(old.get(r.id)?.archivedAt||null))throw Error('記録への移動は終了した予定の転記操作から行ってください。')}for(const r of old.values())if(r.archivedAt&&!req.items.some(n=>n.id===r.id))throw Error('転記済みの予定は保持してください。')}if(req.name!=='events'&&(current?current.revision:0)!==req.revision)throw Error('ほかの端末で更新されています。再読み込みしてください。');if(['events','rehearsals'].includes(req.name))prepareMealSettings_(db,req.name,req.items,current,member);preserveAttendanceFields_(req.name,req.items,current);if(typeof attendanceAutoStopRemoved_==='function'&&['events','rehearsals'].includes(req.name))attendanceAutoStopRemoved_(PropertiesService.getScriptProperties(),req.name==='events'?'event':'rehearsal',req.items,current?.items||[]);db.shared[req.name]={items:req.items,revision:req.revision+1,updatedBy:member.id,updatedAt:new Date().toISOString()};if(req.name==='events'&&db.flyers?.facilities)seedFlyerFacilities_(db.flyers,req.items);writeDb_(db);data={revision:req.revision+1};break;
  case 'planAttendancePreview':case 'planAttendanceRemind':case 'planAttendanceReminderStatus':{
   if(!attendanceCanManage_(member))throw Error('編集権限が必要です。');
   checkId_(req.id);
@@ -281,7 +283,19 @@ function archivePast_(db,req,actor){
    if(Object.keys(actual).length!==Object.keys(snapshot).length||Object.keys(actual).some(name=>actual[name]!==snapshot[name]))throw Error('出欠が更新されました。もう一度お試しください。');
   }
   const record={...t.record};
-  if(t.type==='event')delete record.attendance;
+  if(t.type==='event'){
+   delete record.attendance;
+   // Commit the detail form and its snapshot under the same revision checks and lock.
+   if(t.audience!==undefined){
+    if(!t.audience||typeof t.audience.note!=='string'||t.audience.note.length>300||
+       t.audience.count!==null&&(!Number.isSafeInteger(t.audience.count)||t.audience.count<0))
+     throw Error('来場者数とメモを確認してください。');
+    if(t.audience.count===null)delete source.audienceCount;
+    else source.audienceCount=t.audience.count;
+    source.audienceNote=t.audience.note;
+    record.sourceData={...source};
+   }
+  }
   validCollection_('history',[record]);map.set(record.id,record);
   source.attendanceRoster=db.members.filter(m=>m.active).map(m=>({id:m.id,name:m.name}));
   source.archivedAt=new Date().toISOString();changed[collection]=true;count++;
