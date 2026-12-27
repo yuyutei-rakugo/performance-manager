@@ -1,5 +1,5 @@
-import {cloud} from './cloud.js?v=20261229-cards2';
-import {attendanceLink} from './attendance-link.js?v=20261229-cards2';
+import {cloud} from './cloud.js?v=20261229-cards3';
+import {attendanceLink} from './attendance-link.js?v=20261229-cards3';
 
 const panel=document.getElementById('attendance-overview');
 if(panel){

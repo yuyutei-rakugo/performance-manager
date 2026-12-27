@@ -1,4 +1,4 @@
-// v20261229-cards2
+// v20261229-cards3
 const assert=require('node:assert/strict');
 const {chromium}=require('playwright');
 const url='http://127.0.0.1:8151/rehearsals.html';

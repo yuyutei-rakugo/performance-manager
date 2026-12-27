@@ -1,4 +1,4 @@
-// v20261229-cards2
+// v20261229-cards3
 const {chromium}=require('playwright');
 const assert=require('node:assert/strict');
 const base=new URL(process.env.AUDIT_URL||'http://127.0.0.1:8151/');
@@ -88,6 +88,11 @@ const endpoint='https://script.google.com/macros/s/attendance-fixture/exec';
     await preview.locator('.primary').click();
     assert.equal(await page.evaluate(()=>window.copied),message);
     await preview.locator('.dialog-body .secondary').click();
+   }
+   if(!event){
+    await plan.locator('[data-card-practice]').click();
+    await page.locator('#rehearsal-dialog [data-cancel-edit]').click();
+    await page.locator('#rehearsal-dialog').waitFor({state:'hidden'});
    }
    role='viewer';
    await page.goto(new URL((event?'':'rehearsals.html')+'?attendance=demo-plan',base).href);

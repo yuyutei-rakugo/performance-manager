@@ -813,7 +813,7 @@ notebook-attendance [data-names]>div{display:grid;grid-template-columns:minmax(0
 notebook-attendance [data-helpers] [data-hint]:empty{display:none}
 notebook-attendance [data-helpers] input{display:block;width:100%;min-width:0;min-height:44px}
 
-/* v20261229-cards2 */
+/* v20261229-cards3 */
 @media screen {
  main:has(notebook-attendance) .tabs :is(button,a){min-height:48px;padding-block:2px;line-height:1.3}
  .member-home .featured-performance h3{margin-block:4px}

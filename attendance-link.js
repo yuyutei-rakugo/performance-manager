@@ -1,4 +1,4 @@
-// v20261229-cards2
+// v20261229-cards3
 const validId=id=>typeof id==='string'&&id.length>=1&&id.length<=160&&!/[^A-Za-z0-9:_-]/.test(id)&&
  !['__proto__','constructor','prototype'].includes(id);
 
@@ -12,12 +12,12 @@ export function attendanceLink(type,id){
 
 // The existing meal field is free text. Never share reservation notes or URLs.
 function partyFields(details=''){
- const lines=details.split(/[\n、。]/).map(s=>s.trim()).filter(Boolean);
+ const lines=details.split(/[\n、。]/).map(s=>s.trim()).filter(s=>s&&!/^(予約|備考|会費|https?:)/.test(s));
  const when=lines.find(s=>/^(日時|時間|開始)|\d{1,2}[:：時]|終演後/.test(s))||'';
  const time=when.match(/(?:\d{1,2}月\d{1,2}日\s*)?(?:\d{1,2}(?:[:：]\d{2}|時(?:\d+分|半)?)(?:頃|から)?|終演後)/)?.[0];
  const place=lines.find(s=>/^(場所|会場|店名)/.test(s))?.replace(/^(場所|会場|店名)[\s：:]*/,'')
   ||(time&&when.slice(when.indexOf(time)+time.length).trim())||'';
- return {time:time||'終演後',venue:place.split(/予約|備考|https?:|会費/)[0].trim()||'場所未定'};
+ return {time:time||'終演後',venue:place.split(/予約|備考|https?:|会費/)[0].replace(/^[〜～：:\s]+/,'').trim()||'場所未定'};
 }
 function lineMessage(item,name,url,party){
  const dialog=document.createElement('dialog');
@@ -53,6 +53,7 @@ export function mountAttendanceLink(type,{state,items,loaded,failed,title,create
   if(!item||!state().role)return;
   const party=button.dataset.party==='true';
   const link=attendanceLink(type,item.id);
+  if(party&&item.meal?.state!=='planned')return;
   if(party)link.hash='meal';
   lineMessage(item,party?title(item)+'の'+(item.meal.name||'打ち上げ'):title(item),link,party);
  });
