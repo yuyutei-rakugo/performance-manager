@@ -1,5 +1,5 @@
-import {attendanceLink,attendanceShareText,copyAttendanceText} from './attendance-link.js?v=20261227-rsvp3';
-import {cloud} from './cloud.js?v=20261227-rsvp3';
+import {attendanceLink,attendanceShareText,copyAttendanceText} from './attendance-link.js?v=20261227-rsvp4';
+import {cloud} from './cloud.js?v=20261227-rsvp4';
 import {escapeHtml as esc} from './ui-text.js?v=20261208-final-review';
 
 const states={none:'開催なし',considering:'開催検討中',planned:'開催予定・出欠確認あり',cancelled:'開催中止'};
@@ -105,11 +105,11 @@ function attendanceCounts(report,field){
   return `<span>${answer}${esc(count)}人</span>`;
  }).join('・');
 }
-function attendanceSummary(report,field,label,showLabel,showComments=true){
+function attendanceSummary(report,field,label,showLabel,showComments=true,helperForm=''){
  const roster=report.people?.filter(row=>!row.former&&row.name);
  const counts=(showLabel?`<span class="attendance-count-label">${esc(label)}</span>`:'')+
   `<span class="attendance-totals" data-totals="${field}">${attendanceCounts(report,field)}</span>`;
- if(!roster?.length)return `<div class="attendance-count">${counts}</div>`;
+ if(!roster?.length&&!helperForm)return `<div class="attendance-count">${counts}</div>`;
  const groups=[...answers,'未回答'].map(answer=>{
   const names=roster.filter(row=>reportValue(row,field)===answer).map(row=>row.name);
   return `<p><strong>${answer}</strong>　${esc(names.join('、')||'なし')}</p>`;
@@ -117,7 +117,7 @@ function attendanceSummary(report,field,label,showLabel,showComments=true){
  const comments=showComments?roster.filter(row=>row.comment).map(row=>
   `<p class="memo"><strong>${esc(row.name)}</strong>：${esc(row.comment)}</p>`
  ).join(''):'';
- return `<details class="attendance-count" data-breakdown="${field}"><summary>${counts}<strong><span>内訳を見る</span><span>閉じる</span></strong></summary>${groups}${comments}</details>`;
+ return `<details class="attendance-count" data-breakdown="${field}"><summary>${counts}<strong><span>内訳を見る</span><span>閉じる</span></strong></summary>${groups}${comments}${helperForm}</details>`;
 }
 
 // List rows only reuse data already received for the signed-in member.
@@ -249,7 +249,8 @@ class NotebookAttendance extends HTMLElement {
    this.innerHTML=meal.state==='none'?'':`<p>${esc(meal.name)}：${states[meal.state]}</p>${meal.details?`<p class="memo">${esc(meal.details)}</p>`:''}`;
    return;
   }
-  const counts=(eventOnly?'':attendanceSummary(report,'status',this.label,planned))+
+  const helperForm=!eventOnly&&canManage&&!readOnly&&report.helpers?this.helperForm():'';
+  const counts=(eventOnly?'':attendanceSummary(report,'status',this.label,planned,true,helperForm))+
    (planned?attendanceSummary(report,'mealStatus',meal.name,!eventOnly,eventOnly):'');
   const group=(field,label)=>`<fieldset class="attendance-group"><legend>${esc(label)}</legend><p data-current="${field}"></p><div class="rsvp-buttons">${answers.map(answer=>`<button type="button" class="secondary" data-field="${field}" value="${answer}">${answer}</button>`).join('')}</div></fieldset>`;
   this.innerHTML=`<section class="quick-attendance ${instant?'event-meal':''}">
@@ -261,8 +262,7 @@ class NotebookAttendance extends HTMLElement {
    ${instant||pastMeal||!Object.hasOwn(report.own,'comment')?'':readOnly?`<p class="memo">自分のコメント：${esc(report.own.comment||'なし')}</p>`:`<label>共通コメント（任意）<textarea maxlength="500" rows="1"></textarea></label>`}
    <p class="attendance-feedback" role="status"></p>
    ${pastMeal?'':counts}
-   ${!eventOnly&&report.helpers?this.helperForm(canManage&&!readOnly):
-     !eventOnly&&canManage&&!readOnly?'<p role="status">お弁当の「その他」を取得できません。共通保存の版を確認してください。</p>':''}
+   ${!eventOnly&&!report.helpers&&canManage&&!readOnly?'<p role="status">お弁当の「その他」を取得できません。共通保存の版を確認してください。</p>':''}
    ${!report.people&&!report.counts?'<span class="attendance-private">出席人数のみ表示しています。</span>':''}
    ${canManage?'<details data-manage><summary>管理操作</summary><div></div></details>':''}</section>`;
   const helpers=this.querySelector('[data-helpers]');
@@ -302,8 +302,7 @@ class NotebookAttendance extends HTMLElement {
    mount();
   }
  }
- helperForm(editable){
-  if(!editable)return '';
+ helperForm(){
   const {report,helpersDraft}=this.state;
   const values=helpersDraft||report.helpers;
   return `<details ${helpersDraft?'open':''}><summary>その他の人数を入力</summary>
