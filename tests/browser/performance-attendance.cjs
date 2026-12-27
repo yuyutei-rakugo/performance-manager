@@ -1,4 +1,4 @@
-// v20261229-cards3
+// v20261229-cards4
 const {chromium}=require('playwright');
 const assert=require('node:assert/strict');
 const base=new URL(process.env.AUDIT_URL||'http://127.0.0.1:8151/');
@@ -54,6 +54,7 @@ const endpoint='https://script.google.com/macros/s/attendance-fixture/exec';
     await page.locator('[name=mealDetails]').fill(details);
     await page.locator('#event-form button[type=submit]').click();
     await dialog.getByText('桜亭',{exact:false}).waitFor();
+    await dialog.locator('[data-totals=mealStatus]').waitFor();
     assert.equal(item.meal.details,details);
     assert.equal((await dialog.innerText()).split('桜亭').length,2);
     assert.equal(await dialog.locator('[data-field]:visible').count(),6);
