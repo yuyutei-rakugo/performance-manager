@@ -1,13 +1,13 @@
-import {mountAttendanceLink} from './attendance-link.js?v=20261229-detail1';
-import {attendanceEdits,attendanceLinkForm,attendanceSlot,mountMealEditor,mealFormValues} from './meal-attendance.js?v=20261229-detail1';
+import {mountAttendanceLink} from './attendance-link.js?v=20261229-cards2';
+import {attendanceEdits,attendanceLinkForm,attendanceSlot,mountMealEditor,mealFormValues} from './meal-attendance.js?v=20261229-cards2';
 import {escapeHtml as esc} from './ui-text.js?v=20261208-final-review';
 import {performanceCountdown,japanDay} from './performance-countdown.js?v=20261208-final-review';
 import {startEditor,finishEditor,hasEditorDraft,leaveEditor,guardEditor,editorState,saveRecovery,recoveryScope,recoveredEditState} from './editor-dialog.js?v=20261212-design';
 import {performerPicker,updatePerformerPickers,readPerformer,showPerformerRoster} from './performer-picker.js?v=20261208-final-review';
 import {readCategories,saveCategories,validCategories,categoryOptions,mountCategories,mountCategoryAdder} from './categories.js?v=20261212-design';
 import {mountScheduleImport} from './schedule-import.js?v=20261208-final-review';
-import {loadLegacyRoster,scheduleChange,scheduleChangeBadge,preparationTemplates,draftTask,duplicateSchedule,copyScheduleInvite,eventAfterparty,validPerformer,timeline,formatDuration,toRecord,readRecords,importRecords,mergedRecords} from './record-transfer.js?v=20261229-detail1';
-import {cloud,startCloud,mountAccount} from './cloud.js?v=20261229-detail1';
+import {loadLegacyRoster,scheduleChange,scheduleChangeBadge,preparationTemplates,draftTask,duplicateSchedule,copyScheduleInvite,eventAfterparty,validPerformer,timeline,formatDuration,toRecord,readRecords,importRecords,mergedRecords} from './record-transfer.js?v=20261229-cards2';
+import {cloud,startCloud,mountAccount} from './cloud.js?v=20261229-cards2';
 'use strict';
 
 const key = 'yuitei.events.v1';
@@ -79,7 +79,7 @@ async function openFlyerVenues(event,add=false,restoreMap=false){
   status.textContent='掲示先を読み込んでいます…';
   actions.after(status);
   try{
-    const flyers=await import('./flyer-venues.js?v=20261229-detail1');
+    const flyers=await import('./flyer-venues.js?v=20261229-cards2');
     status.remove();
     if(actions.isConnected&&eventDialog.open&&(!add||cloud.can('editing')))flyers.openFlyerVenues(event,add,restoreMap);
   }catch{
@@ -133,8 +133,8 @@ function progressMarkup(event) {
 let nextEventId, countdownTimer, featuredMarkup;
 function card(event,featured=false,countdownText='') {
   const [year, mon, day] = event.date.split('-');
-  const party=featured?eventAfterparty(event):null;
-  return `<article class="event-card${featured?' featured-performance':''}"><div class="date-badge" aria-hidden="true"><small>${Number(mon)}月</small><strong>${Number(day)}</strong></div><div>${featured?'<h2 class="next-event-label">次回の公演</h2>':''}<h3>${esc(event.title)}</h3>${scheduleChangeBadge(event,esc)}<div class="meta"><span>${featured?esc(dateLabel(event.date)):year+'/'+mon+'/'+day} ${esc(event.time||'時間未定')}</span><span>会場：${esc(event.venue)}</span>${party?`<span class="next-afterparty">${esc(party.name)}${party.details?'：'+esc(party.details):''}</span>`:''}</div></div>${featured?`<p class="performance-countdown" role="status">${esc(countdownText)}</p>`:''}${(party||featured&&event.eventAttendance)&&cloud.state.mealAttendance?attendanceSlot('event',event):''}${progressMarkup(event)}<div class="event-actions"><button class="secondary" data-event="${esc(event.id)}" aria-label="${esc(event.title)}の詳細">詳細を見る</button></div></article>`;
+  const party=eventAfterparty(event);
+  return `<article class="event-card${featured?' featured-performance':''}"><div class="date-badge" aria-hidden="true"><small>${Number(mon)}月</small><strong>${Number(day)}</strong></div><div>${featured?'<h2 class="next-event-label">次回の公演</h2>':''}<h3>${esc(event.title)}</h3>${scheduleChangeBadge(event,esc)}<div class="meta"><span>${featured?esc(dateLabel(event.date)):year+'/'+mon+'/'+day} ${esc(event.time||'時間未定')}</span><span>会場：${esc(event.venue)}</span>${party?`<span class="next-afterparty">${esc(party.name)}${party.details?'：'+esc(party.details):''}</span>`:''}</div></div>${featured?`<p class="performance-countdown" role="status">${esc(countdownText)}</p>`:''}${(party||event.eventAttendance)&&cloud.state.mealAttendance?attendanceSlot('event',event):''}${progressMarkup(event)}<div class="event-actions">${editable()?`<button class="secondary" data-card-edit="${esc(event.id)}">公演を編集</button>`:''}<button class="secondary" data-event="${esc(event.id)}">番組表・準備と記録</button></div></article>`;
 }
 const updateAttendanceLink=mountAttendanceLink('event',{
  state:()=>cloud.state,items:()=>events,loaded:()=>cloudLoaded,failed:()=>cloudLoadError,
@@ -234,9 +234,26 @@ function taskAction(item,index,event){
   return `<button type="button" class="secondary" data-own-task="${index}" ${own?'':'data-managed-task'}>${item.done?'未完了に戻す':'完了にする'}</button><span role="status" class="task-feedback"></span>`;
 }
 
-function renderDetails(id,message='') {
+let cardEditor=false;
+document.addEventListener('click',e=>{
+  const button=e.target.closest('[data-card-edit],[data-card-party]');
+  if(!button||!editable())return;
+  const item=events.find(row=>row.id===(button.dataset.cardEdit||button.dataset.cardParty)&&!row.archivedAt);
+  if(!item)return;
+  renderForm(item);
+  cardEditor=true;
+  if(button.hasAttribute('data-card-party'))focusParty();
+});
+function focusParty(){
+  const details=$('event-form').elements.mealDetails;
+  details.focus({preventScroll:true});
+  details.scrollIntoView({block:'center'});
+}
+function renderDetails(id,message='',toolsOnly=false) {
   const event = events.find(item => item.id === id);
   if (!event) {eventDialog.close();return}
+  toolsOnly=toolsOnly||(eventDialog.open&&eventDialog.dataset.eventId===id&&eventDialog.dataset.toolsOnly==='true');
+  eventDialog.dataset.toolsOnly=String(toolsOnly);
   eventDialog.dataset.eventId=id;
   const day=japanDay(Date.now()),isToday=event.date===day;
   const detailRevision=cloudRevision;
@@ -249,7 +266,7 @@ function renderDetails(id,message='') {
   eventDialog.innerHTML = `<div class="dialog-body"><div class="dialog-head"><h2 id="event-heading">${esc(event.title)}</h2><button type="button" data-close="event-dialog" aria-label="閉じる">×</button></div>
     ${scheduleChangeBadge(event,esc)}<p class="${isToday?'show-today':''}">${isToday?'<strong>本日開催</strong> ':''}${dateLabel(event.date)} ${esc(event.time||'時間未定')}<br>会場：${esc(event.venue)}<br>区分　${esc(event.kind||'その他公演')}</p>
     ${isToday?programBlock:''}
-    ${cloud.state.mealAttendance&&(event.eventAttendance||event.meal?.state==='planned')?attendanceSlot('event',event):''}
+    ${!toolsOnly&&cloud.state.mealAttendance&&(event.eventAttendance||event.meal?.state==='planned')?attendanceSlot('event',event):''}
     ${cloud.state.provider==='apps-script'&&cloud.state.role?'<div class="event-flyer-actions"><button type="button" class="primary" data-flyers>チラシ配布・掲示</button><button type="button" class="secondary" data-add-flyer>掲示先を追加</button></div>':''}
     <div class="event-small-actions">${editable()?'<button class="secondary" data-edit>編集する</button><button type="button" class="secondary" data-duplicate>予定を複製</button><button type="button" class="secondary" data-copy-invite>LINE案内文をコピー</button>':''}</div><p class="save-feedback" role="status">${esc(message)}</p>
     ${isToday?'':programBlock}
@@ -307,7 +324,7 @@ function renderDetails(id,message='') {
       revisions:{events:revision,history:history?.revision||0}});
      if(current()){
       eventDialog.dataset.eventId='';
-      eventDialog.innerHTML='<div class="dialog-body"><h2 id="event-heading">公演を記録へ移しました。</h2><a class="primary" href="history.html?v=20261229-detail1&record='+encodeURIComponent(record.id)+'">移した記録を見る</a><button data-close="event-dialog">閉じる</button></div>';
+      eventDialog.innerHTML='<div class="dialog-body"><h2 id="event-heading">公演を記録へ移しました。</h2><a class="primary" href="history.html?v=20261229-cards2&record='+encodeURIComponent(record.id)+'">移した記録を見る</a><button data-close="event-dialog">閉じる</button></div>';
      }else notify('公演を記録へ移しました。');
     }catch(error){feedback.textContent=error.message}
     finally{audience.inert=false}
@@ -319,9 +336,7 @@ function renderDetails(id,message='') {
     attendance.addEventListener('click',e=>{
       if(!e.target.closest('[data-edit-meal]')||!editable())return;
       renderForm(events.find(item=>item.id===id));
-      const details=$('event-form').elements.mealDetails;
-      details.focus({preventScroll:true});
-      details.scrollIntoView({block:'center'});
+      focusParty();
     });
   }
   eventDialog.querySelector('[data-edit]')?.addEventListener('click',()=>renderForm(events.find(item=>item.id===id)));
@@ -484,6 +499,7 @@ async function saveEdit(base,initial,next,revision,report){
 }
 
 function renderForm(existing,recovery) {
+  cardEditor=false;
   if(!editable()){notify('編集できる会員でログインしてください。');return}
   const base=recovery?.base||existing;
   const restoringChanged=existing&&base&&!sameValue(base,existing);
@@ -590,7 +606,7 @@ function renderForm(existing,recovery) {
     row.querySelector('select, input:not([type=hidden])').focus();
   };
   $('add-break').onclick=()=>{list.append(performerRow({type:'break',name:'',stageName:'仲入り',piece:'休憩',minutes:10}));renumber()};
-  $('cancel-edit').onclick = () => leaveEditor(eventDialog,()=>existing ? renderDetails(existing.id) : eventDialog.close());
+  $('cancel-edit').onclick = () => leaveEditor(eventDialog,()=>existing&&!cardEditor ? renderDetails(existing.id) : eventDialog.close());
   if(cloud.state.mealAttendance)mountMealEditor($('event-form'),event.meal,event.eventAttendance);
   startEditor(eventDialog,$('event-form'));
   const canRetry=recovery?.duplicated||restoringChanged||recoveredEditState($('event-form'),recovery,existing);
@@ -652,7 +668,7 @@ function renderForm(existing,recovery) {
       return;
     }
     finishEditor(eventDialog);
-    renderDetails(next.id,'公演を保存しました。');
+    if(cardEditor){eventDialog.close();notify('公演を保存しました。')}else renderDetails(next.id,'公演を保存しました。');
   };
   showEvent();
   loadPerformerRoster($('event-form'));
@@ -663,11 +679,11 @@ $('schedule').onclick = async click => {
   if (!button) return;
   if (button.dataset.editEvent !== undefined) { renderForm(events.find(item => item.id === button.dataset.editEvent)); return; }
   if (button.dataset.deleteEvent !== undefined) { await deleteEvent(button.dataset.deleteEvent); return; }
-  if (button.dataset.event !== undefined) renderDetails(button.dataset.event);
+  if (button.dataset.event !== undefined) renderDetails(button.dataset.event,'',true);
 };
-document.getElementById('next-performance')?.addEventListener('click',event=>{const button=event.target.closest('[data-event]');if(button)renderDetails(button.dataset.event)});
+document.getElementById('next-performance')?.addEventListener('click',event=>{const button=event.target.closest('[data-event]');if(button)renderDetails(button.dataset.event,'',true)});
 $('list-tab').onclick = () => render();
-$('calendar-tab').onclick = () => {location.href = 'rehearsals.html?v=20261229-detail1';};
+$('calendar-tab').onclick = () => {location.href = 'rehearsals.html?v=20261229-cards2';};
 $('new-event').onclick = () => renderForm();
 $('data-open').onclick = () => $('data-dialog').showModal();
 guardEditor(eventDialog);
@@ -746,6 +762,6 @@ document.querySelector('.workspace')?.append(reservationsButton);
 cloud.onState(state=>{reservationsButton.hidden=state.provider!=='apps-script'||!cloud.can('edit')});
 reservationsButton.onclick=async()=>{
  if(!cloud.can('editing'))return;
- const {openReservationDocuments}=await import('./reservation-documents.js?v=20261229-detail1');
+ const {openReservationDocuments}=await import('./reservation-documents.js?v=20261229-cards2');
  if(cloud.state.role)openReservationDocuments();
 };

@@ -1,5 +1,5 @@
-import {attendanceLink,attendanceShareText,copyAttendanceText} from './attendance-link.js?v=20261229-detail1';
-import {cloud} from './cloud.js?v=20261229-detail1';
+import {attendanceLink,attendanceShareText,copyAttendanceText} from './attendance-link.js?v=20261229-cards2';
+import {cloud} from './cloud.js?v=20261229-cards2';
 import {escapeHtml as esc} from './ui-text.js?v=20261208-final-review';
 
 const states={none:'開催なし',considering:'開催検討中',planned:'開催予定・出欠確認あり',cancelled:'開催中止'};
@@ -139,16 +139,6 @@ function attendanceSummary(report,field,label,showLabel,showComments=true,helper
  return `<details class="attendance-count" data-breakdown="${field}"><summary>${counts}<strong><span>内訳を見る</span><span>閉じる</span></strong></summary>${groups}${comments}${helperForm}</details>`;
 }
 
-// List rows only reuse data already received for the signed-in member.
-export function rehearsalSummary(id){
- const report=drafts.get(cloud.state.user?.uid+':'+cloud.state.role+':rehearsal:'+id)?.report;
- if(report)return `自分の回答：${esc(reportValue(report.own,'status'))}<br>${attendanceCounts(report,'status')}`;
- const overview=cloud.state.attendanceOverview;
- const item=[...overview?.items||[],...overview?.tentativeItems||[]].find(row=>row.type==='rehearsal'&&row.id===id);
- const state=item?.fields?.find(field=>field.kind==='practice')?.state;
- const answer={unanswered:'未回答',tentative:'未定',answered:'回答済み'}[state];
- return answer?'自分の回答：'+answer+'　人数は詳細で確認':'自分の回答・人数は詳細で確認';
-}
 const expectedFields=(fields,row)=>Object.fromEntries(fields.map(field=>[field,reportValue(row,field)]));
 const changedElsewhere=error=>error.message.includes('ほかの画面で回答が変更されました');
 function clearInactiveMeal(state){
@@ -176,6 +166,9 @@ function repaint(state){
 // Older reports have no explicit flag. An unanswered member may have no status.
 function hasMainAttendance(report){
  return report.mainAttendance??(Object.hasOwn(report.own,'status')||!!report.helpers);
+}
+function lineButton(id,label){
+ return `<button class="secondary" type="button" data-line-plan="${esc(id)}" data-party="${label==='打ち上げ'}">${label}のLINE文面を作る</button>`;
 }
 class NotebookAttendance extends HTMLElement {
  get mealOnly(){
@@ -270,8 +263,9 @@ class NotebookAttendance extends HTMLElement {
    return;
   }
   const helperForm=!eventOnly&&canManage&&!readOnly&&report.helpers?this.helperForm():'';
-  const detail=!!this.closest('#event-dialog');
-  const mealText=this.closest('.featured-performance')?.querySelector('.next-afterparty')
+  const card=this.closest('.event-card,.member-home');
+  const detail=card||this.closest('#event-dialog');
+  const mealText=card?.querySelector('.next-afterparty')
    ?(meal.details?.match(/https?:\/\/[^\s<>"']+/gi)||[]).join('\n'):meal.details;
   const counts=(eventOnly?'':attendanceSummary(report,'status',this.label,planned,true,helperForm))+
    (planned?attendanceSummary(report,'mealStatus',meal.name,!eventOnly,eventOnly):'');
@@ -283,12 +277,15 @@ class NotebookAttendance extends HTMLElement {
    ${planned&&!readOnly?group('mealStatus',instant?'打ち上げの出欠':this.label+'後の'+meal.name):meal.state==='none'?'':`<p>${esc(meal.name)}：${states[meal.state]}</p>`}
    ${meal.state!=='none'&&mealText?`<p class="memo">${esc(mealText)}</p>`:''}
    ${planned&&!readOnly&&this.dataset.canEditMeal==='true'?'<button type="button" class="secondary" data-edit-meal>打ち上げの内容を変更</button>':''}
+   ${card&&this.dataset.type==='event'&&planned&&!readOnly&&cloud.can('edit')?`<button class="secondary" type="button" data-card-party="${esc(this.dataset.id)}">打ち上げの内容を変更</button>`:''}
    ${detail&&!pastMeal?counts:''}
+   ${card&&!readOnly?`<div class="line-actions">${!eventOnly?lineButton(this.dataset.id,this.label):''}${planned&&this.dataset.type==='event'?lineButton(this.dataset.id,'打ち上げ'):''}</div>`:''}
    ${instant||pastMeal||!Object.hasOwn(report.own,'comment')?'':readOnly?`<p class="memo">自分のコメント：${esc(report.own.comment||'なし')}</p>`:`<label>共通コメント（任意）<textarea maxlength="500" rows="1"></textarea></label>`}
    <p class="attendance-feedback" role="status"></p>
    ${detail||pastMeal?'':counts}
    ${!eventOnly&&!report.helpers&&canManage&&!readOnly?'<p role="status">「その他」を取得できません。共通保存の版を確認してください。</p>':''}
    ${!report.people&&!report.counts?'<span class="attendance-private">出席人数のみ表示しています。</span>':''}
+   ${card&&canManage?'<button type="button" class="secondary" data-open-management>出欠の管理操作</button>':''}
    ${canManage?'<details data-manage><summary>管理操作</summary><div></div></details>':''}</section>`;
   const helpers=this.querySelector('[data-helpers]');
   if(helpers){
@@ -331,6 +328,13 @@ class NotebookAttendance extends HTMLElement {
   this.paint(this.state.message);
   if(canManage){
    const manage=this.querySelector('[data-manage]');
+   const shortcut=this.querySelector('[data-open-management]');
+   if(shortcut)shortcut.onclick=()=>{
+    document.querySelector('body > nav [data-management-mode][aria-pressed=false]')?.click();
+    if(!cloud.can('editing'))return;
+    manage.open=true;
+    manage.querySelector('summary').focus();
+   };
    const mount=()=>{
     if(!manage.open||manage.dataset.loaded)return;
     manage.dataset.loaded='true';

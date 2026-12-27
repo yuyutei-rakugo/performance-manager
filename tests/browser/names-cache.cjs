@@ -1,3 +1,4 @@
+// v20261229-cards2
 const assert=require('node:assert/strict');
 const {chromium}=require('playwright');
 const url='http://127.0.0.1:8151/rehearsals.html';
@@ -53,8 +54,7 @@ async function run(){
     hold=false;release();
     await card.locator('[data-totals]').first().waitFor();
    }
-   await card.locator('[data-open-rehearsal]').click();
-   const dialog=page.locator('dialog[open]').first();
+   const dialog=card;
    const detail=dialog.locator('[data-breakdown=status]').first();
    await detail.locator('summary').click();
    for(const person of people)assert((await detail.innerText()).includes(person.name));
@@ -71,7 +71,7 @@ async function run(){
     await detail.evaluate(el=>el.scrollIntoView({block:'center'}));
     await shot(role);
    }else{
-    const mode=dialog.locator('[data-management-mode]');
+    const mode=page.locator('body > nav [data-management-mode]');
     if(await mode.getAttribute('aria-pressed')!=='true')await mode.click();
     const manage=dialog.locator('[data-manage]>summary');
     await manage.click();
