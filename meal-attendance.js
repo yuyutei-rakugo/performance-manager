@@ -1,5 +1,5 @@
-import {attendanceLink,attendanceShareText,copyAttendanceText} from './attendance-link.js?v=20261227-rsvp4';
-import {cloud} from './cloud.js?v=20261227-rsvp4';
+import {attendanceLink,attendanceShareText,copyAttendanceText} from './attendance-link.js?v=20261227-rsvp5';
+import {cloud} from './cloud.js?v=20261227-rsvp5';
 import {escapeHtml as esc} from './ui-text.js?v=20261208-final-review';
 
 const states={none:'開催なし',considering:'開催検討中',planned:'開催予定・出欠確認あり',cancelled:'開催中止'};
@@ -262,14 +262,28 @@ class NotebookAttendance extends HTMLElement {
    ${instant||pastMeal||!Object.hasOwn(report.own,'comment')?'':readOnly?`<p class="memo">自分のコメント：${esc(report.own.comment||'なし')}</p>`:`<label>共通コメント（任意）<textarea maxlength="500" rows="1"></textarea></label>`}
    <p class="attendance-feedback" role="status"></p>
    ${pastMeal?'':counts}
-   ${!eventOnly&&!report.helpers&&canManage&&!readOnly?'<p role="status">お弁当の「その他」を取得できません。共通保存の版を確認してください。</p>':''}
+   ${!eventOnly&&!report.helpers&&canManage&&!readOnly?'<p role="status">「その他」を取得できません。共通保存の版を確認してください。</p>':''}
    ${!report.people&&!report.counts?'<span class="attendance-private">出席人数のみ表示しています。</span>':''}
    ${canManage?'<details data-manage><summary>管理操作</summary><div></div></details>':''}</section>`;
   const helpers=this.querySelector('[data-helpers]');
   if(helpers){
-   helpers.oninput=()=>{
-    this.state.helpersDraft={count:helpers.elements.count.value,note:helpers.elements.note.value,
-     revision:this.state.helpersDraft?.revision??report.helpers.revision};
+   const rows=helpers.querySelector('[data-names]');
+   const update=()=>{
+    const names=Array.from(rows.querySelectorAll('input'),input=>input.value);
+    const filled=names.map(name=>name.trim()).filter(Boolean);
+    this.state.helpersDraft={names,revision:this.state.helpersDraft?.revision??report.helpers.revision};
+    text(helpers,'output',filled.length+'人');
+    text(helpers,'[data-hint]',filled.join('\n').length>500?'名前は改行を含めて合計500文字以内にしてください。':'未保存');
+   };
+   helpers.oninput=update;
+   helpers.onclick=event=>{
+    if(event.target.matches('[data-add-name]')){
+     rows.insertAdjacentHTML('beforeend',this.helperRow(''));
+     rows.lastElementChild.querySelector('input').focus();
+    }else if(event.target.matches('[data-remove-name]')){
+     event.target.parentElement.remove();
+     update();
+    }
    };
    helpers.onsubmit=event=>{event.preventDefault();void this.saveHelpers()};
   }
@@ -302,18 +316,32 @@ class NotebookAttendance extends HTMLElement {
    mount();
   }
  }
+ helperRow(name){
+  return `<div><input name="helperName" aria-label="その他の名前" placeholder="名前" maxlength="500" value="${esc(name)}">
+   <button type="button" class="secondary" data-remove-name>削除</button></div>`;
+ }
  helperForm(){
   const {report,helpersDraft}=this.state;
-  const values=helpersDraft||report.helpers;
-  return `<details ${helpersDraft?'open':''}><summary>その他の人数を入力</summary>
-   <form data-helpers><label>その他（人数）<input type="number" name="count" required min="0" max="9999" value="${esc(values.count)}"></label>
-   <label>名前メモ（管理者・編集者のみ）<input name="note" maxlength="500" value="${esc(values.note)}"></label>
-   <button type="submit" class="secondary">その他を保存</button></form></details>`;
+  const saved=(report.helpers.note||'').split(/\r?\n/).filter(name=>name.trim());
+  const names=helpersDraft?.names??(saved.length?saved:['']);
+  return `<form data-helpers>
+   <strong>その他　<output>${names.filter(name=>name.trim()).length}人</output></strong>
+   <small>名前は管理者・編集者のみ閲覧できます。</small>
+   ${saved.length!==report.helpers.count?`<small>以前の登録は${esc(report.helpers.count)}人です。名前を確認してください。保存すると入力済みの名前の数に変わります。</small>`:''}
+   <div data-names>${names.map(name=>this.helperRow(name)).join('')}</div>
+   <button type="button" class="secondary" data-add-name>＋ 名前を追加</button>
+   <button type="submit">その他を保存</button>
+   <small role="status" data-hint>${helpersDraft?'未保存':''}</small></form>`;
  }
  async saveHelpers(){
   const state=this.state;
   if(!state.helpersDraft||state.busy||state.proxyBusy)return;
-  const helpers={...state.helpersDraft,count:Number(state.helpersDraft.count)};
+  const names=state.helpersDraft.names.map(name=>name.trim()).filter(Boolean);
+  const helpers={count:names.length,note:names.join('\n'),revision:state.helpersDraft.revision};
+  if(helpers.note.length>500){
+   text(this,'[data-hint]','名前は改行を含めて合計500文字以内にしてください。');
+   return;
+  }
   state.busy=true;state.generation=(state.generation||0)+1;
   for(const el of document.querySelectorAll('notebook-attendance'))if(el.state===state){
    el.paint();
@@ -364,8 +392,7 @@ class NotebookAttendance extends HTMLElement {
     button.toggleAttribute('data-draft',button.value===draft[field]&&draft[field]!==report.own[field]);
    }
   }
-  const helperButton=this.querySelector('[data-helpers] button');
-  if(helperButton)helperButton.disabled=busy||this.state.proxyBusy;
+  for(const button of this.querySelectorAll('[data-helpers] button'))button.disabled=busy||this.state.proxyBusy;
   const dirty=Object.keys(draft).length>0;
   text(this,'.attendance-feedback',busy?'保存中…':message||(dirty?'未保存の変更があります。':''));
  }
