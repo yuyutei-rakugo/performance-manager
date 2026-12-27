@@ -1,4 +1,4 @@
-// v20261227-rsvp5
+// v20261227-rsvp6
 const {chromium}=require('playwright');
 const assert=require('node:assert/strict');
 const base=new URL(process.env.AUDIT_URL||'http://127.0.0.1:8151/');
@@ -134,10 +134,36 @@ const endpoint='https://script.google.com/macros/s/attendance-fixture/exec';
    assert.equal(helpers.count,1);
    assert.equal(helpers.note,'佐藤 花');
    assert.doesNotMatch(await card.innerText(),/お弁当|メンバー出席/);
+   // The featured cards inherit layout rules that the dedicated answer page does not.
+   const answerUrl=page.url();
+   await page.goto(new URL(event?'':'rehearsals.html',base).href);
+   const featured=page.locator(event?'#next-performance notebook-attendance':'.member-home notebook-attendance');
+   await featured.locator('[data-breakdown=status] > summary').click();
+   const editor=featured.locator('[data-helpers]');
+   const inputs=editor.locator('[name=helperName]');
+   assert.equal(await inputs.first().inputValue(),'佐藤 花');
+   await editor.getByText('＋ 名前を追加').click();
+   const input=inputs.last();
+   await input.click();
+   await page.keyboard.insertText('田中 春');
+   assert.equal(await input.inputValue(),'田中 春');
+   await editor.evaluate(el=>el.scrollIntoView({block:'center'}));
+   await page.screenshot({path:'test-artifacts/'+type+'-featured-390.png'});
+   for(const field of await inputs.all())assert((await field.boundingBox()).width>=220);
+   for(const button of await editor.locator('button').all()){
+    const box=await button.boundingBox();
+    assert(box.width<=120&&box.height<=44);
+   }
+   assert(await editor.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+   await editor.getByText('その他を保存').click();
+   await editor.locator('[data-hint]').waitFor({state:'hidden'});
+   assert.equal(helpers.note,'佐藤 花\n田中 春');
+   await editor.evaluate(el=>el.scrollIntoView({block:'end'}));
+   await page.screenshot({path:'test-artifacts/'+type+'-saved-390.png'});
    if(event){
     item.meal={state:'planned',name:'打ち上げ',details:''};
     legacy=true;
-    await page.reload();
+    await page.goto(answerUrl);
     await card.getByText(/公演当日の出欠を取得できません/).waitFor();
     assert.equal(await card.locator('[data-field=mealStatus]').count(),3);
    }
