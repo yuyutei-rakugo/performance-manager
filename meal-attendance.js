@@ -1,5 +1,5 @@
-import {attendanceLink,attendanceShareText,copyAttendanceText} from './attendance-link.js?v=20261228-compact2';
-import {cloud} from './cloud.js?v=20261228-compact2';
+import {attendanceLink,attendanceShareText,copyAttendanceText} from './attendance-link.js?v=20261229-detail1';
+import {cloud} from './cloud.js?v=20261229-detail1';
 import {escapeHtml as esc} from './ui-text.js?v=20261208-final-review';
 
 const states={none:'開催なし',considering:'開催検討中',planned:'開催予定・出欠確認あり',cancelled:'開催中止'};
@@ -19,6 +19,8 @@ export function mountMealEditor(form,meal=defaultMeal,eventAttendance=false){
   main.innerHTML='<legend>公演当日</legend><label><input type="checkbox" name="eventAttendance">公演当日の出欠を取る</label>';
   main.querySelector('input').checked=!!eventAttendance;
   field.before(main);
+  form.elements.mealDetails.rows=4;
+  form.elements.mealDetails.parentElement.firstChild.textContent='日時・場所・予約・備考（任意）';
   const toggle=document.createElement('input');toggle.type='checkbox';
   toggle.checked=meal.state==='planned';
   field.querySelector('legend').textContent='打ち上げ';
@@ -226,7 +228,8 @@ class NotebookAttendance extends HTMLElement {
   const state=this.state;
   if(state.busy||state.proxyBusy){if(state.report&&!this.querySelector('.quick-attendance'))this.render();return}
   const settingChanged=this.dataset.type==='event'&&state.report&&
-   (this.dataset.main==='true')!==hasMainAttendance(state.report);
+   ((this.dataset.main==='true')!==hasMainAttendance(state.report)||
+    state.report.meal&&['state','name','details'].some(key=>this.meal[key]!==state.report.meal[key]));
   if(!force&&!settingChanged&&state.report&&Date.now()-state.loadedAt<15000){this.render();return}
   if(state.loading)return;
   state.loading=true;
@@ -267,6 +270,9 @@ class NotebookAttendance extends HTMLElement {
    return;
   }
   const helperForm=!eventOnly&&canManage&&!readOnly&&report.helpers?this.helperForm():'';
+  const detail=!!this.closest('#event-dialog');
+  const mealText=this.closest('.featured-performance')?.querySelector('.next-afterparty')
+   ?(meal.details?.match(/https?:\/\/[^\s<>"']+/gi)||[]).join('\n'):meal.details;
   const counts=(eventOnly?'':attendanceSummary(report,'status',this.label,planned,true,helperForm))+
    (planned?attendanceSummary(report,'mealStatus',meal.name,!eventOnly,eventOnly):'');
   const group=(field,label)=>`<fieldset class="attendance-group"><legend>${esc(label)}</legend><p data-current="${field}"></p><div class="rsvp-buttons">${answers.map(answer=>`<button type="button" class="secondary" data-field="${field}" value="${answer}">${answer}</button>`).join('')}</div></fieldset>`;
@@ -275,10 +281,12 @@ class NotebookAttendance extends HTMLElement {
    ${this.dataset.deepLink==='true'&&readOnly?(this.linkAccess==='unavailable'?'<p role="status">回答の受付状態を確認できません。帳面を再読み込みし、解消しない場合は管理者にお問い合わせください。</p>':'<p>この予定の出欠は受け付けていません。</p>'):''}
    ${eventOnly?(readOnly&&!pastMeal?`<p>${esc(meal.name)}：${esc(report.own.mealStatus)}</p>`:''):readOnly?'<p>保存されている出欠回答（参加実績とは別）</p>'+esc(reportValue(report.own,'status'))+(planned?' ／ '+esc(report.own.mealStatus):'') : group('status',this.label+'の出欠')}
    ${planned&&!readOnly?group('mealStatus',instant?'打ち上げの出欠':this.label+'後の'+meal.name):meal.state==='none'?'':`<p>${esc(meal.name)}：${states[meal.state]}</p>`}
-   ${meal.state!=='none'&&meal.details?`<p class="memo">${esc(meal.details)}</p>`:''}
+   ${meal.state!=='none'&&mealText?`<p class="memo">${esc(mealText)}</p>`:''}
+   ${planned&&!readOnly&&this.dataset.canEditMeal==='true'?'<button type="button" class="secondary" data-edit-meal>打ち上げの内容を変更</button>':''}
+   ${detail&&!pastMeal?counts:''}
    ${instant||pastMeal||!Object.hasOwn(report.own,'comment')?'':readOnly?`<p class="memo">自分のコメント：${esc(report.own.comment||'なし')}</p>`:`<label>共通コメント（任意）<textarea maxlength="500" rows="1"></textarea></label>`}
    <p class="attendance-feedback" role="status"></p>
-   ${pastMeal?'':counts}
+   ${detail||pastMeal?'':counts}
    ${!eventOnly&&!report.helpers&&canManage&&!readOnly?'<p role="status">「その他」を取得できません。共通保存の版を確認してください。</p>':''}
    ${!report.people&&!report.counts?'<span class="attendance-private">出席人数のみ表示しています。</span>':''}
    ${canManage?'<details data-manage><summary>管理操作</summary><div></div></details>':''}</section>`;

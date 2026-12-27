@@ -1,4 +1,4 @@
-// v20261227-rsvp4
+// v20261229-detail1
 const assert=require('node:assert/strict');
 const {chromium}=require('playwright');
 
@@ -98,7 +98,7 @@ async function captureSummary(browser){
    }
    const mode=dialog.locator('[data-management-mode]');
    if(await mode.getAttribute('aria-pressed')!=='true')await mode.click();
-   if(version==='after')assert.equal(await dialog.locator('[data-field]:visible').count(),0);
+   if(version==='after')assert.equal(await dialog.locator('[data-field]:visible').count(),rehearsal?0:3);
    const manage=dialog.locator('[data-manage]>summary');
    if(version==='after')assert.equal(await manage.innerText(),'管理操作');
    await manage.click();await dialog.locator('[data-refresh-attendance]').waitFor();

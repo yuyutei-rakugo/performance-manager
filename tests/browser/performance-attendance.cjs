@@ -1,4 +1,4 @@
-// v20261227-rsvp6
+// v20261229-detail1
 const {chromium}=require('playwright');
 const assert=require('node:assert/strict');
 const base=new URL(process.env.AUDIT_URL||'http://127.0.0.1:8151/');
@@ -50,8 +50,30 @@ const endpoint='https://script.google.com/macros/s/attendance-fixture/exec';
     await page.locator('#event-form').waitFor({state:'detached'});
     assert.equal(item.eventAttendance,true);
     await page.locator('#event-dialog [data-totals=status]').waitFor();
+    const dialog=page.locator('#event-dialog');
+    await dialog.locator('[data-management-mode]').click();
+    await dialog.locator('[data-edit-meal]').click();
+    const details='4月16日 17時から　桜亭\n予約済み（結友亭）\n会館前に集合';
+    await page.locator('[name=mealDetails]').fill(details);
+    await page.locator('#event-form button[type=submit]').click();
+    await dialog.getByText('桜亭',{exact:false}).waitFor();
+    assert.equal(item.meal.details,details);
+    assert.equal((await dialog.innerText()).split('桜亭').length,2);
+    assert.equal(await dialog.locator('[data-field]:visible').count(),6);
+    assert.equal(await dialog.locator('[data-breakdown][open]').count(),0);
+    await dialog.evaluate(el=>el.scrollTop=0);
+    const present=dialog.locator('[data-totals] > span:first-child');
+    assert.deepEqual(await present.allTextContents(),['出席1人','出席0人']);
+    assert(await present.evaluateAll(nodes=>nodes.every(node=>{
+     const box=node.getBoundingClientRect();
+     return box.top>=0&&box.bottom<=node.closest('dialog').getBoundingClientRect().bottom;
+    })));
+    await page.screenshot({path:'test-artifacts/detail/top.png'});
+    await dialog.evaluate(el=>el.scrollTop=el.scrollHeight);
+    await page.screenshot({path:'test-artifacts/detail/bottom.png'});
     await page.reload();
     await page.locator('#next-performance [data-totals=status]').waitFor();
+    assert.equal((await page.locator('#next-performance').innerText()).split('桜亭').length,2);
    }
    role='viewer';
    await page.goto(new URL((event?'':'rehearsals.html')+'?attendance=demo-plan',base).href);
