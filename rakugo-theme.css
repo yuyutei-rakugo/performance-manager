@@ -669,7 +669,7 @@ aside[aria-label="通知からの移動"]:not([hidden]) {
  body .return-bar button,body dialog .return-bar button,
  body .return-bar :is(#settings-open,[data-refresh],[data-open-settings],[data-management-mode][aria-pressed=false]),
  body>.return-bar button:first-child,body>.return-bar button:last-child{
-  flex:0 0 auto;width:auto;min-width:40px;min-height:36px;padding:5px 12px;
+  flex:0 0 auto;width:auto;min-width:44px;min-height:44px;padding:5px 12px;
   border:1px solid #ffffff90;border-radius:9px;background:#ffffff1f;color:white;font-size:14px;line-height:1.2
  }
  body .return-bar button[data-management-mode],body .return-bar:not(:has([data-management-mode]:not([hidden]))) :is(#settings-open,[data-open-settings]){flex:1}
@@ -692,7 +692,7 @@ aside[aria-label="通知からの移動"]:not([hidden]) {
 .flyer-item a[aria-label*="Google"]{font-size:13px;background:none;color:#435d74;border:0;text-decoration:underline;padding:4px}
 @media screen and (max-width:480px){
  body dialog .return-bar{gap:4px;padding-inline:4px;flex-wrap:wrap}
- body dialog .return-bar button:not([hidden]){padding-inline:4px;font-size:13px;min-width:32px}
+ body dialog .return-bar button:not([hidden]){padding-inline:4px;font-size:13px;min-width:44px}
 }
 @media screen{
  body dialog .return-bar button[data-dismiss]{color:white;background:#ffffff1f;border-color:#ffffff90}
@@ -807,3 +807,16 @@ tr.linked-record td{box-shadow:inset 0 -3px #b44037}
 .flyer-editor .flyer-choices .flyer-choice:has(input:checked){background:#163e62;color:white}
 notebook-attendance [data-helpers]{display:grid;gap:10px;margin:8px 0}
 notebook-attendance [data-helpers] input{display:block;width:100%;min-width:0;min-height:44px}
+
+/* v20261228-compact */
+@media screen {
+ main:has(notebook-attendance) .tabs :is(button,a){min-height:48px;padding-block:2px;line-height:1.3}
+ .member-home .featured-performance h3{margin-block:4px}
+ .member-home .featured-performance .meta{gap:2px;line-height:1.45}
+ .member-home .featured-performance .performance-countdown{margin-block:4px;font-size:1.15rem}
+ notebook-attendance .attendance-count + .attendance-count{margin-top:6px}
+ notebook-attendance .attendance-count summary{padding:6px 8px;line-height:1.4}
+ notebook-attendance .attendance-count summary strong{margin-left:auto;text-decoration:underline;text-underline-offset:3px}
+ notebook-attendance .attendance-totals{order:1;flex-basis:100%;text-wrap:balance}
+ notebook-attendance .attendance-count summary:not(:has(.attendance-count-label)) .attendance-totals{order:0}
+}

@@ -1,4 +1,4 @@
-import {cloud} from './cloud.js?v=20261227-rsvp2';
+import {cloud} from './cloud.js?v=20261228-compact';
 import {attendanceLink} from './attendance-link.js?v=20261227-rsvp2';
 
 const panel=document.getElementById('attendance-overview');

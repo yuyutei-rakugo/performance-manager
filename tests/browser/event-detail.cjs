@@ -1,3 +1,4 @@
+// v20261228-compact
 const assert=require('node:assert/strict');
 const {mkdir}=require('node:fs/promises');
 const {chromium,devices}=require('playwright');
@@ -91,7 +92,7 @@ const plan={id:'event-test',title:'第六回 結友亭落語会',date:'2026-12-2
    const quick=featured.locator('notebook-attendance');
    await quick.getByText('打ち上げの出欠',{exact:true}).waitFor();
    assert.equal(await quick.locator('[data-field=mealStatus]').count(),3);
-   assert(await quick.locator('[data-field=mealStatus]').evaluateAll(buttons=>buttons.every(button=>button.getBoundingClientRect().height>=56)));
+   assert(await quick.locator('[data-field=mealStatus]').evaluateAll(buttons=>buttons.every(button=>button.getBoundingClientRect().height>=48&&button.getBoundingClientRect().width>=44)));
    assert.equal(await quick.locator('[data-manage]:visible').count(),0);
    if(role==='viewer'){
     assert.equal(await quick.locator('[data-manage],details,textarea,[data-field=status]').count(),0);
@@ -266,7 +267,7 @@ const plan={id:'event-test',title:'第六回 結友亭落語会',date:'2026-12-2
     page.once('dialog',d=>d.accept());
     await dialog.locator('#transfer-event').click();
     await dialog.getByText('移した記録を見る').waitFor();
-    assert.equal(await dialog.locator('a[href*="record="]').getAttribute('href'),'history.html?v=20261227-rsvp2&record=transferred%3Aevent%3Aevent-test');
+    assert.equal(await dialog.locator('a[href*="record="]').getAttribute('href'),'history.html?v=20261228-compact&record=transferred%3Aevent%3Aevent-test');
     assert.equal(transferred.record.sourceData.audienceCount,58);
     assert.equal(transferred.record.sourceData.audienceNote,'満席');
     await shot('completed-390');
