@@ -1,4 +1,4 @@
-// v20261222-toolbar2
+// v20261229-cards5
 const assert = require('node:assert/strict');
 const {readFile,mkdir}=require('node:fs/promises');
 const { chromium, devices } = require('playwright');
@@ -384,7 +384,8 @@ async function main(){
     const viewer=await session('viewer');
     await viewer.goto(base.href);
     await viewer.locator('main .event-card').getByText('翌日の公演').waitFor();
-    await viewer.locator('[data-event]').click();
+    assert(!await viewer.locator('[data-event]').isVisible());
+    await viewer.goto(new URL('?detail='+docs.events.items[0].id,base).href);
     await viewer.locator('.program-table').getByText('翌日 00:07').waitFor();
     assert(!await viewer.locator('#new-event').isVisible());
     assert.equal(await viewer.locator('#event-dialog [data-done],#event-dialog input[type=checkbox]').count(),0);
@@ -400,15 +401,15 @@ async function main(){
     const rehearsalId=docs.rehearsals.items[0].id;
     attendance.set(rehearsalId,[{stageName:'別の会員',status:'出席'}]);
     await viewer.goto(new URL('rehearsals.html',base).href);
-    await viewer.locator('[data-open-rehearsal]').waitFor();
+    await viewer.locator('[data-open-rehearsal]').waitFor({state:'attached'});
     assert.equal(await viewer.locator('#rehearsals [data-detail="'+rehearsalId+'"]').count(),0);
-    await viewer.locator('[data-detail], [data-open-rehearsal]').first().click();
+    await viewer.goto(new URL('rehearsals.html?detail='+rehearsalId,base).href);
     await viewer.locator('#attendance [data-self-status="欠席"]').click();
     await viewer.locator('#attendance-feedback').getByText(/登録しました/).waitFor();
     await viewer.locator('#attendance [data-self-status="未定"]').click();
     await viewer.locator('#attendance').getByText('未定 1人').waitFor();
     await viewer.reload();
-    await viewer.locator('[data-detail], [data-open-rehearsal]').first().click();
+    await viewer.goto(new URL('rehearsals.html?detail='+rehearsalId,base).href);
     await viewer.locator('#attendance').getByText('未定 1人').waitFor();
     assert.equal(await viewer.locator('#attendance [data-person]').count(),1);
     const recordsBeforeDelete=structuredClone(docs.history);
@@ -588,13 +589,15 @@ async function main(){
 
     const checklistViewer=await session('viewer');
     await checklistViewer.goto(base.href);
-    await checklistViewer.locator('[data-event]').click();
+    assert(!await checklistViewer.locator('[data-event]').isVisible());
+    await checklistViewer.goto(new URL('?detail='+docs.events.items[0].id,base).href);
     await checklistViewer.locator('#event-dialog .task-summary.is-excluded').getByText('対象外',{exact:true}).waitFor();
     const committedTasks=structuredClone(docs.events.items[0].checklist);
     docs.events.items[0].checklist=committedTasks.map(task=>({...task,done:false,excluded:true}));
     docs.events.revision++;
     await checklistViewer.reload();
-    await checklistViewer.locator('[data-event]').click();
+    assert(!await checklistViewer.locator('[data-event]').isVisible());
+    await checklistViewer.goto(new URL('?detail='+docs.events.items[0].id,base).href);
     await checklistViewer.clock.setFixedTime(new Date('2026-11-20T03:02:00Z'));
     await checklistViewer.evaluate(()=>window.dispatchEvent(new Event('focus')));
     await checklistViewer.locator('#event-dialog').getByText('対象作業なし',{exact:true}).waitFor();

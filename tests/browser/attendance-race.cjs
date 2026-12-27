@@ -1,3 +1,4 @@
+// v20261229-cards5
 const assert=require('node:assert/strict');
 const {chromium,devices}=require('playwright');
 const base=new URL(process.env.AUDIT_URL||'http://127.0.0.1:8151/');
@@ -96,7 +97,9 @@ async function main(){
   }
   const a=await session(names[0]),b=await session(names[1]),p=a.p;
   const quick=p.locator('.member-home .save-feedback');
-  const show=page=>page.locator('[data-open-rehearsal]').click();
+  // Exercise the same in-page handler for pending saves even when the member has no menu.
+  const openPractice=async link=>await link.isVisible()?link.click():link.evaluate(el=>el.click());
+  const show=page=>openPractice(page.locator('[data-open-rehearsal]'));
   const panel=page=>page.locator('#rehearsal-dialog #attendance');
   await p.locator('.quick-attendance strong').getByText('欠席',{exact:true}).waitFor();
   await b.p.locator('.quick-attendance strong').getByText('未登録',{exact:true}).waitFor();
@@ -300,7 +303,7 @@ async function main(){
   const now=new Date('2026-11-22T00:00:00Z');
   const adm=await session(names[0],true,now),peer=await session(names[1],false,now);
   for(const user of [adm,peer]){
-   await user.p.locator('[data-detail="december"], [data-open-rehearsal="december"]').click();
+   await openPractice(user.p.locator('[data-detail="december"], [data-open-rehearsal="december"]'));
    await panel(user.p).getByText('未登録 2人').waitFor();
   }
   assert.equal(await panel(peer.p).locator('[data-proxy]').count(),0);
@@ -331,7 +334,7 @@ async function main(){
   await proxyStatus.getByText(/未定で代行登録/).waitFor();
   await panel(adm.p).getByText('（管理者代行）',{exact:true}).waitFor();
   const third=await session(names[2],false,now);
-  await third.p.locator('[data-detail="december"], [data-open-rehearsal="december"]').click();
+  await openPractice(third.p.locator('[data-detail="december"], [data-open-rehearsal="december"]'));
   await panel(third.p).getByText('（管理者代行）',{exact:true}).waitFor();
   await panel(third.p).locator('[data-self-status="欠席"]').click();
   await panel(third.p).getByText('欠席 2人').waitFor();
