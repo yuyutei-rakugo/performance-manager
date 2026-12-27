@@ -1,3 +1,4 @@
+// v20261227-rsvp4
 const assert=require('node:assert/strict');
 const {chromium}=require('playwright');
 
@@ -80,7 +81,7 @@ async function captureSummary(browser){
    const card=page.locator(rehearsal?'.member-home':'.featured-performance').first();
    await card.locator('[data-totals]').first().waitFor();
    await shot(n,card);
-   if(!rehearsal)await checkSummary(card.locator('details.attendance-count summary').first(),'event-card');
+   if(!rehearsal)await checkSummary(card.locator('details.attendance-count > summary').first(),'event-card');
    if(rehearsal){
     await shot(5,page.locator('.rehearsal-card').first());
     await page.evaluate(()=>scrollTo(0,document.body.scrollHeight));await page.waitForTimeout(600);console.log(version,reads);
@@ -90,7 +91,7 @@ async function captureSummary(browser){
    const dialog=page.locator('dialog[open]').first();
    await dialog.locator('[data-totals]').first().waitFor();
    await shot(rehearsal?6:2);
-   const detail=dialog.locator('details.attendance-count summary').first();
+   const detail=dialog.locator('details.attendance-count > summary').first();
    if(version==='after'||await detail.count()){
     if(rehearsal)await checkSummary(detail,'rehearsal-detail');
     await detail.click();await shot(rehearsal?9:8,detail);await detail.click();
@@ -188,7 +189,7 @@ async function main(){
   const later=admin.page.locator('.rehearsal-card').filter({has:admin.page.locator('[data-detail=later]')});
   await later.scrollIntoViewIfNeeded();
   assert.equal(await later.locator('notebook-attendance,textarea').count(),0);
-  const summary=first.locator('[data-breakdown=status] summary');
+  const summary=first.locator('[data-breakdown=status] > summary');
   await summary.click();
   assert.match(await summary.innerText(),/閉じる/);
   assert.match(await first.locator('[data-breakdown=status]').innerText(),/未回答.*模擬会員、模擬編集者/);
@@ -213,7 +214,7 @@ async function main(){
   await admin.page.locator('dialog[open] [data-dismiss]').click();
   await prompt;
   await first.getByRole('button',{name:'代理回答を保存する'}).click();
-  await first.locator('[data-breakdown=status] summary').click();
+  await first.locator('[data-breakdown=status] > summary').click();
   await first.locator('[data-breakdown=status] p').filter({hasText:/未定.*模擬会員/}).waitFor();
   assert.equal(member.status,'未定');
   assert.equal(member.mealStatus,'欠席');
