@@ -1,4 +1,4 @@
-// v20261227-rsvp6
+// v20261229-cards4
 const {chromium}=require('playwright');
 const assert=require('node:assert/strict');
 const base=new URL(process.env.AUDIT_URL||'http://127.0.0.1:8151/');
@@ -42,16 +42,58 @@ const endpoint='https://script.google.com/macros/s/attendance-fixture/exec';
    });
    if(event){
     await page.goto(base.href);
-    await page.locator('body > nav [data-management-mode]').click();
-    await page.locator('#next-performance [data-event]').click();
-    await page.locator('#event-dialog [data-edit]').click();
+    await page.locator('#next-performance [data-card-edit]').click();
     await page.locator('[name=eventAttendance]').check();
     await page.locator('#event-form button[type=submit]').click();
-    await page.locator('#event-form').waitFor({state:'detached'});
+    await page.locator('#event-dialog').waitFor({state:'hidden'});
     assert.equal(item.eventAttendance,true);
-    await page.locator('#event-dialog [data-totals=status]').waitFor();
+    const dialog=page.locator('#next-performance');
+    await dialog.locator('[data-totals=status]').waitFor();
+    await dialog.locator('[data-card-party]').click();
+    const details='4月16日 17時から　桜亭\n予約済み（結友亭）\n会館前に集合';
+    await page.locator('[name=mealDetails]').fill(details);
+    await page.locator('#event-form button[type=submit]').click();
+    await dialog.getByText('桜亭',{exact:false}).waitFor();
+    await dialog.locator('[data-totals=mealStatus]').waitFor();
+    assert.equal(item.meal.details,details);
+    assert.equal((await dialog.innerText()).split('桜亭').length,2);
+    assert.equal(await dialog.locator('[data-field]:visible').count(),6);
+    assert.equal(await dialog.locator('[data-breakdown][open]').count(),0);
+    await dialog.evaluate(el=>el.scrollIntoView({block:'start'}));
+    const present=dialog.locator('[data-totals] > span:first-child');
+    assert.deepEqual(await present.allTextContents(),['出席1人','出席0人']);
+    assert(await present.evaluateAll(nodes=>nodes.every(node=>{
+     const box=node.getBoundingClientRect();
+     return box.top>=0&&box.bottom<=innerHeight;
+    })));
     await page.reload();
-    await page.locator('#next-performance [data-totals=status]').waitFor();
+   }else await page.goto(new URL('rehearsals.html',base).href);
+   const plan=page.locator(event?'#next-performance':'.member-home').first();
+   await plan.locator('[data-totals=status]').waitFor();
+   if(event)assert.equal((await plan.innerText()).split('桜亭').length,2);
+   assert.doesNotMatch(await plan.innerText(),/詳細を見る/);
+   await page.setViewportSize({width:390,height:Math.ceil((await plan.boundingBox()).height)+100});
+   await plan.evaluate(el=>scrollBy(0,el.getBoundingClientRect().top-72));
+   await page.screenshot({path:'test-artifacts/cards/'+type+'.png'});
+   await page.setViewportSize({width:390,height:844});
+   await page.evaluate(()=>Object.defineProperty(navigator,'clipboard',{value:{writeText:async value=>window.copied=value}}));
+   for(const party of event?[false,true]:[false]){
+    await plan.locator('[data-party="'+party+'"]').click();
+    const preview=page.locator('.line-message');
+    const message=await preview.locator('textarea').inputValue();
+    assert(message.includes(party?'桜亭':'市民会館'));
+    assert(message.includes(item.title));
+    assert.doesNotMatch(message,/予約済み|会館前に集合/);
+    assert.equal(message.split('\n').at(-1),new URL((event?'':'rehearsals.html')+'?attendance=demo-plan'+(party?'#meal':''),base).href);
+    await page.screenshot({path:'test-artifacts/cards/line-'+(party?'party':type)+'.png'});
+    await preview.locator('.primary').click();
+    assert.equal(await page.evaluate(()=>window.copied),message);
+    await preview.locator('.dialog-body .secondary').click();
+   }
+   if(!event){
+    await plan.locator('[data-card-practice]').click();
+    await page.locator('#rehearsal-dialog [data-cancel-edit]').click();
+    await page.locator('#rehearsal-dialog').waitFor({state:'hidden'});
    }
    role='viewer';
    await page.goto(new URL((event?'':'rehearsals.html')+'?attendance=demo-plan',base).href);

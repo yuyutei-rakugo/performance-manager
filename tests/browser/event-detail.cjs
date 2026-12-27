@@ -1,4 +1,4 @@
-// v20261228-compact2
+// v20261229-cards3
 const assert=require('node:assert/strict');
 const {mkdir}=require('node:fs/promises');
 const {chromium,devices}=require('playwright');
@@ -110,7 +110,7 @@ const plan={id:'event-test',title:'第六回 結友亭落語会',date:'2026-12-2
     assert.equal(await quick.locator('[data-totals=mealStatus]').textContent(),'出席3人・欠席1人・未定0人・未回答0人');
     assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
     await featured.screenshot({path:'test-artifacts/event89/afterparty-rsvp-member-390.png'});
-    await featured.getByRole('button',{name:/の詳細/}).click();
+    await go();
     const detail=dialog.locator('notebook-attendance');
     await detail.locator('[data-field=mealStatus][value=出席][aria-pressed=true]').waitFor();
     await detail.locator('[data-field=mealStatus][value=欠席]').click();
@@ -267,7 +267,7 @@ const plan={id:'event-test',title:'第六回 結友亭落語会',date:'2026-12-2
     page.once('dialog',d=>d.accept());
     await dialog.locator('#transfer-event').click();
     await dialog.getByText('移した記録を見る').waitFor();
-    assert.equal(await dialog.locator('a[href*="record="]').getAttribute('href'),'history.html?v=20261228-compact2&record=transferred%3Aevent%3Aevent-test');
+    assert.equal(await dialog.locator('a[href*="record="]').getAttribute('href'),'history.html?v=20261229-cards3&record=transferred%3Aevent%3Aevent-test');
     assert.equal(transferred.record.sourceData.audienceCount,58);
     assert.equal(transferred.record.sourceData.audienceNote,'満席');
     await shot('completed-390');

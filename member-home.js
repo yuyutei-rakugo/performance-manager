@@ -1,8 +1,8 @@
-import {attendanceSlot} from './meal-attendance.js?v=20261228-compact2';
+import {attendanceSlot} from './meal-attendance.js?v=20261229-cards3';
 import {escapeHtml as esc} from './ui-text.js?v=20261208-final-review';
-import {cloud} from './cloud.js?v=20261228-compact2';
+import {cloud} from './cloud.js?v=20261229-cards3';
 import {validRehearsal,validAttendance,japanDate,untilJapanMidnight,featuredRehearsal,rehearsalBadge,rehearsalDateTime} from './rehearsal-model.js?v=20261208-final-review';
-import {scheduleChangeBadge,rehearsalTitle,loadLegacyRoster} from './record-transfer.js?v=20261228-compact2';
+import {scheduleChangeBadge,rehearsalTitle,loadLegacyRoster} from './record-transfer.js?v=20261229-cards3';
 const label=s=>s==='未回答'||!s?'未登録':s;
 export function mountMemberHome(){
  if(!location.pathname.endsWith('/rehearsals.html'))return;
@@ -26,11 +26,11 @@ export function mountMemberHome(){
   const confirmed=p&&(!shared||answerState==='ready')?answers[p.id]?.[self]:undefined;
   const canAnswer=!!self&&(shared?authorized:names.includes(self));
   const current=shared&&answerState!=='ready'?(answerState==='error'?'取得できませんでした':'確認中…'):label(confirmed);
-  const key=JSON.stringify([p?.id,self,shared,shared?null:names,expandedAttendance,p?.meal]);
+  const key=JSON.stringify([p?.id,p?.date,p?.time,p?.title,p?.venue,p?.otherContent,cloud.state.role,self,shared,shared?null:names,expandedAttendance,p?.meal]);
   // Keep the actual buttons connected while polling updates the displayed answer.
   if(key!==renderedKey){
    renderedKey=key;renderedPlan=undefined;
-   panel.innerHTML=`<h2>次回の稽古</h2><div data-next-plan></div>${p&&expandedAttendance?attendanceSlot('rehearsal',p)+`<div class="event-actions"><a class="secondary" data-open-rehearsal="${esc(p.id)}" href="rehearsals.html?v=20261228-compact2&detail=${encodeURIComponent(p.id)}">詳細を見る</a></div>`:p?`<div class="quick-attendance"><p>自分の回答${self?'（'+esc(self)+'）':''}：<strong></strong></p><p class="sync-warning" hidden>出欠を更新できませんでした。</p><div class="rsvp-buttons">${['出席','欠席','未定'].map(s=>`<button type="button" class="secondary" data-quick-status="${s}">${s}</button>`).join('')}</div><a class="secondary" data-open-rehearsal="${esc(p.id)}" href="rehearsals.html?v=20261228-compact2&detail=${encodeURIComponent(p.id)}">詳細を見る</a></div>`:''}<p class="save-feedback" role="status"></p>`;
+   panel.innerHTML=`<h2>次回の稽古</h2><div data-next-plan></div>${p&&expandedAttendance?attendanceSlot('rehearsal',p)+`<div class="event-actions">${cloud.can('edit')?`<button class="secondary" data-card-practice="${esc(p.id)}">稽古を編集</button>`:''}<a class="secondary" data-open-rehearsal="${esc(p.id)}" href="rehearsals.html?v=20261229-cards3&detail=${encodeURIComponent(p.id)}">稽古ネタ・メモ</a></div>`:p?`<div class="quick-attendance"><p>自分の回答${self?'（'+esc(self)+'）':''}：<strong></strong></p><p class="sync-warning" hidden>出欠を更新できませんでした。</p><div class="rsvp-buttons">${['出席','欠席','未定'].map(s=>`<button type="button" class="secondary" data-quick-status="${s}">${s}</button>`).join('')}</div><a class="secondary" data-open-rehearsal="${esc(p.id)}" href="rehearsals.html?v=20261229-cards3&detail=${encodeURIComponent(p.id)}">稽古ネタ・メモ</a></div>`:''}<p class="save-feedback" role="status"></p>`;
   }
   if(featuredId!==p?.id){
    featuredId=p?.id;

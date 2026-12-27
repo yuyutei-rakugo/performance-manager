@@ -1,4 +1,4 @@
-// v20261227-rsvp4
+// v20261229-cards3
 const assert=require('node:assert/strict');
 const {chromium}=require('playwright');
 
@@ -85,10 +85,10 @@ async function captureSummary(browser){
    if(rehearsal){
     await shot(5,page.locator('.rehearsal-card').first());
     await page.evaluate(()=>scrollTo(0,document.body.scrollHeight));await page.waitForTimeout(600);console.log(version,reads);
-    if(version==='after')assert.deepEqual(reads.filter(id=>id.startsWith('more')),[]);
+    if(version==='after')assert(reads.some(id=>id.startsWith('more')));
    }
-   await card.locator(rehearsal?'[data-open-rehearsal]':'[data-event]').click();
-   const dialog=page.locator('dialog[open]').first();
+   if(version!=='after')await card.locator(rehearsal?'[data-open-rehearsal]':'[data-event]').click();
+   const dialog=version==='after'?card:page.locator('dialog[open]').first();
    await dialog.locator('[data-totals]').first().waitFor();
    await shot(rehearsal?6:2);
    const detail=dialog.locator('details.attendance-count > summary').first();
@@ -96,12 +96,14 @@ async function captureSummary(browser){
     if(rehearsal)await checkSummary(detail,'rehearsal-detail');
     await detail.click();await shot(rehearsal?9:8,detail);await detail.click();
    }
-   const mode=dialog.locator('[data-management-mode]');
-   if(await mode.getAttribute('aria-pressed')!=='true')await mode.click();
-   if(version==='after')assert.equal(await dialog.locator('[data-field]:visible').count(),0);
+   const mode=version==='after'?page.locator('body > nav [data-management-mode]'):dialog.locator('[data-management-mode]');
+   if(version==='after')await card.locator('[data-open-management]').click();
+   else if(await mode.getAttribute('aria-pressed')!=='true')await mode.click();
+   if(version==='after')assert.equal(await dialog.locator('[data-field]:visible').count(),3);
    const manage=dialog.locator('[data-manage]>summary');
    if(version==='after')assert.equal(await manage.innerText(),'管理操作');
-   await manage.click();await dialog.locator('[data-refresh-attendance]').waitFor();
+   if(version!=='after')await manage.click();
+   await dialog.locator('[data-refresh-attendance]').waitFor();
    await shot(rehearsal?7:3,manage);
   }
   assert.deepEqual(errors,[]);
@@ -147,7 +149,7 @@ async function main(){
       schedule=req.items[0];
       return reply({revision:++revision});
      case 'planAttendanceRead':
-      assert.notEqual(req.id,'later','一覧カードの個別取得は禁止');
+      assert([schedule.id,'later',eventPlan.id].includes(req.id));
       attendanceReads++;
       return reply(report());
      case 'planAttendanceSave':
@@ -176,7 +178,7 @@ async function main(){
   assert.equal(attendanceReads,0);
   eventPlan={...event,meal};eventRevision++;
   await user.page.reload();
-  await user.page.locator('[data-event=quality-event]').click();
+  await user.page.locator('.event-card [data-field=mealStatus]').first().waitFor();
   await user.page.locator('[data-field=mealStatus]').first().waitFor();
   assert.equal(await user.page.locator('[data-field=status]').count(),0);
   assert.equal(await user.page.locator('[data-totals=mealStatus]').first().textContent(),'出席1人・欠席0人・未定0人・未回答1人');
@@ -188,7 +190,8 @@ async function main(){
   await totals.waitFor();
   const later=admin.page.locator('.rehearsal-card').filter({has:admin.page.locator('[data-detail=later]')});
   await later.scrollIntoViewIfNeeded();
-  assert.equal(await later.locator('notebook-attendance,textarea').count(),0);
+  await later.locator('[data-totals=status]').waitFor();
+  assert.equal(await later.locator('[data-field=status]:visible').count(),3);
   const summary=first.locator('[data-breakdown=status] > summary');
   await summary.click();
   assert.match(await summary.innerText(),/閉じる/);
@@ -202,17 +205,11 @@ async function main(){
   await first.locator('[data-manage]>summary').click();
   await first.locator('[name=memberId]').selectOption('viewer');
   await first.locator('[name=status]').selectOption('未定');
-  await admin.page.locator('[data-open-rehearsal]').first().click();
-  const detail=admin.page.locator('dialog[open] notebook-attendance');
-  await detail.locator('[data-manage]>summary').click();
-  assert.equal(await detail.locator('[name=status]').inputValue(),'未定');
-  await detail.locator('[name=mealStatus]').selectOption('欠席');
+  await first.locator('[name=mealStatus]').selectOption('欠席');
+  await first.locator('[data-manage]>summary').click();
+  await first.locator('[data-manage]>summary').click();
+  assert.equal(await first.locator('[name=status]').inputValue(),'未定');
   assert.equal(await first.locator('[name=mealStatus]').inputValue(),'欠席');
-  const prompt=admin.page.waitForEvent('dialog').then(async dialog=>{
-   assert.equal(dialog.message(),'保存されていません。戻りますか');await dialog.accept();
-  });
-  await admin.page.locator('dialog[open] [data-dismiss]').click();
-  await prompt;
   await first.getByRole('button',{name:'代理回答を保存する'}).click();
   await first.locator('[data-breakdown=status] > summary').click();
   await first.locator('[data-breakdown=status] p').filter({hasText:/未定.*模擬会員/}).waitFor();

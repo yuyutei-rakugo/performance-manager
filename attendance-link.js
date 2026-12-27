@@ -1,3 +1,4 @@
+// v20261229-cards3
 const validId=id=>typeof id==='string'&&id.length>=1&&id.length<=160&&!/[^A-Za-z0-9:_-]/.test(id)&&
  !['__proto__','constructor','prototype'].includes(id);
 
@@ -9,7 +10,53 @@ export function attendanceLink(type,id){
  return url;
 }
 
+// The existing meal field is free text. Never share reservation notes or URLs.
+function partyFields(details=''){
+ const lines=details.split(/[\n、。]/).map(s=>s.trim()).filter(s=>s&&!/^(予約|備考|会費|https?:)/.test(s));
+ const when=lines.find(s=>/^(日時|時間|開始)|\d{1,2}[:：時]|終演後/.test(s))||'';
+ const time=when.match(/(?:\d{1,2}月\d{1,2}日\s*)?(?:\d{1,2}(?:[:：]\d{2}|時(?:\d+分|半)?)(?:頃|から)?|終演後)/)?.[0];
+ const place=lines.find(s=>/^(場所|会場|店名)/.test(s))?.replace(/^(場所|会場|店名)[\s：:]*/,'')
+  ||(time&&when.slice(when.indexOf(time)+time.length).trim())||'';
+ return {time:time||'終演後',venue:place.split(/予約|備考|https?:|会費/)[0].replace(/^[〜～：:\s]+/,'').trim()||'場所未定'};
+}
+function lineMessage(item,name,url,party){
+ const dialog=document.createElement('dialog');
+ dialog.className='line-message compact-confirm';
+ dialog.setAttribute('aria-label',name+'のLINE文面');
+ dialog.innerHTML='<div class="dialog-body"><h2></h2><label>日時<input name="when"></label><label>場所<input name="where"></label><label>送る文面<textarea readonly rows="6"></textarea></label><button class="primary" type="button">文面をコピー</button><p role="status"></p><button class="secondary" type="button">閉じる</button></div>';
+ const [when,where]=dialog.querySelectorAll('input');
+ const output=dialog.querySelector('textarea'),status=dialog.querySelector('[role=status]');
+ const fields=party?partyFields(item.meal.details):item;
+ dialog.querySelector('h2').textContent=name+'のLINE文面';
+ const time=fields.time||'時間未定';
+ when.value=(/月.*日/.test(time)?'':item.date.replaceAll('-','/')+' ')+time;
+ where.value=fields.venue||'場所未定';
+ function update(){
+  output.value=[name,when.value.trim(),where.value.trim(),'出欠の回答をお願いします。',url.href].join('\n');
+  status.textContent='';
+  dialog.querySelector('[data-copy-fallback]')?.remove();
+ }
+ when.oninput=where.oninput=update;
+ update();
+ dialog.querySelector('.primary').onclick=()=>copyAttendanceText(output.value,dialog.querySelector('.dialog-body'),status);
+ dialog.querySelector('.secondary').onclick=()=>dialog.close();
+ dialog.onclose=()=>dialog.remove();
+ document.body.append(dialog);
+ dialog.showModal();
+}
+
 export function mountAttendanceLink(type,{state,items,loaded,failed,title,createForm,keepPage}){
+ document.addEventListener('click',event=>{
+  const button=event.target.closest('[data-line-plan]');
+  if(!button)return;
+  const item=items().find(row=>row.id===button.dataset.linePlan&&!row.archivedAt);
+  if(!item||!state().role)return;
+  const party=button.dataset.party==='true';
+  const link=attendanceLink(type,item.id);
+  if(party&&item.meal?.state!=='planned')return;
+  if(party)link.hash='meal';
+  lineMessage(item,party?title(item)+'の'+(item.meal.name||'打ち上げ'):title(item),link,party);
+ });
  const destination=document.createElement('section');
  destination.className='attendance-destination';
  destination.hidden=true;
@@ -67,6 +114,9 @@ export function mountAttendanceLink(type,{state,items,loaded,failed,title,create
     const answer=createForm(item);
     answer.addEventListener('attendance-link-verified',()=>{
      if(answer.isConnected)heading.textContent=item.date.replaceAll('-','/')+'　'+title(item);
+     if(url.hash==='#meal')requestAnimationFrame(()=>{
+      answer.querySelector('[data-field=mealStatus]')?.closest('fieldset')?.scrollIntoView({block:'center'});
+     });
     });
     form.replaceChildren(answer);
     shownKey=key;
