@@ -781,6 +781,31 @@ if(!process.env.REVIEW_CASE){
     {id:'old-meal',field:'mealStatus',before:'未定',after:'欠席',at:new Date().toISOString(),proxy:false,confirmed:false}]};
   files[properties.DB_FILE_ID]=JSON.stringify(db);
   const before=files[properties.DB_FILE_ID];
+  {
+   const events=call('read',{token,name:'events'}).doc;
+   const enable=state=>call('save',{token,name:'events',revision:events.revision,items:events.items.map(row=>
+    row.id===notifyEvent.id?{...row,eventAttendance:true,meal:{...row.meal,state}}:row)});
+   assert(enable('planned').ok);
+   const self=checkedSave({...viewer,status:'未定',mealStatus:'欠席',comment:'準備から参加'});
+   assert.equal(self.own.status,'未定');
+   const proxy=checkedSave({...manager,memberId,status:'出席'}).people.find(row=>row.id===memberId);
+   assert.equal(proxy.mealStatus,'欠席');
+   assert.equal(proxy.status,'出席');
+   assert(proxy.changes.some(row=>row.field==='status'&&row.proxy));
+   const helpers={count:2,note:'受付の方',revision:0};
+   expectError(checkedSave({...viewer,helpers}),/変更できません/);
+   expectError(checkedSave({...manager,helpers:{...helpers,count:-1}}),/人数/);
+   assert.equal(checkedSave({...manager,helpers}).helpers.count,2);
+   expectError(checkedSave({...manager,helpers}),/更新/);
+   assert.equal(checkedSave({id:'shared-rsvp',type:'rehearsal',token,helpers:{...helpers,count:4}}).helpers.count,4);
+   assert.deepEqual(call('planAttendanceRead',viewer).helpers,{count:2});
+   assert(!JSON.stringify(call('read',{token:viewer.token,name:'events'})).includes(helpers.note));
+   events.revision++;
+   assert(enable('none').ok);
+   assert.equal(call('planAttendanceRead',manager).helpers.note,helpers.note);
+   assert.equal(checkedSave({...viewer,status:'出席'}).own.status,'出席');
+   files[properties.DB_FILE_ID]=before;
+  }
   expectError(call('planAttendanceSave',{...viewer,status:'未定'}),/公演本体/);
   expectError(call('planAttendanceSave',{...manager,memberId,status:'欠席',mealStatus:'出席'}),/公演本体/);
   assert.equal(files[properties.DB_FILE_ID],before);

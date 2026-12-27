@@ -260,7 +260,6 @@ notebook-attendance .attendance-group{margin-bottom:6px}
 notebook-attendance .attendance-group legend{font-size:1.15rem;line-height:1.4;background:#e6edf5;color:#142e50;border-radius:5px;padding:3px 8px;width:100%}
 notebook-attendance .attendance-group:has([data-field="mealStatus"]) legend{background:#f7ead6;color:#79501e}
 notebook-attendance .quick-attendance [data-current]{margin:0 0 3px;line-height:1.35}
-body:has(nav [data-management-mode][aria-pressed=true]) .quick-attendance:has(> [data-manage]) > :is(.attendance-group,label:has(textarea)){display:none}
 notebook-attendance .attendance-count summary{min-height:44px;font-size:1rem;display:flex;align-items:center;justify-content:space-between;gap:4px;flex-wrap:wrap;background:#eef4fa;color:#193c60;padding:4px;border-radius:6px}
 notebook-attendance div.attendance-count{font-size:1rem}
 notebook-attendance .attendance-count summary::-webkit-details-marker{display:none}
@@ -805,3 +804,5 @@ tr.linked-record td{box-shadow:inset 0 -3px #b44037}
 .flyer-dialog .flyer-undo{position:sticky;top:0;z-index:1500;background:white;width:100%}
 .flyer-dialog .flyer-quick button:not([data-quick-status]){grid-column:1/-1}
 .flyer-editor .flyer-choices .flyer-choice:has(input:checked){background:#163e62;color:white}
+notebook-attendance [data-helpers]{display:grid;gap:10px;margin:8px 0}
+notebook-attendance [data-helpers] input{display:block;width:100%;min-width:0;min-height:44px}

@@ -52,7 +52,7 @@ export function mountAttendanceLink(type,{state,items,loaded,failed,title,create
   else{
    item=items().find(item=>item.id===id);
    if(!item)message='この予定を表示できません。';
-   else if((type==='event'&&item.meal?.state!=='planned')||item.archivedAt||item.cancelled||item.canceled||item.status==='中止'){
+   else if((type==='event'&&!item.eventAttendance&&item.meal?.state!=='planned')||item.archivedAt||item.cancelled||item.canceled||item.status==='中止'){
     message='この予定の出欠は受け付けていません。';
     item=null;
    }
