@@ -799,3 +799,9 @@ body button.version-action[hidden]{display:none}
 .edit-conflict form{display:grid;gap:12px}
 .edit-conflict form button{white-space:pre-wrap;overflow-wrap:anywhere}
 tr.linked-record td{box-shadow:inset 0 -3px #b44037}
+.flyer-dialog .flyer-item:has(.flyer-row-details[hidden]){padding-block:2px;margin-block:3px}
+.flyer-dialog .flyer-heading h3{margin:0}
+.flyer-dialog .flyer-card-name[aria-expanded=false]{white-space:nowrap;text-overflow:ellipsis;overflow:hidden;width:100%;text-align:left}
+.flyer-dialog .flyer-undo{position:sticky;top:0;z-index:1500;background:white;width:100%}
+.flyer-dialog .flyer-quick button:not([data-quick-status]){grid-column:1/-1}
+.flyer-editor .flyer-choices .flyer-choice:has(input:checked){background:#163e62;color:white}

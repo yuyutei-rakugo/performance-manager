@@ -865,6 +865,8 @@ async function main(){
     assert.equal(await registerPin.count(),1);
     await card.getByLabel('メモ',{exact:true}).fill('地図から変更');
     await card.getByRole('button',{name:'依頼済み',exact:true}).click();
+    await card.getByText('「依頼済み」で保存').click();
+    await card.getByText('「依頼済み」で保存').waitFor({state:'hidden'});
     await card.getByRole('button',{name:'依頼済み',pressed:true}).waitFor();
     assert.equal(flyerRows.find(row=>row.id===postal.id).memo,'地図から変更');
     assert(!await flyerPanel.locator('[data-unlocated]').evaluate(el=>el.open));
@@ -876,6 +878,8 @@ async function main(){
     assert(await flyerPanel.locator('[data-list]').isVisible());
     assert(tiles>0);
     await postalCard.getByRole('button',{name:'掲示済み',exact:true}).click();
+    await postalCard.getByText('「掲示済み」で保存').click();
+    await postalCard.getByText('「掲示済み」で保存').waitFor({state:'hidden'});
     await postalCard.getByRole('button',{name:'掲示済み',pressed:true}).waitFor();
     assert.equal(flyerRows.find(row=>row.id===postal.id).memo,'地図から変更');
 

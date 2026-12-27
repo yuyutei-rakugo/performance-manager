@@ -196,6 +196,15 @@ const expiredVenueEvent='expired-flyers';
 fixture.shared.events.items.push({...event,id:expiredVenueEvent,date:'2025-01-02'});
 fixture.flyers.events[expiredVenueEvent]=[{...entry,name:'過去の掲示先',id:'past-venue-a',revision:1,location}];
 files[properties.DB_FILE_ID]=JSON.stringify(fixture);
+{
+ const hide={eventId:first,id:"same-venue-a",revision:1};
+ expectError(call("flyerHide",{...hide,token:member.token}),/権限/);
+ expectError(call("flyerHide",{...hide,token:editor.token,revision:0}),/更新/);
+ assert(call("flyerHide",{...hide,token:editor.token}).ok);
+ assert(!getFlyers(first).some(row=>row.id===hide.id));
+ assert(getFlyers(nextFlyer).some(row=>row.id==="same-venue-b"));
+ files[properties.DB_FILE_ID]=JSON.stringify(fixture);
+}
 const pastFlyers=getFlyers(expiredVenueEvent);
 const listBeforeMigration=getFlyers(first);
 assert.equal(call('flyerRead',{token,eventId:first}).migrationRequired,true);

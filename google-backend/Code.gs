@@ -1,4 +1,4 @@
-/** 結友亭 共通保存 API v20261226-stage1。Google Apps Script V8・所有者として実行するウェブアプリ。
+/** 結友亭 共通保存 API v20261227-stage2。Google Apps Script V8・所有者として実行するウェブアプリ。
  * 権限はdrive.fileに限定。必ず同梱appsscript.jsonとセットで配置する。
  * 最初に initializeOwner をエディタで実行。初期PINは1111（OWNER_PINで任意指定も可）。
  * PIN・認証鍵・会員情報を公開リポジトリやログに記録しない。
@@ -35,7 +35,7 @@ function doPost(event){
  case 'reservationList':case 'reservationPhoto':case 'reservationAdd':case 'reservationReview':case 'reservationContact':data=reservationRequest_(db,member,req);break;
  case 'flyerMigrationPreview':case 'flyerMigrationApply':data=flyerMigration_(db,req);break;
  case 'flyerRestore':data=flyerRequest_(db,req);break;
- case 'flyerRecord':case 'flyerRead':case 'flyerSave':case 'flyerRefuse':case 'flyerCarry':case 'flyerImport':data=flyerRequest_(db,req);break;
+ case 'flyerHide':case 'flyerRecord':case 'flyerRead':case 'flyerSave':case 'flyerRefuse':case 'flyerCarry':case 'flyerImport':data=flyerRequest_(db,req);break;
  case 'roster':data={members:db.members.filter(m=>m.active).map(m=>({name:m.name}))};break;
  case 'archivePast':{
   data=archivePast_(db,req,member);
@@ -563,7 +563,8 @@ function flyerRequest_(db,req){
  const view=()=>{
  const blocked=flyerBlocked_(flyers);
  return {
-  rows:upcoming?rows.filter(row=>!row.facilityId||!flyerKeys_(row).some(key=>blocked.has(key))):rows,
+  hiddenKeys:rows.filter(row=>row.hidden).flatMap(flyerKeys_),
+  rows:(upcoming?rows.filter(row=>!row.facilityId||!flyerKeys_(row).some(key=>blocked.has(key))):rows).filter(row=>!row.hidden),
   refused:flyers.refused,
   declineHistory:[...flyers.refused,...(flyers.declines||[])].map(({name,keys,region,eventTitle,eventId,refusedOn,memo})=>({name,keys,region,eventTitle,eventId,refusedOn,memo})),
   declineFields:true,
@@ -589,7 +590,12 @@ function flyerRequest_(db,req){
   return true;
  };
  let sync=false,restored=false;
- if(req.action==='flyerRecord'){
+ if(req.action==='flyerHide'){
+  const index=rows.findIndex(row=>row.id===req.id);
+  const current=rows[index];
+  if(!current||current.hidden||current.revision!==req.revision)throw Error('掲示先を更新してください。');
+  rows[index]={...current,hidden:true,revision:current.revision+1};
+ }else if(req.action==='flyerRecord'){
   const index=rows.findIndex(row=>row.id===req.id);
   const current=rows[index];
   if(!current||current.revision!==req.revision||keys(current).some(key=>blocked.has(key)))throw Error('この掲示先は更新されました。最新の内容を確認してください。');
@@ -657,7 +663,7 @@ function flyerRequest_(db,req){
  }else if(req.action==='flyerCarry'){
   const source=sources.find(item=>item.id===req.from);
   if(!source)throw Error('引き継ぎ元の公演を選んでください。');
-  for(const row of flyers.events[source.id])push({...flyerEntry_(row),status:flyerPriorDecline_(flyers,keys(row),event,events)?'今回は見送り':'未依頼',memo:row.memo},keys(row),row.source);
+  for(const row of flyers.events[source.id])if(!row.hidden)push({...flyerEntry_(row),status:flyerPriorDecline_(flyers,keys(row),event,events)?'今回は見送り':'未依頼',memo:row.memo},keys(row),row.source);
  }else if(req.action==='flyerImport'){
   if(!Array.isArray(req.entries)||req.entries.length>50)throw Error('施設候補を確認してください。');
   for(const row of req.entries){
