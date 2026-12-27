@@ -201,7 +201,11 @@ const plan={id:'event-test',title:'第六回 結友亭落語会',date:'2026-12-2
     await dialog.locator('[data-edit]').click();
     await dialog.getByText(/受付3件・失敗1件/).waitFor();
     const toggle=dialog.getByLabel('打ち上げの出欠を取る');
+    const main=dialog.getByLabel('公演当日の出欠を取る');
+    assert(!await main.isChecked());
+    await main.check();
     assert(await toggle.isChecked());
+    await main.uncheck();
     await toggle.uncheck();
     await dialog.locator('#event-form button[type=submit]').click();
     await dialog.locator('[data-edit]').waitFor();
@@ -262,7 +266,7 @@ const plan={id:'event-test',title:'第六回 結友亭落語会',date:'2026-12-2
     page.once('dialog',d=>d.accept());
     await dialog.locator('#transfer-event').click();
     await dialog.getByText('移した記録を見る').waitFor();
-    assert.equal(await dialog.locator('a[href*="record="]').getAttribute('href'),'history.html?v=20261227-stage2&record=transferred%3Aevent%3Aevent-test');
+    assert.equal(await dialog.locator('a[href*="record="]').getAttribute('href'),'history.html?v=20261227-attendance&record=transferred%3Aevent%3Aevent-test');
     assert.equal(transferred.record.sourceData.audienceCount,58);
     assert.equal(transferred.record.sourceData.audienceNote,'満席');
     await shot('completed-390');

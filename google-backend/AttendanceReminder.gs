@@ -308,7 +308,7 @@ function attendanceAutoClaim_(props,configKey){
  const memberKey=attendanceAutoMemberKey_(candidate);
  const device=devices.get(candidate.id);
  const fields=attendanceAutoFields_(db,candidate,plan,now);
- const names=fields.map(field=>field.kind==='practice'?'稽古':plan.type==='event'?'打ち上げ':'食事会');
+ const names=fields.map(field=>field.kind==='practice'?(plan.type==='event'?'公演':'稽古'):plan.type==='event'?'打ち上げ':'食事会');
  const deadline=config.deadline?Date.parse(config.deadline+':00+09:00'):Infinity;
  const end=Date.parse(plan.item.date+'T'+(plan.item.endTime||'23:59')+(plan.item.endTime?':00':':59')+'+09:00');
  const ttl=Math.min(900,Math.floor((Math.min(deadline,end)-now)/1000));
