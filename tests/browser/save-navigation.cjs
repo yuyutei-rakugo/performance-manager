@@ -750,6 +750,7 @@ async function main(){
     await flyerForm.getByLabel('施設名',{exact:true}).fill('矢田部郵便局');
     await flyerForm.getByRole('button',{name:'この施設を選ぶ',exact:true}).first().click();
     await flyerForm.getByRole('heading',{name:'この施設ですか？',exact:true}).waitFor();
+    assert(await flyerForm.getByText('2. 場所',{exact:true}).filter({visible:true}).isVisible());
     const confirmationMap=flyerForm.locator('.flyer-confirmation .flyer-map-canvas');
     await confirmationMap.waitFor();
     const footerBounds=await flyerForm.getByRole('button',{name:'登録する',exact:true}).boundingBox();

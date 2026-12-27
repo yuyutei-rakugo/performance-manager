@@ -346,7 +346,7 @@ export function openFlyerVenues(event,addImmediately=false,restoreMap=false){
    nameLabel.firstChild.textContent='1. 施設名（打つと候補が出ます）';
    form.elements.name.setAttribute('aria-label','施設名');
    const here=document.createElement('button');here.type='button';here.className='secondary';here.dataset.currentPlace='';here.textContent='現在地から登録';
-   const placeTitle=document.createElement('strong');placeTitle.dataset.placeHeading='';placeTitle.textContent='2. 場所';
+   const placeTitle=document.createElement('strong');placeTitle.textContent='2. 場所';
    const controls=document.createElement('div');controls.className='flyer-location-buttons';
    const toggle=document.createElement('button');toggle.type='button';toggle.className='secondary';toggle.textContent='Googleマップのリンクを貼る';
    shareSection.hidden=true;
@@ -444,6 +444,8 @@ export function openFlyerVenues(event,addImmediately=false,restoreMap=false){
   };
   const adjustableMap={inline:true,onMove:adjustPin};
   const confirmation=document.createElement('section');confirmation.className='flyer-confirmation';confirmation.hidden=true;
+  const confirmationStep=document.createElement('strong');
+  confirmationStep.textContent='2. 場所';
   const confirmationTitle=document.createElement('h3'),confirmationAddress=document.createElement('p');
   const rename=document.createElement('button');rename.type='button';rename.className='secondary';rename.hidden=true;
   const registeredName=document.createElement('p');registeredName.hidden=true;
@@ -456,16 +458,16 @@ export function openFlyerVenues(event,addImmediately=false,restoreMap=false){
    linkPreview=false;backToSearch.click();
    form.querySelector('.flyer-choices').scrollIntoView?.({block:'center'});
   };
-  confirmation.append(confirmationTitle,confirmationAddress,registeredName,rename,preview,changePlace,backToSearch);
+  confirmation.append(confirmationTitle,confirmationStep,confirmationAddress,registeredName,rename,preview,changePlace,backToSearch);
   placeSection.append(confirmation);
   function showConfirmation(candidate,fromLink=false){
    linkPreview=fromLink;
-   editor.classList.add('flyer-confirming');confirmation.hidden=false;confirmationTitle.textContent=candidate.name;confirmationAddress.textContent=candidate.address||'住所は地域データに未収録です。';
+   editor.classList.add('flyer-confirming');confirmation.hidden=false;confirmationTitle.textContent=(fromLink?'':'1. 施設名　')+candidate.name;confirmationAddress.textContent=candidate.address||'住所は地域データに未収録です。';
    registeredName.hidden=rename.hidden=!candidate.name||form.elements.name.value===candidate.name;
    registeredName.textContent='現在の登録名：'+form.elements.name.value;
    rename.textContent='施設名を「'+candidate.name+'」に変更';
    rename.onclick=()=>{form.elements.name.value=candidate.name;candidateSelection={name:candidate.name,region:readRegion()};registeredName.textContent='保存する名前：'+candidate.name;rename.hidden=true;form.dispatchEvent(new Event('input',{bubbles:true}))};
-   for(const child of placeSection.children)if(child!==confirmation)child.hidden=!child.hasAttribute('data-place-heading')&&!(fromLink&&(child===shareSection||child.classList.contains('link-assist')||child===fallback||child.contains(form.elements.name)||child.classList.contains('flyer-location-buttons')));
+   for(const child of placeSection.children)if(child!==confirmation)child.hidden=!(fromLink&&(child===shareSection||child.classList.contains('link-assist')||child===fallback||child.contains(form.elements.name)||child.classList.contains('flyer-location-buttons')));
    editor.querySelector('h2').textContent='この施設ですか？';
   }
   backToSearch.onclick=()=>{
@@ -629,7 +631,7 @@ export function openFlyerVenues(event,addImmediately=false,restoreMap=false){
      commitPin(initial);
      setPinSave(true,approximate);
      if(!form.elements.name.value.trim()){linkMessage.textContent='施設名を入力してください。';form.elements.name.focus()}
-     else preview.scrollIntoView?.({block:'start'});
+     else confirmationStep.scrollIntoView?.({block:'start'});
     };
     if(candidates.length===1){
      await showLinkPin(candidates[0]);
