@@ -1,3 +1,4 @@
+// v20261227-rsvp2
 // Run with git history available. Keep the pre-#103 worker in control across reloads.
 const {chromium}=require('playwright');
 const assert=require('node:assert/strict');
@@ -155,7 +156,7 @@ const server=http.createServer((req,res)=>{
   revision=null;
   await page.reload();
   await preview();
-  await page.getByRole('button',{name:'この位置で保存'}).waitFor();
+  await page.getByRole('button',{name:'保存する'}).waitFor();
   await page.locator('.pin-caution').waitFor();
   const refreshed=await cached();
   for(const file of [...files,'flyer-place-picker.js']){

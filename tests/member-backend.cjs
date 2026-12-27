@@ -1,3 +1,4 @@
+// v20261227-rsvp2
 const vm=require('vm'),fs=require('fs'),crypto=require('crypto'),assert=require('node:assert/strict'),path=require('path'),root=path.resolve(__dirname,'..');let properties={OWNER_PIN:'2468'},files={},n=0;
 const props={getProperty:k=>properties[k]??null,setProperty(k,v){properties[k]=String(v)},deleteProperty(k){delete properties[k]},getProperties:()=>({...properties}),getKeys:()=>Object.keys(properties)};
 const sandbox={Date,Map,JSON,Error,Object,Array,String,PropertiesService:{getScriptProperties:()=>props},LockService:{getScriptLock:()=>({waitLock(){},releaseLock(){}})},Utilities:{newBlob:(text,type)=>({text,type}),getUuid:()=>crypto.randomUUID(),base64EncodeWebSafe:b=>Buffer.from(b).toString('base64url'),computeHmacSha256Signature:(v,k)=>crypto.createHmac('sha256',k).update(v).digest(),formatDate:()=> '2026-11-19'},MimeType:{PLAIN_TEXT:'text/plain'},Drive:{Files:{create(meta,blob){const id=String(++n);files[id]=blob.text;return {id}},update(meta,id,blob){assert(id in files);files[id]=blob.text;return {id}}}},ScriptApp:{getOAuthToken:()=> 'test-token'},UrlFetchApp:{fetch(url,options){assert.match(url,/^https:\/\/www\.googleapis\.com\/drive\/v3\/files\/[^?]+\?alt=media$/);assert.equal(options.headers.Authorization,'Bearer test-token');const id=decodeURIComponent(url.split('/').pop().split('?')[0]);return {getResponseCode:()=>id in files?200:404,getContentText:()=>files[id],getBlob:()=>({getBytes:()=>files[id]})}}},ContentService:{MimeType:{JSON:'json'},createTextOutput:text=>({setMimeType:()=>text})}};vm.createContext(sandbox);vm.runInContext(fs.readFileSync(path.join(process.env.REVIEW_BACKEND||path.join(root,'google-backend'),'Code.gs'),'utf8'),sandbox);vm.runInContext(fs.readFileSync(path.join(process.env.REVIEW_BACKEND||path.join(root,'google-backend'),'Attendance.gs'),'utf8'),sandbox);
@@ -786,6 +787,8 @@ if(!process.env.REVIEW_CASE){
    const enable=state=>call('save',{token,name:'events',revision:events.revision,items:events.items.map(row=>
     row.id===notifyEvent.id?{...row,eventAttendance:true,meal:{...row.meal,state}}:row)});
    assert(enable('planned').ok);
+   assert.equal(call('read',{token:viewer.token,name:'events'}).doc.items.find(row=>row.id===notifyEvent.id).eventAttendance,true);
+   assert.equal(call('planAttendanceRead',viewer).mainAttendance,true);
    const self=checkedSave({...viewer,status:'未定',mealStatus:'欠席',comment:'準備から参加'});
    assert.equal(self.own.status,'未定');
    const proxy=checkedSave({...manager,memberId,status:'出席'}).people.find(row=>row.id===memberId);

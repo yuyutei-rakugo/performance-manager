@@ -1,5 +1,5 @@
-import {attendanceLink,attendanceShareText,copyAttendanceText} from './attendance-link.js?v=20261227-attendance';
-import {cloud} from './cloud.js?v=20261227-attendance';
+import {attendanceLink,attendanceShareText,copyAttendanceText} from './attendance-link.js?v=20261227-rsvp2';
+import {cloud} from './cloud.js?v=20261227-rsvp2';
 import {escapeHtml as esc} from './ui-text.js?v=20261208-final-review';
 
 const states={none:'開催なし',considering:'開催検討中',planned:'開催予定・出欠確認あり',cancelled:'開催中止'};
@@ -123,7 +123,7 @@ function attendanceSummary(report,field,label,showLabel,showComments=true){
 // List rows only reuse data already received for the signed-in member.
 export function rehearsalSummary(id){
  const report=drafts.get(cloud.state.user?.uid+':'+cloud.state.role+':rehearsal:'+id)?.report;
- if(report)return `自分の回答：${esc(report.own.status)}<br>${attendanceCounts(report,'status')}`;
+ if(report)return `自分の回答：${esc(reportValue(report.own,'status'))}<br>${attendanceCounts(report,'status')}`;
  const overview=cloud.state.attendanceOverview;
  const item=[...overview?.items||[],...overview?.tentativeItems||[]].find(row=>row.type==='rehearsal'&&row.id===id);
  const state=item?.fields?.find(field=>field.kind==='practice')?.state;
@@ -154,9 +154,13 @@ function repaint(state){
  }
 }
 
+// Older reports have no explicit flag. An unanswered member may have no status.
+function hasMainAttendance(report){
+ return report.mainAttendance??(Object.hasOwn(report.own,'status')||!!report.helpers);
+}
 class NotebookAttendance extends HTMLElement {
  get mealOnly(){
-  return this.dataset.type==='event'&&!(this.dataset.main==='true'&&Object.hasOwn(this.state.report.own,'status'));
+  return this.dataset.type==='event'&&!(this.dataset.main==='true'&&hasMainAttendance(this.state.report));
  }
  connectedCallback(){
   this.meal=JSON.parse(this.dataset.meal);
@@ -205,7 +209,7 @@ class NotebookAttendance extends HTMLElement {
   const state=this.state;
   if(state.busy||state.proxyBusy){if(state.report&&!this.querySelector('.quick-attendance'))this.render();return}
   const settingChanged=this.dataset.type==='event'&&state.report&&
-   (this.dataset.main==='true')!==Object.hasOwn(state.report.own,'status');
+   (this.dataset.main==='true')!==hasMainAttendance(state.report);
   if(!force&&!settingChanged&&state.report&&Date.now()-state.loadedAt<15000){this.render();return}
   if(state.loading)return;
   state.loading=true;
@@ -229,12 +233,15 @@ class NotebookAttendance extends HTMLElement {
   const {report,draft}=this.state;
   const eventOnly=this.mealOnly;
   const meal=this.meal=report.meal||this.meal;
-  this.state.saved||=(!eventOnly&&report.own.status!=='未回答')||reportValue(report.own,'mealStatus')!=='未回答'||!!report.own.comment;
+  this.state.saved||=(!eventOnly&&reportValue(report.own,'status')!=='未回答')||reportValue(report.own,'mealStatus')!=='未回答'||!!report.own.comment;
   const expanded=new Set([...this.querySelectorAll('[data-breakdown][open]')].map(el=>el.dataset.breakdown));
   const canManage=report.people&&['admin','editor'].includes(cloud.state.role)&&report.people.every(row=>Array.isArray(row.changes));
   const managing=this.querySelector('[data-manage]')?.open;
   const planned=meal.state==='planned';
   const readOnly=this.dataset.readonly==='true'||(this.dataset.deepLink==='true'&&this.linkAccess!=='open')||report.writable===false||report.archived;
+  const unavailable=eventOnly&&this.dataset.main==='true';
+  const warning='<p role="status">公演当日の出欠を取得できません。最新に更新しても解消しない場合は、管理者に共通保存の版を確認してください。</p>';
+  if(unavailable&&!planned){this.innerHTML=warning;return}
   const instant=eventOnly&&this.dataset.deepLink!=='true'&&this.dataset.readonly!=='true';
   if(instant&&!planned){this.replaceChildren();return}
   const pastMeal=eventOnly&&!planned&&report.people&&report.mealHistory;
@@ -246,14 +253,16 @@ class NotebookAttendance extends HTMLElement {
    (planned?attendanceSummary(report,'mealStatus',meal.name,!eventOnly,eventOnly):'');
   const group=(field,label)=>`<fieldset class="attendance-group"><legend>${esc(label)}</legend><p data-current="${field}"></p><div class="rsvp-buttons">${answers.map(answer=>`<button type="button" class="secondary" data-field="${field}" value="${answer}">${answer}</button>`).join('')}</div></fieldset>`;
   this.innerHTML=`<section class="quick-attendance ${instant?'event-meal':''}">
+   ${unavailable?warning:''}
    ${this.dataset.deepLink==='true'&&readOnly?(this.linkAccess==='unavailable'?'<p role="status">回答の受付状態を確認できません。帳面を再読み込みし、解消しない場合は管理者にお問い合わせください。</p>':'<p>この予定の出欠は受け付けていません。</p>'):''}
-   ${eventOnly?(readOnly&&!pastMeal?`<p>${esc(meal.name)}：${esc(report.own.mealStatus)}</p>`:''):readOnly?'<p>保存されている出欠回答（参加実績とは別）</p>'+esc(report.own.status)+(planned?' ／ '+esc(report.own.mealStatus):'') : group('status',this.label+'の出欠')}
+   ${eventOnly?(readOnly&&!pastMeal?`<p>${esc(meal.name)}：${esc(report.own.mealStatus)}</p>`:''):readOnly?'<p>保存されている出欠回答（参加実績とは別）</p>'+esc(reportValue(report.own,'status'))+(planned?' ／ '+esc(report.own.mealStatus):'') : group('status',this.label+'の出欠')}
    ${planned&&!readOnly?group('mealStatus',instant?'打ち上げの出欠':this.label+'後の'+meal.name):meal.state==='none'?'':`<p>${esc(meal.name)}：${states[meal.state]}</p>`}
    ${meal.state!=='none'&&meal.details?`<p class="memo">${esc(meal.details)}</p>`:''}
    ${instant||pastMeal||!Object.hasOwn(report.own,'comment')?'':readOnly?`<p class="memo">自分のコメント：${esc(report.own.comment||'なし')}</p>`:`<label>共通コメント（任意）<textarea maxlength="500" rows="1"></textarea></label>`}
    <p class="attendance-feedback" role="status"></p>
    ${pastMeal?'':counts}
-   ${!eventOnly&&report.helpers?this.helperSummary(canManage&&!readOnly):''}
+   ${!eventOnly&&report.helpers?this.helperSummary(canManage&&!readOnly):
+     !eventOnly&&canManage&&!readOnly?'<p role="status">お弁当の「その他」を取得できません。共通保存の版を確認してください。</p>':''}
    ${!report.people&&!report.counts?'<span class="attendance-private">出席人数のみ表示しています。</span>':''}
    ${canManage?'<details data-manage><summary>管理操作</summary><div></div></details>':''}</section>`;
   const helpers=this.querySelector('[data-helpers]');
@@ -296,7 +305,7 @@ class NotebookAttendance extends HTMLElement {
  helperSummary(editable){
   const {report,helpersDraft}=this.state;
   const saved=report.helpers,values=helpersDraft||saved;
-  const count=report.present.length;
+  const count=report.present?.length??report.people.filter(row=>!row.former&&row.status==='出席').length;
   return `<p><strong>${this.label}のお弁当　合計${count+saved.count}人</strong><br>メンバー出席${count}人 ＋ その他${saved.count}人</p>
    ${editable?`<details ${helpersDraft?'open':''}><summary>その他の人数を入力</summary>
    <form data-helpers><label>その他（人数）<input type="number" name="count" required min="0" max="9999" value="${esc(values.count)}"></label>
@@ -347,12 +356,13 @@ class NotebookAttendance extends HTMLElement {
   for(const field of ['status','mealStatus']){
    const label=this.querySelector(`[data-current="${field}"]`);
    if(!label)continue;
-   const changed=field in draft&&draft[field]!==report.own[field];
-   label.textContent='自分の回答：'+report.own[field]+(changed?' ／ 未保存：'+draft[field]:'');
-   label.dataset.state=changed?'draft':report.own[field]==='未回答'?'unanswered':'confirmed';
+   const current=reportValue(report.own,field);
+   const changed=field in draft&&draft[field]!==current;
+   label.textContent='自分の回答：'+current+(changed?' ／ 未保存：'+draft[field]:'');
+   label.dataset.state=changed?'draft':current==='未回答'?'unanswered':'confirmed';
    for(const button of this.querySelectorAll(`[data-field="${field}"]`)){
     button.disabled=!!this.state.proxyBusy;
-    button.setAttribute('aria-pressed',String(button.value===(draft[field]??report.own[field])));
+    button.setAttribute('aria-pressed',String(button.value===(draft[field]??current)));
     button.toggleAttribute('data-draft',button.value===draft[field]&&draft[field]!==report.own[field]);
    }
   }

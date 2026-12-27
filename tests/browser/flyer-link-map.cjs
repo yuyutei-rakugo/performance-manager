@@ -1,3 +1,4 @@
+// v20261227-rsvp2
 const assert=require('node:assert/strict');
 const {chromium}=require('playwright');
 (async()=>{
@@ -53,6 +54,7 @@ const {chromium}=require('playwright');
   for(const kind of ['exact','rough','small-rough','adjust-rough']){
    const width=kind==='small-rough'?320:390;
    await page.setViewportSize({width,height:width===390?844:640});
+   if(!await page.locator('[data-find-flyer]').isVisible())await page.locator('.flyer-card-name').click();
    await page.locator('[data-find-flyer]').waitFor();
    await page.locator('[data-find-flyer]').click();
    if(kind==='exact')await page.screenshot({path:'test-artifacts/place-390.png'});
@@ -76,7 +78,7 @@ const {chromium}=require('playwright');
    assert.equal(Math.round((await canvas.locator('.leaflet-tile').first().boundingBox()).width),512,'native zoom 17 tile displayed at zoom 18');
    assert.match(await canvas.locator('.leaflet-tile').first().getAttribute('src'),/pale\/17\//);
    if(kind!=='exact'){
-    assert.equal(await save.textContent(),'この位置で保存');
+    assert.equal(await save.textContent(),'保存する');
     assert(await save.isEnabled());
     assert.equal(await form.locator('.pin-caution').innerText(),'位置が少しずれることがあります。あとから直せます');
     for(const el of [form.locator('.pin-guide'),form.locator('.pin-caution'),save]){

@@ -1,4 +1,4 @@
-// v20261227-attendance
+// v20261227-rsvp2
 function takesAttendance_(plan){
  return plan.type==='rehearsal'||plan.item.eventAttendance===true;
 }
@@ -88,7 +88,7 @@ function attendanceReport_(db,actor,plan){
  ]));
  const own=attendanceMemberRow_(rows,actor);
  const helpers=plan.item.helpers||{count:0,note:'',revision:0};
- return {...(main?{helpers:manage?helpers:{count:helpers.count}}:{}),checkedAttendanceSave:1,own:{...(main?{status:attendanceValue_(own,'status')}:{}),...(manage||plan.meal.state==='planned'?{mealStatus:own?.mealStatus||'未回答'}:{}),comment:own?.comment||''},
+ return {mainAttendance:main,...(main?{helpers:manage?helpers:{count:helpers.count}}:{}),checkedAttendanceSave:1,own:{...(main?{status:attendanceValue_(own,'status')}:{}),...(manage||plan.meal.state==='planned'?{mealStatus:own?.mealStatus||'未回答'}:{}),comment:own?.comment||''},
   ...(main?{present:people.filter(row=>!row.former&&row.status==='出席').map(row=>row.name)}:{}),
   mealPresent:plan.meal.state!=='planned'?[]:people.filter(row=>row.mealStatus==='出席').map(row=>row.name),
   ...(manage?{people,mealHistory:hasMealResponses_(rows)}:{

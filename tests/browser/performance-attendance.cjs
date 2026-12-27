@@ -1,3 +1,4 @@
+// v20261227-rsvp2
 const {chromium}=require('playwright');
 const assert=require('node:assert/strict');
 const base=new URL(process.env.AUDIT_URL||'http://127.0.0.1:8151/');
@@ -11,29 +12,53 @@ const endpoint='https://script.google.com/macros/s/attendance-fixture/exec';
    page.on('pageerror',console.error);page.setDefaultTimeout(30000);
    const event=type==='event';
    const item={id:'demo-plan',date:event?'2099-04-16':'2099-04-15',time:'10:00',venue:'市民会館',title:event?'春の寄席':'前日準備',
-    performers:[],checklist:[{label:'受付',done:false}],practices:[],notes:'',memo:'',...(event?{eventAttendance:true,meal:{name:'打ち上げ',state:'planned',details:''}}:{})};
-   const own={status:'未回答',comment:'',mealStatus:'未回答'};
+    performers:[],checklist:[{label:'受付',done:false}],practices:[],notes:'',memo:'',...(event?{kind:'定期落語会',eventAttendance:false,meal:{name:'打ち上げ',state:'planned',details:''}}:{})};
+   let legacy=false,role='editor',revision=1;
+   const own={comment:'',mealStatus:'未回答'};
    let helpers={count:0,note:'',revision:0};
    await page.addInitScript(()=>localStorage.setItem('yuitei.session','demo'));
    await page.route('**/cloud-config.json',r=>r.fulfill({json:{enabled:true,provider:'apps-script',endpoint}}));
    await page.route(endpoint,route=>{
     const req=route.request().postDataJSON();
     const send=data=>route.fulfill({headers:{'access-control-allow-origin':'*'},json:{ok:true,...data}});
-    const member={id:'demo',name:'小春',role:'editor',mealAttendance:true,mealAttendanceRevision:2};
+    const member={id:'demo',name:'小春',role,mealAttendance:true,mealAttendanceRevision:2};
     if(req.action==='session')return send({member});
     if(req.action==='roster')return send({members:[member]});
-    if(req.action==='read')return send({doc:{items:req.name===type+'s'?[item]:[],revision:1}});
+    if(req.action==='read')return send({doc:{items:req.name===type+'s'?[item]:[],revision}});
+    if(req.action==='save'&&req.name==='events'){
+     Object.assign(item,req.items[0]);
+     return send({revision:++revision});
+    }
     if(req.action==='planAttendanceRead'||req.action.startsWith('planAttendanceSave')){
      for(const field of ['status','mealStatus'])if(req[field])own[field]=req[field];
      if(req.helpers)helpers={...req.helpers,revision:helpers.revision+1};
      const people=[{...member,...own,changes:[]},{id:'peer',name:'若葉',status:'出席',mealStatus:'未定',changes:[]}];
-     return send({own,access:{state:'open'},people,helpers,checkedAttendanceSave:1,meal:item.meal,
+     if(legacy)return send({own:{mealStatus:own.mealStatus},meal:item.meal,mealPresent:[],people,access:{state:'open'}});
+     if(role==='viewer')for(const row of people)delete row.changes;
+     return send({mainAttendance:!event||item.eventAttendance,own,access:{state:'open'},people,helpers:role==='viewer'?{count:helpers.count}:helpers,checkedAttendanceSave:1,meal:item.meal,
       present:people.filter(row=>row.status==='出席').map(row=>row.name),mealPresent:[]});
     }
     return send({});
    });
+   if(event){
+    await page.goto(base.href);
+    await page.locator('body > nav [data-management-mode]').click();
+    await page.locator('#next-performance [data-event]').click();
+    await page.locator('#event-dialog [data-edit]').click();
+    await page.locator('[name=eventAttendance]').check();
+    await page.locator('#event-form button[type=submit]').click();
+    await page.locator('#event-form').waitFor({state:'detached'});
+    assert.equal(item.eventAttendance,true);
+    await page.locator('#event-dialog [data-totals=status]').waitFor();
+    await page.reload();
+    await page.locator('#next-performance [data-totals=status]').waitFor();
+   }
+   role='viewer';
    await page.goto(new URL((event?'':'rehearsals.html')+'?attendance=demo-plan',base).href);
    const card=page.locator('.attendance-destination notebook-attendance');
+   await page.reload();
+   await card.getByText('自分の回答：未回答',{exact:true}).first().waitFor();
+   assert.equal(await card.locator('[data-helpers]').count(),0);
    await card.locator('[data-field=status][value=出席]').click();
    await card.locator('[data-current=status]',{hasText:/出席$/}).waitFor();
    if(event){
@@ -45,6 +70,11 @@ const endpoint='https://script.google.com/macros/s/attendance-fixture/exec';
     await card.locator('[data-field=status]').first().evaluate(el=>el.closest('fieldset').scrollIntoView({block:'center'}));
     await page.screenshot({path:'test-artifacts/answers-390.png'});
    }
+   role='editor';
+   if(event)delete item.meal;
+   await page.reload();
+   await card.locator('[data-current=status]',{hasText:/出席$/}).waitFor();
+   assert.equal(await card.locator('[data-field=mealStatus]').count(),0);
    await card.getByText('その他の人数を入力').click();
    await card.locator('[name=count]').fill(event?'3':'1');
    await card.locator('[name=note]').fill('受付のお手伝い');
@@ -55,6 +85,15 @@ const endpoint='https://script.google.com/macros/s/attendance-fixture/exec';
    await card.locator('[data-helpers]').evaluate(el=>el.scrollIntoView({block:'end'}));
    assert(await card.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
    await page.screenshot({path:'test-artifacts/'+type+'-390.png'});
+   await page.reload();
+   await card.getByText(event?'公演のお弁当　合計5人':'稽古のお弁当　合計3人').waitFor();
+   if(event){
+    item.meal={state:'planned',name:'打ち上げ',details:''};
+    legacy=true;
+    await page.reload();
+    await card.getByText(/公演当日の出欠を取得できません/).waitFor();
+    assert.equal(await card.locator('[data-field=mealStatus]').count(),3);
+   }
    await page.close();
   }
  }finally{await browser.close()}
