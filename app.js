@@ -1,13 +1,13 @@
-import {mountAttendanceLink} from './attendance-link.js?v=20261229-cards3';
-import {attendanceEdits,attendanceLinkForm,attendanceSlot,mountMealEditor,mealFormValues} from './meal-attendance.js?v=20261229-cards3';
+import {mountAttendanceLink} from './attendance-link.js?v=20261229-cards4';
+import {attendanceEdits,attendanceLinkForm,attendanceSlot,mountMealEditor,mealFormValues} from './meal-attendance.js?v=20261229-cards4';
 import {escapeHtml as esc} from './ui-text.js?v=20261208-final-review';
 import {performanceCountdown,japanDay} from './performance-countdown.js?v=20261208-final-review';
 import {startEditor,finishEditor,hasEditorDraft,leaveEditor,guardEditor,editorState,saveRecovery,recoveryScope,recoveredEditState} from './editor-dialog.js?v=20261212-design';
 import {performerPicker,updatePerformerPickers,readPerformer,showPerformerRoster} from './performer-picker.js?v=20261208-final-review';
 import {readCategories,saveCategories,validCategories,categoryOptions,mountCategories,mountCategoryAdder} from './categories.js?v=20261212-design';
 import {mountScheduleImport} from './schedule-import.js?v=20261208-final-review';
-import {loadLegacyRoster,scheduleChange,scheduleChangeBadge,preparationTemplates,draftTask,duplicateSchedule,copyScheduleInvite,eventAfterparty,validPerformer,timeline,formatDuration,toRecord,readRecords,importRecords,mergedRecords} from './record-transfer.js?v=20261229-cards3';
-import {cloud,startCloud,mountAccount} from './cloud.js?v=20261229-cards3';
+import {loadLegacyRoster,scheduleChange,scheduleChangeBadge,preparationTemplates,draftTask,duplicateSchedule,copyScheduleInvite,eventAfterparty,validPerformer,timeline,formatDuration,toRecord,readRecords,importRecords,mergedRecords} from './record-transfer.js?v=20261229-cards4';
+import {cloud,startCloud,mountAccount} from './cloud.js?v=20261229-cards4';
 'use strict';
 
 const key = 'yuitei.events.v1';
@@ -79,7 +79,7 @@ async function openFlyerVenues(event,add=false,restoreMap=false){
   status.textContent='掲示先を読み込んでいます…';
   actions.after(status);
   try{
-    const flyers=await import('./flyer-venues.js?v=20261229-cards3');
+    const flyers=await import('./flyer-venues.js?v=20261229-cards4');
     status.remove();
     if(actions.isConnected&&eventDialog.open&&(!add||cloud.can('editing')))flyers.openFlyerVenues(event,add,restoreMap);
   }catch{
@@ -134,7 +134,7 @@ let nextEventId, countdownTimer, featuredMarkup;
 function card(event,featured=false,countdownText='') {
   const [year, mon, day] = event.date.split('-');
   const party=eventAfterparty(event);
-  return `<article class="event-card${featured?' featured-performance':''}"><div class="date-badge" aria-hidden="true"><small>${Number(mon)}月</small><strong>${Number(day)}</strong></div><div>${featured?'<h2 class="next-event-label">次回の公演</h2>':''}<h3>${esc(event.title)}</h3>${scheduleChangeBadge(event,esc)}<div class="meta"><span>${featured?esc(dateLabel(event.date)):year+'/'+mon+'/'+day} ${esc(event.time||'時間未定')}</span><span>会場：${esc(event.venue)}</span>${party?`<span class="next-afterparty">${esc(party.name)}${party.details?'：'+esc(party.details):''}</span>`:''}</div></div>${featured?`<p class="performance-countdown" role="status">${esc(countdownText)}</p>`:''}${(party||event.eventAttendance)&&cloud.state.mealAttendance?attendanceSlot('event',event):''}${progressMarkup(event)}<div class="event-actions">${editable()?`<button class="secondary" data-card-edit="${esc(event.id)}">公演を編集</button>`:''}<button class="secondary" data-event="${esc(event.id)}">番組表・準備と記録</button></div></article>`;
+  return `<article class="event-card${featured?' featured-performance':''}"><div class="date-badge" aria-hidden="true"><small>${Number(mon)}月</small><strong>${Number(day)}</strong></div><div>${featured?'<h2 class="next-event-label">次回の公演</h2>':''}<h3>${esc(event.title)}</h3>${scheduleChangeBadge(event,esc)}<div class="meta"><span>${featured?esc(dateLabel(event.date)):year+'/'+mon+'/'+day} ${esc(event.time||'時間未定')}</span><span>会場：${esc(event.venue)}</span></div></div>${featured?`<p class="performance-countdown" role="status">${esc(countdownText)}</p>`:''}${(party||event.eventAttendance)&&cloud.state.mealAttendance?attendanceSlot('event',event):''}${progressMarkup(event)}<div class="event-actions">${editable()?`<button class="secondary" data-card-edit="${esc(event.id)}">公演を編集</button>`:''}<button class="secondary" data-event="${esc(event.id)}">番組表・準備と記録</button></div></article>`;
 }
 const updateAttendanceLink=mountAttendanceLink('event',{
  state:()=>cloud.state,items:()=>events,loaded:()=>cloudLoaded,failed:()=>cloudLoadError,
@@ -324,7 +324,7 @@ function renderDetails(id,message='',toolsOnly=false) {
       revisions:{events:revision,history:history?.revision||0}});
      if(current()){
       eventDialog.dataset.eventId='';
-      eventDialog.innerHTML='<div class="dialog-body"><h2 id="event-heading">公演を記録へ移しました。</h2><a class="primary" href="history.html?v=20261229-cards3&record='+encodeURIComponent(record.id)+'">移した記録を見る</a><button data-close="event-dialog">閉じる</button></div>';
+      eventDialog.innerHTML='<div class="dialog-body"><h2 id="event-heading">公演を記録へ移しました。</h2><a class="primary" href="history.html?v=20261229-cards4&record='+encodeURIComponent(record.id)+'">移した記録を見る</a><button data-close="event-dialog">閉じる</button></div>';
      }else notify('公演を記録へ移しました。');
     }catch(error){feedback.textContent=error.message}
     finally{audience.inert=false}
@@ -683,7 +683,7 @@ $('schedule').onclick = async click => {
 };
 document.getElementById('next-performance')?.addEventListener('click',event=>{const button=event.target.closest('[data-event]');if(button)renderDetails(button.dataset.event,'',true)});
 $('list-tab').onclick = () => render();
-$('calendar-tab').onclick = () => {location.href = 'rehearsals.html?v=20261229-cards3';};
+$('calendar-tab').onclick = () => {location.href = 'rehearsals.html?v=20261229-cards4';};
 $('new-event').onclick = () => renderForm();
 $('data-open').onclick = () => $('data-dialog').showModal();
 guardEditor(eventDialog);
@@ -762,6 +762,6 @@ document.querySelector('.workspace')?.append(reservationsButton);
 cloud.onState(state=>{reservationsButton.hidden=state.provider!=='apps-script'||!cloud.can('edit')});
 reservationsButton.onclick=async()=>{
  if(!cloud.can('editing'))return;
- const {openReservationDocuments}=await import('./reservation-documents.js?v=20261229-cards3');
+ const {openReservationDocuments}=await import('./reservation-documents.js?v=20261229-cards4');
  if(cloud.state.role)openReservationDocuments();
 };

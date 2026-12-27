@@ -1,4 +1,4 @@
-// v20261229-cards3
+// v20261229-cards4
 const validId=id=>typeof id==='string'&&id.length>=1&&id.length<=160&&!/[^A-Za-z0-9:_-]/.test(id)&&
  !['__proto__','constructor','prototype'].includes(id);
 
