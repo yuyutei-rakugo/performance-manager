@@ -1,4 +1,4 @@
-// v20261222-toolbar2
+// v20261227-rsvp2
 const assert=require('node:assert/strict');
 const {chromium}=require('playwright');
 (async()=>{
@@ -117,6 +117,7 @@ const {chromium}=require('playwright');
    await page.screenshot({path:'test-artifacts/list-390.png'});
    await page.locator('.flyer-item').evaluate(el=>el.scrollIntoView({block:'center'}));
    const listButtons='.flyer-item [data-quick-status]';
+   await page.locator('.flyer-card-name').tap();
    if(archived)assert.equal(await page.locator(listButtons).count(),0);
    else if(role==='admin')await checkRow(listButtons,'normal-list');
    await page.locator('[data-focus-pin]').evaluate(el=>el.click());
@@ -136,6 +137,7 @@ const {chromium}=require('playwright');
      const label=status.replace('今回は','');
      if(status==='未依頼')await card.locator('textarea').fill('下書き');
      await card.getByRole('button',{name:label,exact:true}).tap();
+     await card.getByText('「'+status+'」で保存').tap();
      await card.getByRole('button',{name:label,pressed:true}).waitFor();
      if(role==='viewer'){
       assert.deepEqual(writes.at(-1),{action:'flyerRecord',data:{eventId:'event',id:'one',revision:writes.length,memo:'受付でお渡し',status}});
@@ -163,7 +165,9 @@ const {chromium}=require('playwright');
     assert.equal(row.status,'未依頼');
     await page.locator('[data-open-map]').tap();
     await page.locator('.flyer-visible-memo',{hasText:row.memo}).waitFor();
+    if(!await page.locator(listButtons).first().isVisible())await page.locator('.flyer-card-name').tap();
     await page.locator(listButtons).nth(1).tap();
+    await page.getByText('「依頼済み」で保存').tap();
     await page.locator('.flyer-item [data-quick-status][aria-pressed=true]',{hasText:'依頼済み'}).waitFor();
     assert.equal(row.memo,'次回は午後に訪問');
     assert.equal(row.status,'依頼済み');
