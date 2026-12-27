@@ -1,4 +1,4 @@
-// v20261229-cards3
+// v20261229-cards4
 const assert=require('node:assert/strict');
 const {chromium}=require('playwright');
 const {execFileSync}=require('node:child_process');

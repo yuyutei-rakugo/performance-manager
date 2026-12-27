@@ -1,5 +1,5 @@
-import {attendanceLink,attendanceShareText,copyAttendanceText} from './attendance-link.js?v=20261229-cards3';
-import {cloud} from './cloud.js?v=20261229-cards3';
+import {attendanceLink,attendanceShareText,copyAttendanceText} from './attendance-link.js?v=20261229-cards4';
+import {cloud} from './cloud.js?v=20261229-cards4';
 import {escapeHtml as esc} from './ui-text.js?v=20261208-final-review';
 
 const states={none:'開催なし',considering:'開催検討中',planned:'開催予定・出欠確認あり',cancelled:'開催中止'};
@@ -265,8 +265,6 @@ class NotebookAttendance extends HTMLElement {
   const helperForm=!eventOnly&&canManage&&!readOnly&&report.helpers?this.helperForm():'';
   const card=this.closest('.event-card,.member-home');
   const detail=card||this.closest('#event-dialog');
-  const mealText=card?.querySelector('.next-afterparty')
-   ?(meal.details?.match(/https?:\/\/[^\s<>"']+/gi)||[]).join('\n'):meal.details;
   const counts=(eventOnly?'':attendanceSummary(report,'status',this.label,planned,true,helperForm))+
    (planned?attendanceSummary(report,'mealStatus',meal.name,!eventOnly,eventOnly):'');
   const group=(field,label)=>`<fieldset class="attendance-group"><legend>${esc(label)}</legend><p data-current="${field}"></p><div class="rsvp-buttons">${answers.map(answer=>`<button type="button" class="secondary" data-field="${field}" value="${answer}">${answer}</button>`).join('')}</div></fieldset>`;
@@ -275,7 +273,7 @@ class NotebookAttendance extends HTMLElement {
    ${this.dataset.deepLink==='true'&&readOnly?(this.linkAccess==='unavailable'?'<p role="status">回答の受付状態を確認できません。帳面を再読み込みし、解消しない場合は管理者にお問い合わせください。</p>':'<p>この予定の出欠は受け付けていません。</p>'):''}
    ${eventOnly?(readOnly&&!pastMeal?`<p>${esc(meal.name)}：${esc(report.own.mealStatus)}</p>`:''):readOnly?'<p>保存されている出欠回答（参加実績とは別）</p>'+esc(reportValue(report.own,'status'))+(planned?' ／ '+esc(report.own.mealStatus):'') : group('status',this.label+'の出欠')}
    ${planned&&!readOnly?group('mealStatus',instant?'打ち上げの出欠':this.label+'後の'+meal.name):meal.state==='none'?'':`<p>${esc(meal.name)}：${states[meal.state]}</p>`}
-   ${meal.state!=='none'&&mealText?`<p class="memo">${esc(mealText)}</p>`:''}
+   ${meal.state!=='none'&&meal.details?`<p class="memo">${esc(meal.details)}</p>`:''}
    ${planned&&!readOnly&&this.dataset.canEditMeal==='true'?'<button type="button" class="secondary" data-edit-meal>打ち上げの内容を変更</button>':''}
    ${card&&this.dataset.type==='event'&&planned&&!readOnly&&cloud.can('edit')?`<button class="secondary" type="button" data-card-party="${esc(this.dataset.id)}">打ち上げの内容を変更</button>`:''}
    ${detail&&!pastMeal?counts:''}

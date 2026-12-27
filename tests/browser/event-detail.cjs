@@ -1,4 +1,4 @@
-// v20261229-cards3
+// v20261229-cards4
 const assert=require('node:assert/strict');
 const {mkdir}=require('node:fs/promises');
 const {chromium,devices}=require('playwright');
@@ -80,16 +80,18 @@ const plan={id:'event-test',title:'第六回 結友亭落語会',date:'2026-12-2
    });
    await page.goto(base.href);
    const featured=page.locator('#next-performance');
-   const party=featured.locator('.next-afterparty');
+   const quick=featured.locator('notebook-attendance');
+   const party=quick.locator('.attendance-group + .memo');
    await party.waitFor();
-   assert.equal(await party.textContent(),'打ち上げ：17:00〜 プライムリブ');
-   assert(await party.evaluate(el=>{const range=document.createRange();range.selectNodeContents(el);return range.getClientRects().length===1}));
+   assert.equal(await party.textContent(),plan.meal.details);
+   assert.equal(await featured.locator('.meta span').count(),2);
+   assert.equal((await featured.textContent()).split('プライムリブ').length,2);
+   assert.equal(await quick.locator('.memo + [data-card-party]').count(),role==='viewer'?0:1);
    assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
    if(role==='admin'){
-    await featured.evaluate(el=>el.scrollIntoView({block:'center'}));
-    await page.screenshot({path:'test-artifacts/event89/afterparty-card-390.png'});
+    const box=await featured.locator('.event-card').boundingBox();
+    await page.screenshot({scale:'css',fullPage:true,clip:{x:0,y:Math.floor(box.y)-24,width:390,height:Math.ceil(box.height)+49},path:'test-artifacts/event89/afterparty-card-390.png'});
    }
-   const quick=featured.locator('notebook-attendance');
    await quick.getByText('打ち上げの出欠',{exact:true}).waitFor();
    assert.equal(await quick.locator('[data-field=mealStatus]').count(),3);
    assert(await quick.locator('[data-field=mealStatus]').evaluateAll(buttons=>buttons.every(button=>button.getBoundingClientRect().height>=48&&button.getBoundingClientRect().width>=44)));
@@ -267,7 +269,7 @@ const plan={id:'event-test',title:'第六回 結友亭落語会',date:'2026-12-2
     page.once('dialog',d=>d.accept());
     await dialog.locator('#transfer-event').click();
     await dialog.getByText('移した記録を見る').waitFor();
-    assert.equal(await dialog.locator('a[href*="record="]').getAttribute('href'),'history.html?v=20261229-cards3&record=transferred%3Aevent%3Aevent-test');
+    assert.equal(await dialog.locator('a[href*="record="]').getAttribute('href'),'history.html?v=20261229-cards4&record=transferred%3Aevent%3Aevent-test');
     assert.equal(transferred.record.sourceData.audienceCount,58);
     assert.equal(transferred.record.sourceData.audienceNote,'満席');
     await shot('completed-390');
