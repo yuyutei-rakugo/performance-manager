@@ -20,7 +20,7 @@ const plan={id:'event-test',title:'第六回 結友亭落語会',date:'2026-12-2
    page.setDefaultTimeout(8000);
    await page.clock.setFixedTime(new Date('2026-12-12T04:05:00Z'));
    await page.addInitScript(()=>localStorage.setItem('yuitei.session','test'));
-   let event=structuredClone(plan),answer='未回答',fail=false,revision=1,delivery=0;
+   let transferred,event=structuredClone(plan),answer='未回答',fail=false,revision=1,delivery=0;
    await page.route('**/cloud-config.json',route=>route.fulfill({json:{enabled:true,provider:'apps-script',endpoint}}));
    await page.route(endpoint,route=>{
     const req=route.request().postDataJSON();
@@ -30,9 +30,19 @@ const plan={id:'event-test',title:'第六回 結友亭落語会',date:'2026-12-2
      case 'session':return send({member});
      case 'usageRecord':return send({});
      case 'roster':return send({members:[member]});
-     case 'read':return send({doc:{items:req.name==='events'?[event]:[],revision}});
+     case 'read':return send({doc:{items:req.name==='events'?[event]:req.name==='history'&&transferred?[transferred.record]:[],revision}});
      case 'eventDelivery':delivery++;return send({run:{at:'2026-12-10T12:00:00Z',accepted:3,failed:1}});
-     case 'save':assert.notEqual(role,'viewer');event=req.items[0];return send({revision:++revision});
+     case 'archivePast':
+      assert.equal(req.revisions.events,revision);
+      transferred=req.transfers[0];
+      assert.deepEqual(transferred.audience,{count:58,note:'満席'});
+      event={...transferred.record.sourceData,archivedAt:'2026-12-12'};
+      revision++;
+      return send({count:1});
+     case 'save':
+      assert.notEqual(role,'viewer');
+      if(req.revision!==revision)return send({ok:false,error:'ほかの端末で更新されています。再読み込みしてください。'});
+      event=req.items[0];return send({revision:++revision});
      case 'eventTask':{
       assert.equal(req.revision,revision);
       assert(!event.checklist[req.index].excluded);
@@ -62,7 +72,7 @@ const plan={id:'event-test',title:'第六回 結友亭落語会',date:'2026-12-2
    const shot=async name=>{
     await page.evaluate(()=>document.fonts.ready);
     assert(await dialog.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
-    await page.screenshot({path:'test-artifacts/event89/'+name+'.png'});
+    await page.screenshot({scale:'css',path:'test-artifacts/event89/'+name+'.png'});
    };
    await page.addInitScript(()=>{
     Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async text=>{window.__inviteText=text;throw Error('fixture: show copy fallback')}}});
@@ -200,14 +210,67 @@ const plan={id:'event-test',title:'第六回 結友亭落語会',date:'2026-12-2
     await page.goto(base.href);
     await featured.getByText(event.title,{exact:true}).waitFor();
     assert.equal(await featured.locator('.next-afterparty,notebook-attendance').count(),0);
-    event.date='2026-12-12';await go();assert.equal(await dialog.locator('#audience-form').count(),0);
-    event.date='2026-12-11';await go();
-    await mode.click();
+    event.date='2026-12-12';await go();
+    assert(!await dialog.locator('[data-edit]').isVisible());
+    assert(await dialog.locator('#audience-form').isVisible());
     await dialog.getByLabel('来場者数（人）').fill('0');
     await dialog.getByLabel('一言メモ').fill('雨天');
     await dialog.getByText('記録を保存',{exact:true}).click();
     await dialog.getByText('公演後の記録を保存しました。').waitFor();
     assert.equal(event.audienceCount,0);assert.equal(event.audienceNote,'雨天');
+    await dialog.locator('#audience-form').scrollIntoViewIfNeeded();
+    await shot('today-390');
+    await mode.click();
+    const editVenue=async(venue,other)=>{
+     await dialog.locator('[data-edit]').click();
+     await dialog.locator('[name=venue]').fill(venue);
+     other();revision++;
+     await dialog.locator('#event-form button[type=submit]').click();
+    };
+    const done=!event.checklist[0].done;
+    await editVenue('東会館',()=>event.checklist[0].done=done);
+    await dialog.locator('[data-edit]').waitFor();
+    assert.equal(event.venue,'東会館');assert.equal(event.checklist[0].done,done);
+    for(const local of [false,true]){
+     const venue=local?'南会館':'北会館',remote=local?'中央会館':'西会館';
+     await editVenue(venue,()=>event.venue=remote);
+     const choice=page.locator('dialog[open].compact-confirm');
+     await choice.getByText('会場が変更されました').waitFor();
+     assert.equal(await dialog.locator('[name=venue]').inputValue(),venue);
+     if(!local){
+      await choice.getByText('編集に戻る').click();
+      assert.equal(await dialog.locator('[name=venue]').inputValue(),venue);
+      await dialog.locator('#event-form button[type=submit]').click();
+      await choice.getByText('会場が変更されました').waitFor();
+     }
+     await shot('conflict-390');
+     await choice.getByText(local?/自分の内容/:/相手の内容/).click();
+     await dialog.locator('[data-edit]').waitFor();
+     assert.equal(event.venue,local?venue:remote);
+    }
+    event.date='2026-12-11';await go();
+    if(role==='admin')await mode.click();
+    await dialog.getByLabel('来場者数（人）').fill('58');
+    await dialog.getByLabel('一言メモ').fill('満席');
+    assert.equal(await dialog.locator('#audience-form button').count(),1);
+    await dialog.locator('#transfer-event').scrollIntoViewIfNeeded();
+    await shot('transfer-390');
+    page.once('dialog',d=>d.dismiss());
+    await dialog.locator('#transfer-event').click();
+    assert.equal(transferred,undefined);
+    assert.equal(await dialog.getByLabel('一言メモ').inputValue(),'満席');
+    page.once('dialog',d=>d.accept());
+    await dialog.locator('#transfer-event').click();
+    await dialog.getByText('移した記録を見る').waitFor();
+    assert.equal(await dialog.locator('a[href*="record="]').getAttribute('href'),'history.html?v=20261226-stage1&record=transferred%3Aevent%3Aevent-test');
+    assert.equal(transferred.record.sourceData.audienceCount,58);
+    assert.equal(transferred.record.sourceData.audienceNote,'満席');
+    await shot('completed-390');
+    await dialog.getByText('移した記録を見る').click();
+    const target=page.locator('tr.linked-record');
+    await target.getByText('来場者 58人').waitFor();
+    await target.getByText('満席').waitFor();
+    await page.screenshot({scale:'css',path:'test-artifacts/event89/history-390.png'});
    }
    assert.deepEqual(errors,[]);await page.close();
   }
