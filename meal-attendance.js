@@ -1,5 +1,5 @@
-import {attendanceLink,attendanceShareText,copyAttendanceText} from './attendance-link.js?v=20261227-rsvp2';
-import {cloud} from './cloud.js?v=20261227-rsvp2';
+import {attendanceLink,attendanceShareText,copyAttendanceText} from './attendance-link.js?v=20261227-rsvp3';
+import {cloud} from './cloud.js?v=20261227-rsvp3';
 import {escapeHtml as esc} from './ui-text.js?v=20261208-final-review';
 
 const states={none:'開催なし',considering:'開催検討中',planned:'開催予定・出欠確認あり',cancelled:'開催中止'};
@@ -261,7 +261,7 @@ class NotebookAttendance extends HTMLElement {
    ${instant||pastMeal||!Object.hasOwn(report.own,'comment')?'':readOnly?`<p class="memo">自分のコメント：${esc(report.own.comment||'なし')}</p>`:`<label>共通コメント（任意）<textarea maxlength="500" rows="1"></textarea></label>`}
    <p class="attendance-feedback" role="status"></p>
    ${pastMeal?'':counts}
-   ${!eventOnly&&report.helpers?this.helperSummary(canManage&&!readOnly):
+   ${!eventOnly&&report.helpers?this.helperForm(canManage&&!readOnly):
      !eventOnly&&canManage&&!readOnly?'<p role="status">お弁当の「その他」を取得できません。共通保存の版を確認してください。</p>':''}
    ${!report.people&&!report.counts?'<span class="attendance-private">出席人数のみ表示しています。</span>':''}
    ${canManage?'<details data-manage><summary>管理操作</summary><div></div></details>':''}</section>`;
@@ -302,15 +302,14 @@ class NotebookAttendance extends HTMLElement {
    mount();
   }
  }
- helperSummary(editable){
+ helperForm(editable){
+  if(!editable)return '';
   const {report,helpersDraft}=this.state;
-  const saved=report.helpers,values=helpersDraft||saved;
-  const count=report.present?.length??report.people.filter(row=>!row.former&&row.status==='出席').length;
-  return `<p><strong>${this.label}のお弁当　合計${count+saved.count}人</strong><br>メンバー出席${count}人 ＋ その他${saved.count}人</p>
-   ${editable?`<details ${helpersDraft?'open':''}><summary>その他の人数を入力</summary>
+  const values=helpersDraft||report.helpers;
+  return `<details ${helpersDraft?'open':''}><summary>その他の人数を入力</summary>
    <form data-helpers><label>その他（人数）<input type="number" name="count" required min="0" max="9999" value="${esc(values.count)}"></label>
    <label>名前メモ（管理者・編集者のみ）<input name="note" maxlength="500" value="${esc(values.note)}"></label>
-   <button type="submit" class="secondary">その他を保存</button></form></details>`:''}`;
+   <button type="submit" class="secondary">その他を保存</button></form></details>`;
  }
  async saveHelpers(){
   const state=this.state;

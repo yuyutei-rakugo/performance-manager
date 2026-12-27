@@ -1,4 +1,4 @@
-// v20261227-rsvp2
+// v20261227-rsvp3
 const {chromium}=require('playwright');
 const assert=require('node:assert/strict');
 const base=new URL(process.env.AUDIT_URL||'http://127.0.0.1:8151/');
@@ -59,6 +59,7 @@ const endpoint='https://script.google.com/macros/s/attendance-fixture/exec';
    await page.reload();
    await card.getByText('自分の回答：未回答',{exact:true}).first().waitFor();
    assert.equal(await card.locator('[data-helpers]').count(),0);
+   assert.doesNotMatch(await card.innerText(),/お弁当|メンバー出席/);
    await card.locator('[data-field=status][value=出席]').click();
    await card.locator('[data-current=status]',{hasText:/出席$/}).waitFor();
    if(event){
@@ -79,14 +80,18 @@ const endpoint='https://script.google.com/macros/s/attendance-fixture/exec';
    await card.locator('[name=count]').fill(event?'3':'1');
    await card.locator('[name=note]').fill('受付のお手伝い');
    await card.getByText('その他を保存').click();
-   await card.getByText(event?'公演のお弁当　合計5人':'稽古のお弁当　合計3人').waitFor();
+   await card.locator('details:not([open]) > summary',{hasText:'その他の人数を入力'}).waitFor();
+   assert.equal(helpers.count,event?3:1);
    assert.equal(helpers.note,'受付のお手伝い');
    await card.getByText('その他の人数を入力').click();
    await card.locator('[data-helpers]').evaluate(el=>el.scrollIntoView({block:'end'}));
    assert(await card.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
    await page.screenshot({path:'test-artifacts/'+type+'-390.png'});
    await page.reload();
-   await card.getByText(event?'公演のお弁当　合計5人':'稽古のお弁当　合計3人').waitFor();
+   await card.getByText('その他の人数を入力').click();
+   assert.equal(await card.locator('[name=count]').inputValue(),event?'3':'1');
+   assert.equal(await card.locator('[name=note]').inputValue(),'受付のお手伝い');
+   assert.doesNotMatch(await card.innerText(),/お弁当|メンバー出席/);
    if(event){
     item.meal={state:'planned',name:'打ち上げ',details:''};
     legacy=true;
