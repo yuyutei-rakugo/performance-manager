@@ -1,5 +1,5 @@
-import {attendanceLink,attendanceShareText,copyAttendanceText} from './attendance-link.js?v=20261227-rsvp6';
-import {cloud} from './cloud.js?v=20261227-rsvp6';
+import {attendanceLink,attendanceShareText,copyAttendanceText} from './attendance-link.js?v=20261228-compact2';
+import {cloud} from './cloud.js?v=20261228-compact2';
 import {escapeHtml as esc} from './ui-text.js?v=20261208-final-review';
 
 const states={none:'開催なし',considering:'開催検討中',planned:'開催予定・出欠確認あり',cancelled:'開催中止'};
@@ -95,23 +95,40 @@ async function run(el,action,fields={}){
 const text=(el,selector,value)=>{el.querySelector(selector).textContent=value};
 const inactiveMealMessage='食事会の受付が終了したため、食事会の未保存の選択を取り消しました。保存済みの回答は保持しています。';
 const reportValue=(row,field)=>row?.[field]??(field==='comment'?'':'未回答');
-function attendanceCounts(report,field){
- const roster=report.people?.filter(row=>!row.former);
+const answerOrder=[...answers,'未回答'];
+function groupAttendance(report,field){
+ if(!report.people)return null;
+ const totals=new Map(answerOrder.map(answer=>[answer,0]));
+ const names=new Map(answerOrder.map(answer=>[answer,[]]));
+ const roster=[];
+ for(const row of report.people){
+  if(row.former)continue;
+  const answer=reportValue(row,field);
+  if(totals.has(answer))totals.set(answer,totals.get(answer)+1);
+  if(row.name){
+   roster.push(row);
+   names.get(answer)?.push(row.name);
+  }
+ }
+ return {totals,names,roster};
+}
+function attendanceCounts(report,field,grouped=groupAttendance(report,field)){
  const totals=report.counts?.[field];
  // Older deployments only provide attendee lists.
- if(!roster&&!totals)return '出席'+(field==='status'?report.present:report.mealPresent).length+'人';
- return [...answers,'未回答'].map(answer=>{
-  const count=roster?roster.filter(row=>reportValue(row,field)===answer).length:totals[answer];
+ if(!grouped&&!totals)return '出席'+(field==='status'?report.present:report.mealPresent).length+'人';
+ return answerOrder.map(answer=>{
+  const count=grouped?grouped.totals.get(answer):totals[answer];
   return `<span>${answer}${esc(count)}人</span>`;
  }).join('・');
 }
 function attendanceSummary(report,field,label,showLabel,showComments=true,helperForm=''){
- const roster=report.people?.filter(row=>!row.former&&row.name);
+ const grouped=groupAttendance(report,field);
+ const roster=grouped?.roster??[];
  const counts=(showLabel?`<span class="attendance-count-label">${esc(label)}</span>`:'')+
-  `<span class="attendance-totals" data-totals="${field}">${attendanceCounts(report,field)}</span>`;
+  `<span class="attendance-totals" data-totals="${field}">${attendanceCounts(report,field,grouped)}</span>`;
  if(!roster?.length&&!helperForm)return `<div class="attendance-count">${counts}</div>`;
- const groups=[...answers,'未回答'].map(answer=>{
-  const names=roster.filter(row=>reportValue(row,field)===answer).map(row=>row.name);
+ const groups=answerOrder.map(answer=>{
+  const names=grouped?.names.get(answer)??[];
   return `<p><strong>${answer}</strong>　${esc(names.join('、')||'なし')}</p>`;
  }).join('');
  const comments=showComments?roster.filter(row=>row.comment).map(row=>
