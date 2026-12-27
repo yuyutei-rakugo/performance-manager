@@ -1,3 +1,4 @@
+// v20261227-rsvp4
 // Run against a local static server. All sessions, Drive data and notification results are fixtures.
 const assert = require('node:assert/strict');
 const {createHmac, randomUUID} = require('node:crypto');
@@ -109,7 +110,7 @@ async function capture(browser,width,role,engine){
  const checkComments=async()=>{
   const first=card.locator('[data-breakdown=status]');
   const second=card.locator('[data-breakdown=mealStatus]');
-  for(const section of [first,second])await section.locator('summary').click();
+  for(const section of [first,second])await section.locator(':scope > summary').click();
   assert.equal(await first.locator('p.memo').filter({hasText:'模擬会員1：到着が遅れます。'}).count(),1);
   assert.equal(await second.locator('p.memo').count(),0);
   assert.equal(await card.locator('p.memo').filter({hasText:'到着が遅れます。'}).count(),1);

@@ -1,13 +1,13 @@
-import {mountAttendanceLink} from './attendance-link.js?v=20261227-rsvp2';
-import {attendanceEdits,attendanceLinkForm,attendanceSlot,mountMealEditor,mealFormValues} from './meal-attendance.js?v=20261228-compact';
+import {mountAttendanceLink} from './attendance-link.js?v=20261228-compact2';
+import {attendanceEdits,attendanceLinkForm,attendanceSlot,mountMealEditor,mealFormValues} from './meal-attendance.js?v=20261228-compact2';
 import {escapeHtml as esc} from './ui-text.js?v=20261208-final-review';
 import {performanceCountdown,japanDay} from './performance-countdown.js?v=20261208-final-review';
 import {startEditor,finishEditor,hasEditorDraft,leaveEditor,guardEditor,editorState,saveRecovery,recoveryScope,recoveredEditState} from './editor-dialog.js?v=20261212-design';
 import {performerPicker,updatePerformerPickers,readPerformer,showPerformerRoster} from './performer-picker.js?v=20261208-final-review';
 import {readCategories,saveCategories,validCategories,categoryOptions,mountCategories,mountCategoryAdder} from './categories.js?v=20261212-design';
 import {mountScheduleImport} from './schedule-import.js?v=20261208-final-review';
-import {loadLegacyRoster,scheduleChange,scheduleChangeBadge,preparationTemplates,draftTask,duplicateSchedule,copyScheduleInvite,eventAfterparty,validPerformer,timeline,formatDuration,toRecord,readRecords,importRecords,mergedRecords} from './record-transfer.js?v=20261228-compact';
-import {cloud,startCloud,mountAccount} from './cloud.js?v=20261228-compact';
+import {loadLegacyRoster,scheduleChange,scheduleChangeBadge,preparationTemplates,draftTask,duplicateSchedule,copyScheduleInvite,eventAfterparty,validPerformer,timeline,formatDuration,toRecord,readRecords,importRecords,mergedRecords} from './record-transfer.js?v=20261228-compact2';
+import {cloud,startCloud,mountAccount} from './cloud.js?v=20261228-compact2';
 'use strict';
 
 const key = 'yuitei.events.v1';
@@ -79,7 +79,7 @@ async function openFlyerVenues(event,add=false,restoreMap=false){
   status.textContent='掲示先を読み込んでいます…';
   actions.after(status);
   try{
-    const flyers=await import('./flyer-venues.js?v=20261228-compact');
+    const flyers=await import('./flyer-venues.js?v=20261228-compact2');
     status.remove();
     if(actions.isConnected&&eventDialog.open&&(!add||cloud.can('editing')))flyers.openFlyerVenues(event,add,restoreMap);
   }catch{
@@ -307,7 +307,7 @@ function renderDetails(id,message='') {
       revisions:{events:revision,history:history?.revision||0}});
      if(current()){
       eventDialog.dataset.eventId='';
-      eventDialog.innerHTML='<div class="dialog-body"><h2 id="event-heading">公演を記録へ移しました。</h2><a class="primary" href="history.html?v=20261228-compact&record='+encodeURIComponent(record.id)+'">移した記録を見る</a><button data-close="event-dialog">閉じる</button></div>';
+      eventDialog.innerHTML='<div class="dialog-body"><h2 id="event-heading">公演を記録へ移しました。</h2><a class="primary" href="history.html?v=20261228-compact2&record='+encodeURIComponent(record.id)+'">移した記録を見る</a><button data-close="event-dialog">閉じる</button></div>';
      }else notify('公演を記録へ移しました。');
     }catch(error){feedback.textContent=error.message}
     finally{audience.inert=false}
@@ -656,7 +656,7 @@ $('schedule').onclick = async click => {
 };
 document.getElementById('next-performance')?.addEventListener('click',event=>{const button=event.target.closest('[data-event]');if(button)renderDetails(button.dataset.event)});
 $('list-tab').onclick = () => render();
-$('calendar-tab').onclick = () => {location.href = 'rehearsals.html?v=20261228-compact';};
+$('calendar-tab').onclick = () => {location.href = 'rehearsals.html?v=20261228-compact2';};
 $('new-event').onclick = () => renderForm();
 $('data-open').onclick = () => $('data-dialog').showModal();
 guardEditor(eventDialog);
@@ -735,6 +735,6 @@ document.querySelector('.workspace')?.append(reservationsButton);
 cloud.onState(state=>{reservationsButton.hidden=state.provider!=='apps-script'||!cloud.can('edit')});
 reservationsButton.onclick=async()=>{
  if(!cloud.can('editing'))return;
- const {openReservationDocuments}=await import('./reservation-documents.js?v=20261228-compact');
+ const {openReservationDocuments}=await import('./reservation-documents.js?v=20261228-compact2');
  if(cloud.state.role)openReservationDocuments();
 };

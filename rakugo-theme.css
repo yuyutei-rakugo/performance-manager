@@ -261,11 +261,11 @@ notebook-attendance .attendance-group legend{font-size:1.15rem;line-height:1.4;b
 notebook-attendance .attendance-group:has([data-field="mealStatus"]) legend{background:#f7ead6;color:#79501e}
 notebook-attendance .quick-attendance [data-current]{margin:0 0 3px;line-height:1.35}
 body:has(nav [data-management-mode][aria-pressed=true]) .quick-attendance:has(> [data-manage]) > :is(.attendance-group,label:has(textarea)){display:none}
-notebook-attendance .attendance-count summary{min-height:44px;font-size:1rem;display:flex;align-items:center;justify-content:space-between;gap:4px;flex-wrap:wrap;background:#eef4fa;color:#193c60;padding:4px;border-radius:6px}
+notebook-attendance .attendance-count > summary{min-height:44px;font-size:1rem;display:flex;align-items:center;justify-content:space-between;gap:4px;flex-wrap:wrap;background:#eef4fa;color:#193c60;padding:4px;border-radius:6px}
 notebook-attendance div.attendance-count{font-size:1rem}
-notebook-attendance .attendance-count summary::-webkit-details-marker{display:none}
-notebook-attendance .attendance-count[open] summary strong span:first-child,
-notebook-attendance .attendance-count:not([open]) summary strong span:last-child{display:none}
+notebook-attendance .attendance-count > summary::-webkit-details-marker{display:none}
+notebook-attendance .attendance-count[open] > summary strong span:first-child,
+notebook-attendance .attendance-count:not([open]) > summary strong span:last-child{display:none}
 notebook-attendance .attendance-count p{overflow-wrap:anywhere;margin:6px 0}
 .rehearsal-card [data-rehearsal-summary]{display:block;grid-column:1/-1}
 notebook-attendance .quick-attendance>.memo{margin:4px 0;line-height:1.4}
@@ -805,10 +805,16 @@ tr.linked-record td{box-shadow:inset 0 -3px #b44037}
 .flyer-dialog .flyer-undo{position:sticky;top:0;z-index:1500;background:white;width:100%}
 .flyer-dialog .flyer-quick button:not([data-quick-status]){grid-column:1/-1}
 .flyer-editor .flyer-choices .flyer-choice:has(input:checked){background:#163e62;color:white}
-notebook-attendance [data-helpers]{display:grid;gap:10px;margin:8px 0}
+notebook-attendance [data-helpers]{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:8px 0}
+notebook-attendance [data-helpers]>:not(button){flex:0 0 100%;min-width:0}
+/* Keep the event card's grid placement out of the nested name controls. */
+notebook-attendance .quick-attendance [data-breakdown] [data-helpers] button{grid-area:auto;width:auto;min-width:0;min-height:44px;padding:5px 8px;font-size:.875rem;line-height:1.4}
+notebook-attendance [data-names]{display:grid;gap:8px;min-width:0}
+notebook-attendance [data-names]>div{display:grid;grid-template-columns:minmax(0,1fr) max-content;gap:8px;align-items:center}
+notebook-attendance [data-helpers] [data-hint]:empty{display:none}
 notebook-attendance [data-helpers] input{display:block;width:100%;min-width:0;min-height:44px}
 
-/* v20261228-compact */
+/* v20261228-compact2 */
 @media screen {
  main:has(notebook-attendance) .tabs :is(button,a){min-height:48px;padding-block:2px;line-height:1.3}
  .member-home .featured-performance h3{margin-block:4px}
