@@ -1,5 +1,5 @@
-import {attendanceLink,attendanceShareText,copyAttendanceText} from './attendance-link.js?v=20261229-cards4';
-import {cloud} from './cloud.js?v=20261229-cards4';
+import {attendanceLink,attendanceShareText,copyAttendanceText} from './attendance-link.js?v=20261229-cards5';
+import {cloud} from './cloud.js?v=20261229-cards5';
 import {escapeHtml as esc} from './ui-text.js?v=20261208-final-review';
 
 const states={none:'開催なし',considering:'開催検討中',planned:'開催予定・出欠確認あり',cancelled:'開催中止'};
@@ -283,8 +283,7 @@ class NotebookAttendance extends HTMLElement {
    ${detail||pastMeal?'':counts}
    ${!eventOnly&&!report.helpers&&canManage&&!readOnly?'<p role="status">「その他」を取得できません。共通保存の版を確認してください。</p>':''}
    ${!report.people&&!report.counts?'<span class="attendance-private">出席人数のみ表示しています。</span>':''}
-   ${card&&canManage?'<button type="button" class="secondary" data-open-management>出欠の管理操作</button>':''}
-   ${canManage?'<details data-manage><summary>管理操作</summary><div></div></details>':''}</section>`;
+   ${canManage?`<details data-manage><summary>${card?'出欠の管理操作':'管理操作'}</summary><div></div></details>`:''}</section>`;
   const helpers=this.querySelector('[data-helpers]');
   if(helpers){
    const rows=helpers.querySelector('[data-names]');
@@ -326,13 +325,6 @@ class NotebookAttendance extends HTMLElement {
   this.paint(this.state.message);
   if(canManage){
    const manage=this.querySelector('[data-manage]');
-   const shortcut=this.querySelector('[data-open-management]');
-   if(shortcut)shortcut.onclick=()=>{
-    document.querySelector('body > nav [data-management-mode][aria-pressed=false]')?.click();
-    if(!cloud.can('editing'))return;
-    manage.open=true;
-    manage.querySelector('summary').focus();
-   };
    const mount=()=>{
     if(!manage.open||manage.dataset.loaded)return;
     manage.dataset.loaded='true';

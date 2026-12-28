@@ -1,4 +1,4 @@
-// v20261229-cards4
+// v20261229-cards5
 const assert=require('node:assert/strict');
 const {mkdir}=require('node:fs/promises');
 const {chromium,devices}=require('playwright');
@@ -269,7 +269,7 @@ const plan={id:'event-test',title:'第六回 結友亭落語会',date:'2026-12-2
     page.once('dialog',d=>d.accept());
     await dialog.locator('#transfer-event').click();
     await dialog.getByText('移した記録を見る').waitFor();
-    assert.equal(await dialog.locator('a[href*="record="]').getAttribute('href'),'history.html?v=20261229-cards4&record=transferred%3Aevent%3Aevent-test');
+    assert.equal(await dialog.locator('a[href*="record="]').getAttribute('href'),'history.html?v=20261229-cards5&record=transferred%3Aevent%3Aevent-test');
     assert.equal(transferred.record.sourceData.audienceCount,58);
     assert.equal(transferred.record.sourceData.audienceNote,'満席');
     await shot('completed-390');

@@ -1,4 +1,4 @@
-// v20261229-cards4
+// v20261229-cards5
 const {chromium}=require('playwright');
 const assert=require('node:assert/strict');
 const base=new URL(process.env.AUDIT_URL||'http://127.0.0.1:8151/');
@@ -13,7 +13,7 @@ const endpoint='https://script.google.com/macros/s/attendance-fixture/exec';
    const event=type==='event';
    const item={id:'demo-plan',date:event?'2099-04-16':'2099-04-15',time:'10:00',venue:'市民会館',title:event?'春の寄席':'前日準備',
     performers:[],checklist:[{label:'受付',done:false}],practices:[],notes:'',memo:'',...(event?{kind:'定期落語会',eventAttendance:false,meal:{name:'打ち上げ',state:'planned',details:''}}:{})};
-   let legacy=false,role='editor',revision=1;
+   let legacy=false,role='admin',revision=1;
    const own={comment:'',mealStatus:'未回答'};
    let helpers={count:0,note:'',revision:0};
    await page.addInitScript(()=>localStorage.setItem('yuitei.session','demo'));
@@ -42,6 +42,7 @@ const endpoint='https://script.google.com/macros/s/attendance-fixture/exec';
    });
    if(event){
     await page.goto(base.href);
+    await page.locator('body > nav [data-management-mode]').click();
     await page.locator('#next-performance [data-card-edit]').click();
     await page.locator('[name=eventAttendance]').check();
     await page.locator('#event-form button[type=submit]').click();
@@ -72,9 +73,21 @@ const endpoint='https://script.google.com/macros/s/attendance-fixture/exec';
    await plan.locator('[data-totals=status]').waitFor();
    if(event)assert.equal((await plan.innerText()).split('桜亭').length,2);
    assert.doesNotMatch(await plan.innerText(),/詳細を見る/);
-   await page.setViewportSize({width:390,height:Math.ceil((await plan.boundingBox()).height)+100});
-   await plan.evaluate(el=>scrollBy(0,el.getBoundingClientRect().top-72));
-   await page.screenshot({path:'test-artifacts/cards/'+type+'.png'});
+   const mode=page.locator('body > nav [data-management-mode]');
+   const actions=plan.locator('[data-party],[data-card-party],[data-manage] > summary,.event-actions > *');
+   assert.equal(await actions.count(),event?6:4);
+   for(const managing of [false,true]){
+    if(managing)await mode.click();
+    assert.deepEqual(await actions.evaluateAll(nodes=>nodes.filter(el=>el.checkVisibility()).map(el=>el.textContent)),managing?await actions.allTextContents():[]);
+    assert.equal(await mode.getAttribute('aria-pressed'),String(managing));
+    assert.equal(await plan.locator('[data-field]:visible').count(),event?6:3);
+    await page.setViewportSize({width:390,height:Math.ceil((await plan.boundingBox()).height)+100});
+    await plan.evaluate(el=>scrollBy(0,el.getBoundingClientRect().top-72));
+    await page.screenshot({path:'test-artifacts/cards/'+type+(managing?'-management':'')+'.png'});
+   }
+   await mode.click();
+   assert.equal(await actions.filter({visible:true}).count(),0);
+   await mode.click();
    await page.setViewportSize({width:390,height:844});
    await page.evaluate(()=>Object.defineProperty(navigator,'clipboard',{value:{writeText:async value=>window.copied=value}}));
    for(const party of event?[false,true]:[false]){
@@ -113,7 +126,7 @@ const endpoint='https://script.google.com/macros/s/attendance-fixture/exec';
     await card.locator('[data-field=status]').first().evaluate(el=>el.closest('fieldset').scrollIntoView({block:'center'}));
     await page.screenshot({path:'test-artifacts/answers-390.png'});
    }
-   role='editor';
+   role='admin';
    if(event)delete item.meal;
    await page.reload();
    await card.locator('[data-current=status]',{hasText:/出席$/}).waitFor();

@@ -1,4 +1,4 @@
-// v20261229-cards4
+// v20261229-cards5
 const assert=require('node:assert/strict');
 const {chromium}=require('playwright');
 
@@ -97,12 +97,11 @@ async function captureSummary(browser){
     await detail.click();await shot(rehearsal?9:8,detail);await detail.click();
    }
    const mode=version==='after'?page.locator('body > nav [data-management-mode]'):dialog.locator('[data-management-mode]');
-   if(version==='after')await card.locator('[data-open-management]').click();
-   else if(await mode.getAttribute('aria-pressed')!=='true')await mode.click();
+   if(await mode.getAttribute('aria-pressed')!=='true')await mode.click();
    if(version==='after')assert.equal(await dialog.locator('[data-field]:visible').count(),3);
    const manage=dialog.locator('[data-manage]>summary');
-   if(version==='after')assert.equal(await manage.innerText(),'管理操作');
-   if(version!=='after')await manage.click();
+   if(version==='after')assert.equal(await manage.innerText(),'出欠の管理操作');
+   await manage.click();
    await dialog.locator('[data-refresh-attendance]').waitFor();
    await shot(rehearsal?7:3,manage);
   }

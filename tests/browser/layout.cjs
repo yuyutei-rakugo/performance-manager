@@ -1,4 +1,4 @@
-// v20261222-toolbar2
+// v20261229-cards5
 const assert=require('node:assert/strict');
 const {mkdir}=require('node:fs/promises');
 const {chromium}=require('playwright');
@@ -74,11 +74,14 @@ async function main(){
     }
     await page.goto(new URL('rehearsals.html',base).href);
     const detail=page.locator('a[data-open-rehearsal]').first();
-    await detail.waitFor();
+    await detail.waitFor({state:'attached'});
+    assert(!await detail.isVisible());
     assert.equal(await bar.locator('[data-management-mode]').getAttribute('aria-pressed'),'false');
-    assert((await detail.boundingBox()).height>=48);
+
     await page.locator('.member-home [data-current=status]').waitFor();
     await shot('07-rehearsal');
+    await bar.locator('[data-management-mode]').click();
+    assert((await detail.boundingBox()).height>=48);
    }else{
     await shot('08-event-member');
     await page.goto(new URL('history.html',base).href);
