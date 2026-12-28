@@ -1,5 +1,5 @@
-import {attendanceLink,attendanceShareText,copyAttendanceText} from './attendance-link.js?v=20261229-cards5';
-import {cloud} from './cloud.js?v=20261229-cards5';
+import {attendanceLink,attendanceShareText,copyAttendanceText} from './attendance-link.js?v=20261230-gather1';
+import {cloud} from './cloud.js?v=20261230-gather1';
 import {escapeHtml as esc} from './ui-text.js?v=20261208-final-review';
 
 const states={none:'開催なし',considering:'開催検討中',planned:'開催予定・出欠確認あり',cancelled:'開催中止'};
@@ -48,7 +48,7 @@ export function mealFormValues(form,previous){
 }
 export function attendanceSlot(type,item,readOnly=false){
  if(!cloud.state.mealAttendance||type==='event'&&!item.eventAttendance&&(!item.meal||item.meal.state==='none')&&!item.mealHistory)return '';
- return `<notebook-attendance data-main="${!!item.eventAttendance}" data-readonly="${readOnly}" data-type="${type}" data-id="${esc(item.id)}" data-date="${esc(item.date)}" data-meal="${esc(JSON.stringify(item.meal||defaultMeal))}"></notebook-attendance>`;
+ return `<notebook-attendance data-main="${!!item.eventAttendance}" data-readonly="${readOnly}" data-type="${type}" data-id="${esc(item.id)}" data-date="${esc(item.date)}" data-gather="${esc(item.gatherTime||'')}" data-meal="${esc(JSON.stringify(item.meal||defaultMeal))}"></notebook-attendance>`;
 }
 export function attendanceLinkForm(type,item){
  const wrapper=document.createElement('div');
@@ -535,7 +535,7 @@ class NotebookAttendance extends HTMLElement {
    const url=attendanceLink(this.dataset.type,this.dataset.id);
    const day=this.dataset.date?this.dataset.date.replaceAll('-','/')+'　':'';
    const label=this.mealOnly?this.meal.name:this.label+(this.meal.state==='planned'?'・'+this.meal.name:'');
-   return {url,message:attendanceShareText(day+label,url)};
+   return {url,message:attendanceShareText(day+label,url,this.mealOnly?'':this.dataset.gather)};
   };
   panel.querySelector('[data-line]').onclick=()=>{
    window.open('https://line.me/R/share?text='+encodeURIComponent(share().message),'_blank','noopener,noreferrer');

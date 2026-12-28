@@ -1,4 +1,4 @@
-// v20261229-cards5
+// v20261230-gather1
 const {chromium}=require('playwright');
 const assert=require('node:assert/strict');
 const base=new URL(process.env.AUDIT_URL||'http://127.0.0.1:8151/');
@@ -11,7 +11,7 @@ const endpoint='https://script.google.com/macros/s/attendance-fixture/exec';
    const page=await browser.newPage({viewport:{width:390,height:844},serviceWorkers:'block'});
    page.on('pageerror',console.error);page.setDefaultTimeout(30000);
    const event=type==='event';
-   const item={id:'demo-plan',date:event?'2099-04-16':'2099-04-15',time:'10:00',venue:'市民会館',title:event?'春の寄席':'前日準備',
+   const item={id:'demo-plan',date:event?'2099-04-16':'2099-04-15',time:'14:00',gatherTime:event?'':'12:00',venue:'市民会館',title:event?'春の寄席':'通常稽古',
     performers:[],checklist:[{label:'受付',done:false}],practices:[],notes:'',memo:'',...(event?{kind:'定期落語会',eventAttendance:false,meal:{name:'打ち上げ',state:'planned',details:''}}:{})};
    let legacy=false,role='admin',revision=1;
    const own={comment:'',mealStatus:'未回答'};
@@ -25,7 +25,7 @@ const endpoint='https://script.google.com/macros/s/attendance-fixture/exec';
     if(req.action==='session')return send({member});
     if(req.action==='roster')return send({members:[member]});
     if(req.action==='read')return send({doc:{items:req.name===type+'s'?[item]:[],revision}});
-    if(req.action==='save'&&req.name==='events'){
+    if(req.action==='save'&&req.name===type+'s'){
      Object.assign(item,req.items[0]);
      return send({revision:++revision});
     }
@@ -50,7 +50,17 @@ const endpoint='https://script.google.com/macros/s/attendance-fixture/exec';
     assert.equal(item.eventAttendance,true);
     const dialog=page.locator('#next-performance');
     await dialog.locator('[data-totals=status]').waitFor();
+    assert.doesNotMatch(await dialog.innerText(),/集合/);
+    await dialog.locator('[data-party="false"]').click();
+    assert.doesNotMatch(await page.locator('.line-message textarea').inputValue(),/集合/);
+    await page.locator('.line-message .dialog-body .secondary').click();
+    await page.locator('#notice').waitFor({state:'hidden'});
+    await page.locator('body > nav [data-management-mode]').click();
+    await dialog.evaluate(el=>scrollBy(0,el.getBoundingClientRect().top-72));
+    await page.screenshot({path:'test-artifacts/cards/event-empty.png'});
+    await page.locator('body > nav [data-management-mode]').click();
     await dialog.locator('[data-card-party]').click();
+    await page.locator('[name=gatherTime]').fill('12:00');
     const details='4月16日 17時から　桜亭\n予約済み（結友亭）\n会館前に集合';
     await page.locator('[name=mealDetails]').fill(details);
     await page.locator('#event-form button[type=submit]').click();
@@ -71,6 +81,7 @@ const endpoint='https://script.google.com/macros/s/attendance-fixture/exec';
    }else await page.goto(new URL('rehearsals.html',base).href);
    const plan=page.locator(event?'#next-performance':'.member-home').first();
    await plan.locator('[data-totals=status]').waitFor();
+   assert.match(await plan.innerText(),event?/集合 12:00\s+開演 14:00/:/集合 12:00\s+開始 14:00/);
    if(event)assert.equal((await plan.innerText()).split('桜亭').length,2);
    assert.doesNotMatch(await plan.innerText(),/詳細を見る/);
    const mode=page.locator('body > nav [data-management-mode]');
@@ -96,6 +107,7 @@ const endpoint='https://script.google.com/macros/s/attendance-fixture/exec';
     const message=await preview.locator('textarea').inputValue();
     assert(message.includes(party?'桜亭':'市民会館'));
     assert(message.includes(item.title));
+    assert.equal(message.includes('集合 12:00'),!party);
     assert.doesNotMatch(message,/予約済み|会館前に集合/);
     assert.equal(message.split('\n').at(-1),new URL((event?'':'rehearsals.html')+'?attendance=demo-plan'+(party?'#meal':''),base).href);
     await page.screenshot({path:'test-artifacts/cards/line-'+(party?'party':type)+'.png'});
@@ -105,8 +117,12 @@ const endpoint='https://script.google.com/macros/s/attendance-fixture/exec';
    }
    if(!event){
     await plan.locator('[data-card-practice]').click();
-    await page.locator('#rehearsal-dialog [data-cancel-edit]').click();
+    assert.equal(await page.locator('[name=gatherTime]').inputValue(),'12:00');
+    await page.locator('[name=gatherTime]').fill('');
+    await page.locator('#rehearsal-form button[type=submit]').click();
     await page.locator('#rehearsal-dialog').waitFor({state:'hidden'});
+    assert.equal(item.gatherTime,'');
+    assert.doesNotMatch(await plan.innerText(),/集合/);
    }
    role='viewer';
    await page.goto(new URL((event?'':'rehearsals.html')+'?attendance=demo-plan',base).href);

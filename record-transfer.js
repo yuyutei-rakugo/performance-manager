@@ -1,4 +1,4 @@
-import {cloud} from './cloud.js?v=20261229-cards5';
+import {cloud} from './cloud.js?v=20261230-gather1';
 let legacyRoster;
 export function loadLegacyRoster({force=false}={}){
  if(force)legacyRoster=null;
@@ -87,8 +87,12 @@ export function eventAfterparty(source){
  const details=raw.replace(/https?:\/\/[^\s<>"']+/gi,'').replace(/\s+/g,' ').trim();
  return {name,details,urls};
 }
+export function scheduleTimes(type,item){
+ const time=item.time||'時間未定';
+ return item.gatherTime?'集合 '+item.gatherTime+'　'+(type==='event'?'開演 ':'開始 ')+time:time;
+}
 export function scheduleInvite(type,source){
- const url=new URL(type==='event'?'./':'rehearsals.html?v=20261229-cards5',location.href);
+ const url=new URL(type==='event'?'./':'rehearsals.html?v=20261230-gather1',location.href);
  url.search='';url.hash='';url.searchParams.set('detail',source.id);
  const day=/^\d{4}-\d{2}-\d{2}$/.test(source.date)?new Intl.DateTimeFormat('ja-JP',{timeZone:'Asia/Tokyo',year:'numeric',month:'long',day:'numeric',weekday:'short'}).format(new Date(source.date+'T12:00:00+09:00')):source.date;
  const party=type==='event'?eventAfterparty(source):null;
@@ -96,7 +100,7 @@ export function scheduleInvite(type,source){
   party.details?party.name+'は'+party.details+'です。':party.name+'があります。',
   ...(party.urls.length?['混むので、先に注文します。下のメニューから選んで、注文リストをコピーしてここへ送ってください。',...party.urls]:[])
  ]:[];
- return ['【結友亭 '+(type==='event'?'公演':'稽古')+'のご案内】',type==='event'?source.title:rehearsalTitle(source),'日時：'+day+' '+(source.time||'時間未定'),'場所：'+source.venue,type==='rehearsal'?'出欠は「帳面」からお願いします。':'詳しくは「帳面」でご確認ください。',url.href,...extra].filter(Boolean).join('\n');
+ return ['【結友亭 '+(type==='event'?'公演':'稽古')+'のご案内】',type==='event'?source.title:rehearsalTitle(source),'日時：'+day+' '+scheduleTimes(type,source),'場所：'+source.venue,type==='rehearsal'?'出欠は「帳面」からお願いします。':'詳しくは「帳面」でご確認ください。',url.href,...extra].filter(Boolean).join('\n');
 }
 export async function copyScheduleInvite(type,source,report){
  const text=scheduleInvite(type,source);
