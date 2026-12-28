@@ -1,3 +1,4 @@
+// v20261230-gather1
 export const statuses=['出席','欠席','未定','未回答'];
 export const rehearsalNames=['通常稽古','師匠稽古','自主稽古','その他'];
 export function validRehearsal(r){
@@ -28,5 +29,5 @@ export function rehearsalBadge(r,title,escape){
 export function rehearsalDateTime(r,escape){
  const [year,month,day]=r.date.split('-').map(Number);
  const weekday='日月火水木金土'[new Date(r.date+'T00:00:00Z').getUTCDay()];
- return `<time class="rehearsal-datetime" datetime="${escape(r.date)}T${escape(r.time)}+09:00"><span class="rehearsal-date"><span class="rehearsal-year">${year}年</span> ${month}月${day}日（${weekday}）</span> <span class="rehearsal-time">${escape(r.time)}</span></time>`;
+ return `<time class="rehearsal-datetime" datetime="${escape(r.date)}T${escape(r.time)}+09:00"><span class="rehearsal-date"><span class="rehearsal-year">${year}年</span> ${month}月${day}日（${weekday}）</span> <span class="rehearsal-time">${r.gatherTime?'集合 '+escape(r.gatherTime)+'　開始 ':''}${escape(r.time)}</span></time>`;
 }

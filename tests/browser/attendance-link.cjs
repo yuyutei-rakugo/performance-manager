@@ -1,4 +1,4 @@
-// v20261229-cards4
+// v20261230-gather1
 const assert=require('node:assert/strict');
 const {chromium}=require('playwright');
 const {execFileSync}=require('node:child_process');
@@ -8,7 +8,7 @@ const base=new URL(process.env.AUDIT_URL||'http://127.0.0.1:8151/');
 assert.equal(base.hostname,'127.0.0.1');
 const endpoint='https://script.google.com/macros/s/link-fixture/exec';
 const meal={state:'planned',name:'模擬食事会',details:''};
-const practice={id:'practice-one',date:'2099-12-13',title:'師匠稽古',time:'14:00',venue:'模擬会館',notes:'',meal};
+const practice={id:'practice-one',date:'2099-12-13',title:'師匠稽古',time:'14:00',gatherTime:'12:00',venue:'模擬会館',notes:'',meal};
 const second={...practice,id:'practice-two',date:'2099-12-14'};
 const event={...practice,id:'event-one',title:'模擬公演',performers:[],checklist:[{label:'準備',done:false}],memo:''};
 const own={id:'viewer',name:'模擬会員',role:'viewer',mealAttendance:true,mealAttendanceRevision:2};
@@ -165,6 +165,7 @@ async function main(){
   assert.equal(await page.evaluate(()=>navigator.clipboard.readText()),route('rehearsal',practice.id));
   await destination.getByRole('button',{name:'LINE用の文をコピー'}).click();
   const message=await page.evaluate(()=>navigator.clipboard.readText());
+  assert.match(message,/集合 12:00/);
   assert.match(message,/「未定」で大丈夫です/);
   assert(message.endsWith(route('rehearsal',practice.id)));
   await page.evaluate(()=>{

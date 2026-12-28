@@ -1,4 +1,4 @@
-// v20261229-cards5
+// v20261230-gather1
 const validId=id=>typeof id==='string'&&id.length>=1&&id.length<=160&&!/[^A-Za-z0-9:_-]/.test(id)&&
  !['__proto__','constructor','prototype'].includes(id);
 
@@ -19,7 +19,7 @@ function partyFields(details=''){
   ||(time&&when.slice(when.indexOf(time)+time.length).trim())||'';
  return {time:time||'終演後',venue:place.split(/予約|備考|https?:|会費/)[0].replace(/^[〜～：:\s]+/,'').trim()||'場所未定'};
 }
-function lineMessage(item,name,url,party){
+function lineMessage(item,name,url,party,type){
  const dialog=document.createElement('dialog');
  dialog.className='line-message compact-confirm';
  dialog.setAttribute('aria-label',name+'のLINE文面');
@@ -28,7 +28,8 @@ function lineMessage(item,name,url,party){
  const output=dialog.querySelector('textarea'),status=dialog.querySelector('[role=status]');
  const fields=party?partyFields(item.meal.details):item;
  dialog.querySelector('h2').textContent=name+'のLINE文面';
- const time=fields.time||'時間未定';
+ const start=fields.time||'時間未定';
+ const time=!party&&item.gatherTime?'集合 '+item.gatherTime+'　'+(type==='event'?'開演 ':'開始 ')+start:start;
  when.value=(/月.*日/.test(time)?'':item.date.replaceAll('-','/')+' ')+time;
  where.value=fields.venue||'場所未定';
  function update(){
@@ -55,7 +56,7 @@ export function mountAttendanceLink(type,{state,items,loaded,failed,title,create
   const link=attendanceLink(type,item.id);
   if(party&&item.meal?.state!=='planned')return;
   if(party)link.hash='meal';
-  lineMessage(item,party?title(item)+'の'+(item.meal.name||'打ち上げ'):title(item),link,party);
+  lineMessage(item,party?title(item)+'の'+(item.meal.name||'打ち上げ'):title(item),link,party,type);
  });
  const destination=document.createElement('section');
  destination.className='attendance-destination';
@@ -225,8 +226,8 @@ export function mountAttendanceLink(type,{state,items,loaded,failed,title,create
  return update;
 }
 
-export function attendanceShareText(label,url){
- return '【'+label+'の出欠確認】\n\n出欠の回答をお願いします。\n予定が決まっていなければ「未定」で大丈夫です。\n\n▼ 出欠を回答する\n'+url.href;
+export function attendanceShareText(label,url,gatherTime){
+ return '【'+label+'の出欠確認】\n'+(gatherTime?'集合 '+gatherTime+'\n':'')+'\n出欠の回答をお願いします。\n予定が決まっていなければ「未定」で大丈夫です。\n\n▼ 出欠を回答する\n'+url.href;
 }
 
 export async function copyAttendanceText(value,container,status){
