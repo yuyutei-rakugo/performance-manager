@@ -1,4 +1,4 @@
-// v20261231-card1
+// v20261231-card2
 const {chromium}=require('playwright');
 const assert=require('node:assert/strict');
 const base=new URL(process.env.AUDIT_URL||'http://127.0.0.1:8151/');
@@ -11,7 +11,8 @@ const endpoint='https://script.google.com/macros/s/attendance-fixture/exec';
    const page=await browser.newPage({viewport:{width:390,height:844},serviceWorkers:'block'});
    page.on('pageerror',console.error);page.setDefaultTimeout(30000);
    const event=type==='event';
-   const item={id:'demo-plan',date:event?'2099-04-16':'2099-04-15',time:'14:00',gatherTime:event?'':'12:00',venue:'市民会館',title:event?'春の寄席':'通常稽古',
+   if(event)await page.clock.setFixedTime(new Date('2027-04-04T10:00:00+09:00'));
+   const item={id:'demo-plan',date:event?'2027-04-16':'2099-04-15',time:'14:00',gatherTime:event?'':'12:00',venue:'市民会館',title:event?'春の寄席':'通常稽古',
     performers:[],checklist:[{label:'受付',done:false}],practices:[],notes:'',memo:'',...(event?{kind:'定期落語会',eventAttendance:false,meal:{name:'打ち上げ',state:'planned',details:''}}:{})};
    let legacy=false,role='admin',revision=1;
    const own={comment:'',mealStatus:'未回答'};
@@ -25,7 +26,7 @@ const endpoint='https://script.google.com/macros/s/attendance-fixture/exec';
     if(req.action==='session')return send({member});
     if(req.action==='roster')return send({members:[member]});
     if(req.action==='read'&&event&&req.name==='events'&&revision>2)
-     return send({doc:{items:[item,{...item,id:'later',title:'夏の寄席',date:'2099-07-10',eventAttendance:false,meal:null}],revision}});
+     return send({doc:{items:[item,{...item,id:'later',title:'夏の寄席',date:'2027-07-10',eventAttendance:false,meal:null}],revision}});
     if(req.action==='read')return send({doc:{items:req.name===type+'s'?[item]:[],revision}});
     if(req.action==='save'&&req.name===type+'s'){
      Object.assign(item,req.items[0]);
@@ -86,12 +87,19 @@ const endpoint='https://script.google.com/macros/s/attendance-fixture/exec';
    assert.match(await plan.innerText(),event?/集合 12:00\s+開演 14:00/:/集合 12:00\s+開始 14:00/);
    if(event)assert.equal((await plan.innerText()).split('桜亭').length,2);
    assert.doesNotMatch(await plan.innerText(),/詳細を見る/);
+   if(event){
+    const label=plan.getByRole('heading',{name:'次回の公演',exact:true});
+    const days=plan.getByText('あと12日',{exact:true});
+    const [heading,countdown]=await Promise.all([label.boundingBox(),days.boundingBox()]);
+    assert.ok(countdown.x>=heading.x+heading.width);
+    assert.ok(Math.abs(heading.y+heading.height/2-countdown.y-countdown.height/2)<2);
+   }
    const mode=page.locator('body > nav [data-management-mode]');
    const actions=plan.locator('[data-party],[data-card-party],[data-manage] > summary,.event-actions > *');
    assert.equal(await actions.count(),event?6:4);
    for(const managing of [false,true]){
     if(managing)await mode.click();
-    assert.deepEqual(await actions.evaluateAll(nodes=>nodes.filter(el=>el.checkVisibility()).map(el=>el.textContent)),managing?await actions.allTextContents():[event?'番組表・準備と記録':'稽古ネタ・メモ']);
+    assert.deepEqual(await actions.evaluateAll(nodes=>nodes.filter(el=>el.checkVisibility()).map(el=>el.textContent)),managing?await actions.allTextContents():[event?'番組表を見る':'稽古ネタ・メモ']);
     assert.equal(await mode.getAttribute('aria-pressed'),String(managing));
     assert.equal(await plan.locator('[data-field]:visible').count(),event?6:3);
     await page.setViewportSize({width:390,height:Math.ceil((await plan.boundingBox()).height)+100});
@@ -104,7 +112,12 @@ const endpoint='https://script.google.com/macros/s/attendance-fixture/exec';
     const open=card.locator(event?'[data-event]':'[data-open-rehearsal]');
     await open.waitFor();
     assert.equal(await card.locator(event?'[data-card-edit]':'[data-card-practice]').isVisible(),false);
-    if(event)assert.ok(await card.locator(':scope > .progress, .event-card > .progress').isVisible());
+    if(event){
+     assert.equal(await open.innerText(),'番組表を見る');
+     const button=await open.boundingBox();
+     const progress=await card.locator('.progress').boundingBox();
+     assert.ok(button.y+button.height<=progress.y);
+    }
     await open.click();
     const detail=page.locator(event?'#event-dialog':'#rehearsal-dialog');
     await detail.waitFor();
