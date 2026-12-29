@@ -846,3 +846,10 @@ notebook-attendance .attendance-totals span:first-child{font-weight:700;color:#1
 /* カードの管理操作は上部のモード切り替えに連動する。 */
 .standard-view :is(.event-card,.member-home) :is(.line-actions,[data-card-party],[data-card-edit],[data-card-practice]),
 .standard-view .rehearsal-card .event-actions{display:none!important}
+
+#next-performance .event-actions{margin-top:12px}
+#next-performance .next-event-heading{display:flex;align-items:center;gap:.75rem;flex-wrap:wrap;margin-bottom:.5rem}
+#next-performance .next-event-heading .next-event-label,
+#next-performance .next-event-heading .performance-countdown{margin:0;font-size:1.2rem;white-space:nowrap}
+.event-card .event-actions button[data-event]{width:100%;min-height:52px;font-size:1.2rem;font-weight:700;background:#a23830;color:white;border-color:#a23830}
+.event-card>.progress{grid-column:1/-1}
