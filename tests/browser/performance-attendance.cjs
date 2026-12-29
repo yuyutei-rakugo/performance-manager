@@ -1,4 +1,4 @@
-// v20261230-gather1
+// v20261231-card1
 const {chromium}=require('playwright');
 const assert=require('node:assert/strict');
 const base=new URL(process.env.AUDIT_URL||'http://127.0.0.1:8151/');
@@ -24,6 +24,8 @@ const endpoint='https://script.google.com/macros/s/attendance-fixture/exec';
     const member={id:'demo',name:'小春',role,mealAttendance:true,mealAttendanceRevision:2};
     if(req.action==='session')return send({member});
     if(req.action==='roster')return send({members:[member]});
+    if(req.action==='read'&&event&&req.name==='events'&&revision>2)
+     return send({doc:{items:[item,{...item,id:'later',title:'夏の寄席',date:'2099-07-10',eventAttendance:false,meal:null}],revision}});
     if(req.action==='read')return send({doc:{items:req.name===type+'s'?[item]:[],revision}});
     if(req.action==='save'&&req.name===type+'s'){
      Object.assign(item,req.items[0]);
@@ -89,7 +91,7 @@ const endpoint='https://script.google.com/macros/s/attendance-fixture/exec';
    assert.equal(await actions.count(),event?6:4);
    for(const managing of [false,true]){
     if(managing)await mode.click();
-    assert.deepEqual(await actions.evaluateAll(nodes=>nodes.filter(el=>el.checkVisibility()).map(el=>el.textContent)),managing?await actions.allTextContents():[]);
+    assert.deepEqual(await actions.evaluateAll(nodes=>nodes.filter(el=>el.checkVisibility()).map(el=>el.textContent)),managing?await actions.allTextContents():[event?'番組表・準備と記録':'稽古ネタ・メモ']);
     assert.equal(await mode.getAttribute('aria-pressed'),String(managing));
     assert.equal(await plan.locator('[data-field]:visible').count(),event?6:3);
     await page.setViewportSize({width:390,height:Math.ceil((await plan.boundingBox()).height)+100});
@@ -97,7 +99,19 @@ const endpoint='https://script.google.com/macros/s/attendance-fixture/exec';
     await page.screenshot({path:'test-artifacts/cards/'+type+(managing?'-management':'')+'.png'});
    }
    await mode.click();
-   assert.equal(await actions.filter({visible:true}).count(),0);
+   assert.equal(await actions.filter({visible:true}).count(),1);
+   for(const card of event?[plan,page.locator('#schedule .event-card')]:[plan]){
+    const open=card.locator(event?'[data-event]':'[data-open-rehearsal]');
+    await open.waitFor();
+    assert.equal(await card.locator(event?'[data-card-edit]':'[data-card-practice]').isVisible(),false);
+    if(event)assert.ok(await card.locator(':scope > .progress, .event-card > .progress').isVisible());
+    await open.click();
+    const detail=page.locator(event?'#event-dialog':'#rehearsal-dialog');
+    await detail.waitFor();
+    assert.ok((await detail.innerText()).includes(card===plan?item.title:'夏の寄席'));
+    await page.keyboard.press('Escape');
+    await detail.waitFor({state:'hidden'});
+   }
    await mode.click();
    await page.setViewportSize({width:390,height:844});
    await page.evaluate(()=>Object.defineProperty(navigator,'clipboard',{value:{writeText:async value=>window.copied=value}}));

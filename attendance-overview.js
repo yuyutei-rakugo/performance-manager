@@ -1,4 +1,4 @@
-import {cloud} from './cloud.js?v=20261230-gather1';
+import {cloud} from './cloud.js?v=20261231-card1';
 import {attendanceLink} from './attendance-link.js?v=20261230-gather1';
 
 const panel=document.getElementById('attendance-overview');
