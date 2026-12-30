@@ -384,7 +384,9 @@ async function main(){
     const viewer=await session('viewer');
     await viewer.goto(base.href);
     await viewer.locator('main .event-card').getByText('翌日の公演').waitFor();
-    assert(!await viewer.locator('[data-event]').isVisible());
+    await viewer.locator('#opening-quote').waitFor({state:'hidden'});
+    await viewer.getByRole('button',{name:'番組表を見る',exact:true}).waitFor();
+    assert(!await viewer.locator('[data-card-edit]').isVisible());
     await viewer.goto(new URL('?detail='+docs.events.items[0].id,base).href);
     await viewer.locator('.program-table').getByText('翌日 00:07').waitFor();
     assert(!await viewer.locator('#new-event').isVisible());
@@ -589,14 +591,16 @@ async function main(){
 
     const checklistViewer=await session('viewer');
     await checklistViewer.goto(base.href);
-    assert(!await checklistViewer.locator('[data-event]').isVisible());
+    await checklistViewer.getByRole('button',{name:'番組表を見る',exact:true}).waitFor();
+    assert(!await checklistViewer.locator('[data-card-edit]').isVisible());
     await checklistViewer.goto(new URL('?detail='+docs.events.items[0].id,base).href);
     await checklistViewer.locator('#event-dialog .task-summary.is-excluded').getByText('対象外',{exact:true}).waitFor();
     const committedTasks=structuredClone(docs.events.items[0].checklist);
     docs.events.items[0].checklist=committedTasks.map(task=>({...task,done:false,excluded:true}));
     docs.events.revision++;
     await checklistViewer.reload();
-    assert(!await checklistViewer.locator('[data-event]').isVisible());
+    await checklistViewer.locator('#event-dialog').waitFor();
+    assert(!await checklistViewer.locator('[data-card-edit]').isVisible());
     await checklistViewer.goto(new URL('?detail='+docs.events.items[0].id,base).href);
     await checklistViewer.clock.setFixedTime(new Date('2026-11-20T03:02:00Z'));
     await checklistViewer.evaluate(()=>window.dispatchEvent(new Event('focus')));

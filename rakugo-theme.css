@@ -853,3 +853,22 @@ notebook-attendance .attendance-totals span:first-child{font-weight:700;color:#1
 #next-performance .next-event-heading .performance-countdown{margin:0;font-size:1.2rem;white-space:nowrap}
 .event-card .event-actions button[data-event]{width:100%;min-height:52px;font-size:1.2rem;font-weight:700;background:#a23830;color:white;border-color:#a23830}
 .event-card>.progress{grid-column:1/-1}
+
+/* 落語家の名言 */
+#opening-quote[open] {
+ display:grid; place-items:center; margin:0; padding:24px;
+ width:100%; max-width:none; height:100%; max-height:none;
+ border:0; border-radius:0; background:#fffaf0; color:#071d42;
+}
+#opening-quote > div {width:min(100%,30rem); text-align:center}
+#opening-quote p {color:#933526; font-weight:700; letter-spacing:.16em}
+.rakugo-quote {margin:2rem auto; color:#071d42}
+.rakugo-quote blockquote {
+ margin:0; font:700 clamp(21px,6vw,28px)/1.75 "Yu Mincho","Noto Serif CJK JP",serif;
+ text-align:left; line-break:strict; text-wrap:pretty;
+}
+.rakugo-quote figcaption {margin-top:1rem; text-align:right; font-weight:700}
+.rakugo-quote figcaption::before {content:""; display:inline-block; width:2em; border-top:2px solid #aa3727; vertical-align:middle; margin-right:.7em}
+#opening-quote button {min-width:14em}
+#opening-quote button:disabled {opacity:1; background:#e8e3db; color:#4b5363; box-shadow:none}
+.settings-dialog .quote-link {font-size:14px; margin-top:8px; border-color:transparent; background:transparent}

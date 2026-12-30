@@ -1,13 +1,13 @@
 import {mountAttendanceLink} from './attendance-link.js?v=20261230-gather1';
-import {attendanceEdits,attendanceLinkForm,attendanceSlot,mountMealEditor,mealFormValues} from './meal-attendance.js?v=20261231-card2';
+import {attendanceEdits,attendanceLinkForm,attendanceSlot,mountMealEditor,mealFormValues} from './meal-attendance.js?v=20270101-quotes';
 import {escapeHtml as esc} from './ui-text.js?v=20261208-final-review';
 import {performanceCountdown,japanDay} from './performance-countdown.js?v=20261208-final-review';
 import {startEditor,finishEditor,hasEditorDraft,leaveEditor,guardEditor,editorState,saveRecovery,recoveryScope,recoveredEditState} from './editor-dialog.js?v=20261212-design';
 import {performerPicker,updatePerformerPickers,readPerformer,showPerformerRoster} from './performer-picker.js?v=20261208-final-review';
 import {readCategories,saveCategories,validCategories,categoryOptions,mountCategories,mountCategoryAdder} from './categories.js?v=20261212-design';
 import {mountScheduleImport} from './schedule-import.js?v=20261208-final-review';
-import {scheduleTimes,loadLegacyRoster,scheduleChange,scheduleChangeBadge,preparationTemplates,draftTask,duplicateSchedule,copyScheduleInvite,eventAfterparty,validPerformer,timeline,formatDuration,toRecord,readRecords,importRecords,mergedRecords} from './record-transfer.js?v=20261231-card2';
-import {cloud,startCloud,mountAccount} from './cloud.js?v=20261231-card2';
+import {scheduleTimes,loadLegacyRoster,scheduleChange,scheduleChangeBadge,preparationTemplates,draftTask,duplicateSchedule,copyScheduleInvite,eventAfterparty,validPerformer,timeline,formatDuration,toRecord,readRecords,importRecords,mergedRecords} from './record-transfer.js?v=20270101-quotes';
+import {cloud,startCloud,mountAccount} from './cloud.js?v=20270101-quotes';
 'use strict';
 
 const key = 'yuitei.events.v1';
@@ -79,7 +79,7 @@ async function openFlyerVenues(event,add=false,restoreMap=false){
   status.textContent='掲示先を読み込んでいます…';
   actions.after(status);
   try{
-    const flyers=await import('./flyer-venues.js?v=20261231-card2');
+    const flyers=await import('./flyer-venues.js?v=20270101-quotes');
     status.remove();
     if(actions.isConnected&&eventDialog.open&&(!add||cloud.can('editing')))flyers.openFlyerVenues(event,add,restoreMap);
   }catch{
@@ -683,7 +683,7 @@ $('schedule').onclick = async click => {
 };
 document.getElementById('next-performance')?.addEventListener('click',event=>{const button=event.target.closest('[data-event]');if(button)renderDetails(button.dataset.event,'',true)});
 $('list-tab').onclick = () => render();
-$('calendar-tab').onclick = () => {location.href = 'rehearsals.html?v=20261231-card2';};
+$('calendar-tab').onclick = () => {location.href = 'rehearsals.html?v=20270101-quotes';};
 $('new-event').onclick = () => renderForm();
 $('data-open').onclick = () => $('data-dialog').showModal();
 guardEditor(eventDialog);
@@ -742,14 +742,18 @@ $('import-submit').onclick = async () => {
 render();
 
 mountAccount();
+const openingQuote=$('opening-quote');
+openingQuote?.dispatchEvent(new Event('start'));
 cloud.onState(state=>{
+ if(state.ready&&(!state.role||state.connectionIssue))openingQuote?.remove();
  eventRecovery.render();
  const identity=state.configured?`${state.user?.uid||''}:${state.role||''}`:'local';
  if(identity===cloudIdentity){if(state.ready!==false&&requestedEvent)render();else updateAttendanceLink();return;}cloudIdentity=identity;performerNames=[];stopCloud?.();cloudLoaded=false;cloudLoadError='';
- if(state.configured){events=[];eventDialog.close();if($('data-dialog').open)$('data-dialog').close();render();if(state.role){stopCloud=cloud.watch('events',doc=>{if(doc&&(!Array.isArray(doc.items)||!doc.items.every(validEvent))){notify('共通データの形式を確認してください。');return}const detailId=eventDialog.open&&!$('event-form')?eventDialog.dataset.eventId:'';
+ if(state.configured){events=[];eventDialog.close();if($('data-dialog').open)$('data-dialog').close();render();if(state.role){stopCloud=cloud.watch('events',doc=>{if(doc&&(!Array.isArray(doc.items)||!doc.items.every(validEvent))){openingQuote?.remove();notify('共通データの形式を確認してください。');return}const detailId=eventDialog.open&&!$('event-form')?eventDialog.dataset.eventId:'';
  const previous=detailId&&events.find(item=>item.id===detailId);
  events=doc?.items||[];cloudRevision=doc?.revision||0;cloudLoaded=true;cloudLoadError='';render();
- if(detailId&&!$('audience-form')?.dataset.dirty&&!$('audience-form')?.inert&&JSON.stringify(previous)!==JSON.stringify(events.find(item=>item.id===detailId)))renderDetails(detailId)},message=>{cloudLoadError=message;notify(message);render()})}}
+ openingQuote?.dispatchEvent(new Event('loaded'));
+ if(detailId&&!$('audience-form')?.dataset.dirty&&!$('audience-form')?.inert&&JSON.stringify(previous)!==JSON.stringify(events.find(item=>item.id===detailId)))renderDetails(detailId)},message=>{openingQuote?.remove();cloudLoadError=message;notify(message);render()})}}
 });
 startCloud();
 
@@ -762,6 +766,6 @@ document.querySelector('.workspace')?.append(reservationsButton);
 cloud.onState(state=>{reservationsButton.hidden=state.provider!=='apps-script'||!cloud.can('edit')});
 reservationsButton.onclick=async()=>{
  if(!cloud.can('editing'))return;
- const {openReservationDocuments}=await import('./reservation-documents.js?v=20261231-card2');
+ const {openReservationDocuments}=await import('./reservation-documents.js?v=20270101-quotes');
  if(cloud.state.role)openReservationDocuments();
 };
