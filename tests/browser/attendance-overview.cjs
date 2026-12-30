@@ -18,6 +18,7 @@ async function main(){
    const context=await browser.newContext({...devices['Pixel 7'],viewport:{width,height:740},serviceWorkers:'block'});
    try{
     const page=await context.newPage();
+    await require('./open-notebook.js')(page);
     const errors=[];
     page.on('pageerror',error=>errors.push(error.message));
     await page.addInitScript(()=>localStorage.setItem('yuitei.session','overview-fixture'));

@@ -52,9 +52,11 @@ const plan={id:'spring',date:'2027-04-16',time:'14:00',gatherTime:'12:00',venue:
   await shot('loading');
   await send(success);
   await opening.locator('button:enabled').waitFor();
-  await page.clock.runFor(1199);
+  await shot('ready');
+  await page.clock.runFor(10000);
+  await page.keyboard.press('Escape');
   assert(await opening.isVisible());
-  await page.clock.runFor(1);
+  await button.click();
   assert(!await opening.isVisible());
 
   const next=await start();
@@ -71,8 +73,12 @@ const plan={id:'spring',date:'2027-04-16',time:'14:00',gatherTime:'12:00',venue:
   await shot('card');
   await page.setViewportSize({width:390,height:844});
   await page.locator('#settings-open').click();
+  const opener=page.getByRole('button',{name:'落語家の名言'});
+  assert(await opener.isVisible());
+  const box=await opener.boundingBox();
+  assert(box.y>=0&&box.y+box.height<=844);
   await shot('settings');
-  await page.getByRole('button',{name:'落語家の名言'}).click();
+  await opener.click();
   const reader=page.locator('.quote-reader');
   const line=reader.locator('blockquote');
   const before=await line.textContent();
@@ -87,11 +93,24 @@ const plan={id:'spring',date:'2027-04-16',time:'14:00',gatherTime:'12:00',venue:
   await button.evaluate(b=>b.click());
   assert(await opening.isVisible()&&await button.isDisabled());
   await slow(success);
+  await opening.locator('button:enabled').waitFor();
+  await page.clock.runFor(5000);
+  assert(await opening.isVisible());
+  await button.click();
   await opening.waitFor({state:'hidden'});
   const failure=await start();
   await failure({ok:false,error:'公演予定の取得失敗'});
   await opening.waitFor({state:'hidden'});
   assert.match(await page.locator('#schedule').textContent(),/公演予定の取得失敗/);
-  console.log('PASS opening quotes, timing, skip, slow and failed loads, settings');
+  // Mount settings after DOMContentLoaded, when the previous one-time lookup missed it.
+  await page.route('**/late-settings',route=>route.fulfill({contentType:'text/html',
+   body:'<meta charset="utf-8"><div class="header-actions"></div><script defer src="quotes.js"></script>'}));
+  await page.goto(new URL('late-settings',base).href);
+  await page.evaluate(async()=>{const {mountAccount}=await import('./cloud.js');mountAccount()});
+  await page.locator('#settings-open').click();
+  assert(await opener.isVisible());
+  await opener.click();
+  assert(await line.textContent());
+  console.log('PASS opening quotes, manual open, slow and failed loads, settings');
  }finally{await browser.close()}
 })().catch(error=>{console.error(error);process.exitCode=1});

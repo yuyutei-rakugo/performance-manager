@@ -52,7 +52,7 @@ async function main(){
     assert(await buttons.evaluateAll(list=>list.every(b=>b.getBoundingClientRect().height>=36)));
    };
    await page.goto(base.href);
-   await page.locator('#opening-quote').waitFor({state:'hidden'});
+   await page.locator('#opening-quote button').click();
    await page.locator('.event-card').first().waitFor();
    await check(bar);
    assert(!await page.locator('.top').isVisible());

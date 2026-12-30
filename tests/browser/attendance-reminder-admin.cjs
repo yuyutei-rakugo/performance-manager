@@ -24,6 +24,7 @@ async function main() {
   try {
     for (const width of [320,360,390]) {
       const page = await browser.newPage({viewport:{width,height:850},serviceWorkers:'block'});
+      await require('./open-notebook.js')(page);
       const errors = [];
       const requests = [];
       page.on('pageerror', error => errors.push(error.message));

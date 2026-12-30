@@ -16,6 +16,7 @@ const plan={id:'event-test',title:'第六回 結友亭落語会',date:'2026-12-2
  try{
   for(const role of ['viewer','admin','editor']){
    const page=await browser.newPage({...devices['Pixel 7'],viewport:{width:390,height:844},serviceWorkers:'block'});
+   await require('./open-notebook.js')(page);
    const errors=[];
    page.on('pageerror',e=>errors.push(e.message));
    page.setDefaultTimeout(8000);
