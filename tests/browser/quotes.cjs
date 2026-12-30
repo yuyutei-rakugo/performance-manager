@@ -95,7 +95,8 @@ const plan={id:'spring',date:'2027-04-16',time:'14:00',gatherTime:'12:00',venue:
   await shot('reader');
   await reader.getByText('次の名言').click();
   assert.notEqual(await line.textContent(),before);
-  await page.evaluate(()=>Math.random=()=>0.06);
+  // 直前の1件を除いた42件のうち、2番目の長い名言を選ぶ。
+  await page.evaluate(()=>Math.random=()=>1.5/(43-1));
   await reader.getByText('次の名言').click();
   assert(await reader.evaluate(d=>d.classList.contains('long-quote')&&d.scrollWidth<=d.clientWidth));
   await reader.getByLabel('閉じる').click();
