@@ -64,7 +64,7 @@
      !dialog&&location.pathname.endsWith('/admin.html')){
    row.querySelector('[data-management-mode]').remove();
   }
-  if(dialog?.matches('.settings-dialog,.discard-dialog,.compact-confirm,.pin-login-dialog,#data-dialog')){
+  if(dialog?.matches('.settings-dialog,.quote-reader,.discard-dialog,.compact-confirm,.pin-login-dialog,#data-dialog')){
    settings.remove();row.classList.add('compact-bar');
   }
   return row;
@@ -93,7 +93,7 @@
  const dialogs=new Set();
  function sync(){
   for(const d of dialogs)if(!d.open||!d.isConnected){dialogs.delete(d);delete d.dataset.hasDetail}
-  for(const d of document.querySelectorAll('dialog[open]')){
+  for(const d of document.querySelectorAll('dialog[open]:not(#opening-quote)')){
    dialogs.add(d);
    if(!d.querySelector(':scope > .return-bar')){
     d.prepend(bar(d));

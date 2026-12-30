@@ -52,6 +52,7 @@ async function main(){
     assert(await buttons.evaluateAll(list=>list.every(b=>b.getBoundingClientRect().height>=36)));
    };
    await page.goto(base.href);
+   await page.locator('#opening-quote').waitFor({state:'hidden'});
    await page.locator('.event-card').first().waitFor();
    await check(bar);
    assert(!await page.locator('.top').isVisible());
@@ -74,14 +75,17 @@ async function main(){
     }
     await page.goto(new URL('rehearsals.html',base).href);
     const detail=page.locator('a[data-open-rehearsal]').first();
-    await detail.waitFor({state:'attached'});
-    assert(!await detail.isVisible());
+    await detail.waitFor();
+    assert.equal(await detail.innerText(),'稽古ネタ・メモ');
+    const edit=page.locator('.member-home [data-card-practice]');
+    assert(!await edit.isVisible());
     assert.equal(await bar.locator('[data-management-mode]').getAttribute('aria-pressed'),'false');
 
     await page.locator('.member-home [data-current=status]').waitFor();
     await shot('07-rehearsal');
     await bar.locator('[data-management-mode]').click();
     assert((await detail.boundingBox()).height>=48);
+    assert(await edit.isVisible());
    }else{
     await shot('08-event-member');
     await page.goto(new URL('history.html',base).href);
