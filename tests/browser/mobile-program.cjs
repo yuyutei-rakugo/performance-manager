@@ -27,6 +27,7 @@ async function run(browser,[width,height,zoom]){
  const context=await browser.newContext({viewport:{width,height},serviceWorkers:'block'});
  try{
   const page=await context.newPage();
+  await require('./open-notebook.js')(page);
   const cancelLabel=width<=650||height<=480?'取消':'キャンセル';
   page.setDefaultTimeout(6500);
   await page.addInitScript(()=>localStorage.setItem('yuitei.session','fixture'));

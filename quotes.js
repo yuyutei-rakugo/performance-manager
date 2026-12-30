@@ -40,39 +40,26 @@
   opening.oncancel=e=>e.preventDefault();
   opening.showModal();
   const button=opening.querySelector('button');
-  const finish=()=>opening.remove();
-  button.onclick=finish;
-  let elapsed=false;
-  setTimeout(()=>{
-   elapsed=true;
-   if(!button.disabled)finish();
-  },1200);
+  button.onclick=()=>opening.remove();
   opening.addEventListener('loaded',()=>{
-   if(elapsed)return finish();
    button.disabled=false;
    button.textContent='帳面を開く';
   },{once:true});
  },{once:true});
 
- document.addEventListener('DOMContentLoaded',()=>{
-  const actions=document.querySelector('.settings-actions');
-  if(!actions)return;
-  const opener=document.createElement('button');
-  opener.type='button';
-  opener.className='secondary quote-link';
-  opener.textContent='落語家の名言';
-  opener.setAttribute('aria-haspopup','dialog');
-  actions.after(opener);
-  const dialog=document.createElement('dialog');
-  dialog.className='record-dialog quote-reader';
-  dialog.setAttribute('aria-label','落語家の名言');
-  dialog.innerHTML='<div class="dialog-body"><h2>落語家の名言</h2>'+figure+
-   '<button type="button" class="primary">次の名言</button></div>';
-  document.body.append(dialog);
-  dialog.querySelector('button').onclick=()=>showQuote(dialog);
-  opener.onclick=()=>{
-   showQuote(dialog);
-   dialog.showModal();
-  };
+ document.addEventListener('click',event=>{
+  if(!event.target.closest('.settings-dialog .quote-link'))return;
+  let dialog=document.querySelector('.quote-reader');
+  if(!dialog){
+   dialog=document.createElement('dialog');
+   dialog.className='record-dialog quote-reader';
+   dialog.setAttribute('aria-label','落語家の名言');
+   dialog.innerHTML='<div class="dialog-body"><h2>落語家の名言</h2>'+figure+
+    '<button type="button" class="primary">次の名言</button></div>';
+   document.body.append(dialog);
+   dialog.querySelector('button').onclick=()=>showQuote(dialog);
+  }
+  showQuote(dialog);
+  dialog.showModal();
  });
 })();

@@ -9,6 +9,7 @@ const endpoint='https://script.google.com/macros/s/attendance-fixture/exec';
  try{
   for(const type of ['event','rehearsal']){
    const page=await browser.newPage({viewport:{width:390,height:844},serviceWorkers:'block'});
+   await require('./open-notebook.js')(page);
    page.on('pageerror',console.error);page.setDefaultTimeout(30000);
    const event=type==='event';
    if(event)await page.clock.setFixedTime(new Date('2027-04-04T10:00:00+09:00'));

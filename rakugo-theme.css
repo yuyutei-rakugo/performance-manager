@@ -871,4 +871,3 @@ notebook-attendance .attendance-totals span:first-child{font-weight:700;color:#1
 .rakugo-quote figcaption::before {content:""; display:inline-block; width:2em; border-top:2px solid #aa3727; vertical-align:middle; margin-right:.7em}
 #opening-quote button {min-width:14em}
 #opening-quote button:disabled {opacity:1; background:#e8e3db; color:#4b5363; box-shadow:none}
-.settings-dialog .quote-link {font-size:14px; margin-top:8px; border-color:transparent; background:transparent}

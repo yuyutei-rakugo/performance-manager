@@ -9,6 +9,7 @@ const plan={id:'test',title:'第六回　飯沼観音寄席',date:'2026-12-20',t
  try{
   fs.mkdirSync('test-artifacts',{recursive:true});
   const page=await browser.newPage({viewport:{width:390,height:844},isMobile:true,serviceWorkers:'block'});
+  await require('./open-notebook.js')(page);
   page.setDefaultTimeout(5000);
   let next='',loads=0,fail=true;
   await page.addInitScript(()=>localStorage.setItem('yuitei.session','test'));

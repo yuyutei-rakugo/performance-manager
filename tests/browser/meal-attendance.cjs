@@ -13,6 +13,7 @@ async function test(){
    const context=await browser.newContext({...devices[device],viewport:{width:320,height:700},serviceWorkers:'block'});
    try{
     const page=await context.newPage();
+    await require('./open-notebook.js')(page);
     const failures=[];
     page.on('pageerror',error=>failures.push(error.message));
     const own={status:'未回答',mealStatus:'未回答',comment:''};

@@ -33,6 +33,7 @@ async function main(){
     async function session(role){
       const context=await browser.newContext({...devices['Pixel 7'],serviceWorkers:'block'});
       const page=await context.newPage();
+      await require('./open-notebook.js')(page);
       // Keep dated fixtures independent of the runner's date and time zone.
       await page.clock.setFixedTime(new Date('2026-11-20T03:00:00Z'));
       page.setDefaultTimeout(9000);
@@ -384,7 +385,6 @@ async function main(){
     const viewer=await session('viewer');
     await viewer.goto(base.href);
     await viewer.locator('main .event-card').getByText('翌日の公演').waitFor();
-    await viewer.locator('#opening-quote').waitFor({state:'hidden'});
     await viewer.getByRole('button',{name:'番組表を見る',exact:true}).waitFor();
     assert(!await viewer.locator('[data-card-edit]').isVisible());
     await viewer.goto(new URL('?detail='+docs.events.items[0].id,base).href);

@@ -14,6 +14,7 @@ const other={id:'editor',name:'模擬編集者',status:'未回答',mealStatus:'�
 async function captureSummary(browser){
  for(const version of ['before','review-before','after']){
   const page=await browser.newPage({viewport:{width:390,height:844},serviceWorkers:'block'});
+  await require('./open-notebook.js')(page);
   await page.clock.setFixedTime(new Date('2026-12-19T03:00:00Z'));
   if(version!=='after'){
    // Keep the original main comparison and the pre-review version of PR #99.
@@ -119,6 +120,7 @@ async function main(){
   async function session(role,width=360){
    const context=await browser.newContext({viewport:{width,height:850},serviceWorkers:'block'});
    const page=await context.newPage();
+   await require('./open-notebook.js')(page);
    page.setDefaultTimeout(7000);
    page.on('pageerror',error=>errors.push(error.message));
    await page.addInitScript(()=>localStorage.setItem('yuitei.session','fixture'));

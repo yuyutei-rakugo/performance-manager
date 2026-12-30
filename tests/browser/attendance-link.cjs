@@ -27,6 +27,7 @@ async function main(){
   const errors=[];
   const context=await browser.newContext({viewport:{width:320,height:850},serviceWorkers:'block'});
   const page=await context.newPage();
+  await require('./open-notebook.js')(page);
   page.setDefaultTimeout(7000);
   page.on('pageerror',error=>errors.push(error.message));
   await page.route('**/cloud-config.json',route=>route.fulfill({json:{enabled:true,provider:'apps-script',endpoint}}));
