@@ -13,7 +13,7 @@ export function mountCategories(host,extra=()=>[]){
   const checkAccess=()=>{if(document.body.classList.contains('member-view')){dialog.close();cleanup()}};
   dialog.addEventListener('close',cleanup,{once:true});window.addEventListener('cloud-state',checkAccess);
   let names=readCategories(extra());const original=JSON.stringify(names);
-  const cancel=()=>{if(JSON.stringify(names)===original||confirm('保存されていません。戻りますか')){dialog.close();cleanup()}};
+  const cancel=()=>{if(JSON.stringify(names)===original||confirm('入力した変更を破棄しますか？')){dialog.close();cleanup()}};
   dialog.addEventListener('cancel',event=>{event.preventDefault();cancel()});
   function draw(){
    box.replaceChildren();const heading=document.createElement('h2');heading.textContent='区分の整理';box.append(heading);
@@ -22,7 +22,7 @@ export function mountCategories(host,extra=()=>[]){
    const message=document.createElement('p');message.setAttribute('role','status');message.textContent=JSON.stringify(names)===original?'編集中':'未保存の変更があります。';bar.append(message);
    const save=document.createElement('button');save.type='button';save.className='primary';save.textContent='変更を保存する';actions.append(save);
    save.onclick=()=>{try{if(document.body.classList.contains('member-view'))return;saveCategories(names);result.textContent='保存しました。';dialog.close();cleanup()}catch(error){message.textContent='保存できませんでした。'+error.message}};
-   const back=document.createElement('button');back.type='button';back.className='secondary';back.textContent='キャンセル';back.onclick=cancel;actions.append(back);
+   const back=document.createElement('button');back.type='button';back.className='secondary';back.textContent='閉じる';back.onclick=cancel;actions.append(back);
    names.forEach((name,i)=>{
     const row=document.createElement('div');row.className='form-actions';const label=document.createElement('span');label.textContent=name;row.append(label);
     for(const [text,delta] of [['上へ',-1],['下へ',1]]){const b=document.createElement('button');b.type='button';b.textContent=text;b.disabled=i+delta<0||i+delta>=names.length;b.onclick=()=>{[names[i],names[i+delta]]=[names[i+delta],names[i]];draw()};row.append(b)}box.append(row);
@@ -37,7 +37,7 @@ export function mountCategories(host,extra=()=>[]){
 // Add a category without leaving the editor or submitting its form.
 export function mountCategoryAdder(select,extra=()=>[]){
  const box=document.createElement('div');box.className='category-adder';
- box.innerHTML='<button type="button" class="secondary" data-open>＋ 区分を追加</button><div data-entry hidden><label>新しい区分<input type="text" maxlength="80" placeholder="例：来らっせ寄席"></label><button type="button" data-add>追加して選択</button><button type="button" data-cancel-category>キャンセル</button></div><p role="status"></p>';
+ box.innerHTML='<button type="button" class="secondary" data-open>＋ 区分を追加</button><div data-entry hidden><label>新しい区分<input type="text" maxlength="80" placeholder="例：来らっせ寄席"></label><button type="button" data-add>追加して選択</button><button type="button" data-cancel-category>閉じる</button></div><p role="status"></p>';
  select.closest('label').after(box);
  const entry=box.querySelector('[data-entry]'),input=box.querySelector('input'),message=box.querySelector('[role=status]');
  const close=()=>{entry.hidden=true;input.value='';message.textContent=''};

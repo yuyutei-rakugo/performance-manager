@@ -31,6 +31,7 @@ async function main(){
     switch(req.action){
      case 'session':return reply({member});
      case 'read':return reply({doc:{revision:1,items:req.name==='events'?[plan]:req.name==='rehearsals'?[practice]:req.name==='history'?[{id:'past',date:'2026-10-11',kind:'定期落語会',occasion:'秋の落語会',pieces:{'勇水':'寿限無'},note:'',audienceCount:62}]:[]}});
+     case 'seedHistory':return reply({seed:{names:[],records:[]}});
      case 'roster':return reply({members:[member]});
      case 'pushConfig':return reply({allowed:true});
      case 'planAttendanceRead':return reply({checkedAttendanceSave:1,own:{status:'出席',mealStatus:'未回答',comment:''},present:['春風'],mealPresent:[],meal:{state:'none',name:'食事会',details:''}});
@@ -48,7 +49,9 @@ async function main(){
    };
    const check=async root=>{
     const buttons=root.locator('button:visible');
-    assert.deepEqual(await buttons.allTextContents(),root!==bar?['← 戻る','×']:role==='admin'?['← 戻る','管理','最新に更新','設定']:['← 戻る','最新に更新','設定']);
+    const home=await bar.locator('.quote-link').count();
+    assert.deepEqual(await buttons.allTextContents(),root!==bar?['閉じる']:[
+     ...(home?[]:['← 戻る']),...(role==='admin'?['管理']:[]),...(home?['名言']:[]),'最新に更新','設定']);
     assert(await buttons.evaluateAll(list=>list.every(b=>b.getBoundingClientRect().height>=36)));
    };
    await page.goto(base.href);

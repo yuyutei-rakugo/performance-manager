@@ -24,7 +24,7 @@ export function startEditor(dialog,form){
    (button.querySelector('.editor-action-label')||button).textContent=button.dataset.saveLabel||'変更を保存する';
    button.classList.add('primary');
   }
-  else if(button.textContent.trim()==='キャンセル')button.classList.add('secondary');
+  else if(button.textContent.trim()==='閉じる')button.classList.add('secondary');
  }}
  return editor;
 }
@@ -65,7 +65,7 @@ export function leaveEditor(dialog,leave){
  const prompt=document.createElement('dialog');
  prompt.className='discard-dialog';
  prompt.setAttribute('aria-label','変更が保存されていません');
- prompt.innerHTML='<div class="dialog-body"><p>保存されていません。戻りますか</p><div class="form-actions"><button type="button" class="primary" autofocus>編集を続ける</button><button type="button" class="secondary">変更を破棄する</button></div></div>';
+ prompt.innerHTML='<div class="dialog-body"><p>入力した変更を破棄しますか？</p><div class="form-actions"><button type="button" class="primary" autofocus>編集を続ける</button><button type="button" class="secondary">変更を破棄する</button></div></div>';
  if(dialog.dataset.discardLabel)prompt.querySelector('.secondary').textContent=dialog.dataset.discardLabel;
  const pending=editors.get(dialog).pending;
  if(pending){

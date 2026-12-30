@@ -871,3 +871,32 @@ notebook-attendance .attendance-totals span:first-child{font-weight:700;color:#1
 .rakugo-quote figcaption::before {content:""; display:inline-block; width:2em; border-top:2px solid #aa3727; vertical-align:middle; margin-right:.7em}
 #opening-quote button {min-width:14em}
 #opening-quote button:disabled {opacity:1; background:#e8e3db; color:#4b5363; box-shadow:none}
+
+.long-quote .rakugo-quote blockquote {font-size:clamp(16px,4.6vw,22px);line-height:1.6}
+.quote-reader .primary {display:block;margin-left:auto}
+body dialog .return-bar button[data-dismiss] {font-size:1rem;width:auto}
+#settings-title,.settings-dialog .return-bar [data-return],.quote-reader .return-bar [data-return],
+.discard-dialog .return-bar,body:has(#cloud-login:not([hidden])) > .return-bar,
+body:has(#cloud-login:not([hidden])) main > :is(.tabs,.workspace,.member-home,.record-filters),
+body:has(#cloud-login:not([hidden])) [data-refresh] {display:none!important}
+html.large-text {font-size:125%}
+.large-text :is(.event-card,.member-home,dialog,main) :is(button,input,textarea,select,p,label,small,td,summary,.meta) {font-size:max(1rem,18px)!important}
+body > .return-bar:has(.quote-link) button {padding-inline:9px;min-width:0}
+#my-tasks {margin:10px auto}
+#my-tasks button {display:block;text-align:left;margin:5px 0}
+#event-dialog:has([data-plus]) #audience-form {display:grid;gap:8px}
+@media(min-height:650px){
+ #opening-quote :is(p,figure) {position:relative;bottom:12dvh}
+ #opening-quote.long-quote :is(p,figure) {bottom:6dvh}
+}
+#event-dialog:has([data-plus]) #audience-form {grid-template-columns:1fr auto;align-items:end}
+#event-dialog:has([data-plus]) #audience-form > :not(label:first-of-type,[data-plus]) {grid-column:1/-1}
+#event-dialog:has([data-plus]) #audience-form label {margin:0}
+#event-dialog:has([data-plus]) .block {margin-block:8px;padding-block:8px}
+#event-dialog:has([data-plus]) #print-program {margin-top:4px}
+body:has(#cloud-login:not([hidden])) .header-actions {justify-content:center;width:100%}
+@media(max-width:400px){
+ body dialog .schedule-editor .editor-bar .form-actions {grid-template-columns:minmax(0,2fr) minmax(0,3fr)!important}
+ body dialog .schedule-editor .editor-bar .form-actions button {padding-inline:2px!important}
+}
+.flyer-quick-filters button[aria-pressed=true] {background:#a61c30;color:white}

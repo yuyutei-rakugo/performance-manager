@@ -1,5 +1,5 @@
-import {cloud} from './cloud.js?v=20270102-manual';
-import {attendanceLink} from './attendance-link.js?v=20261230-gather1';
+import {cloud} from './cloud.js?v=20270103-notebook';
+import {attendanceLink} from './attendance-link.js?v=20270103-notebook';
 
 const panel=document.getElementById('attendance-overview');
 if(panel){
@@ -102,7 +102,7 @@ if(panel){
   list.replaceChildren(...rows);
   if(hadFocus){
    let nextFocus;
-   if(panel.hidden)nextFocus=panel.nextElementSibling?.querySelector('button, a[href]');
+   if(panel.hidden)nextFocus=document.querySelector('main .tabs')?.querySelector('button, a[href]');
    else if(focused===retry&&!notice.hidden)nextFocus=retry;
    else if(!rows.length)nextFocus=retry;
    else if(direct)nextFocus=list.querySelector('a');

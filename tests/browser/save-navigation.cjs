@@ -49,6 +49,7 @@ async function main(){
           case 'read':
             if(request.name==='history'&&delayedHistory)await delayedHistory;
             return ok({doc:docs[request.name]});
+          case 'seedHistory':return ok({seed:{names:['試験会員'],records:[]}});
           case 'roster':return ok({members:['試験会員','別の会員'].map(name=>({name}))});
           case 'attendanceRead':return ok({rows:attendance.get(request.id)||[]});
           case 'attendanceSave':{
@@ -214,14 +215,14 @@ async function main(){
     const savedRehearsal=JSON.stringify(docs.rehearsals);
     await page.locator('#edit-rehearsal-inside').click();
     await rehearsal.locator('[name=venue]').fill('保存しない会場');
-    await rehearsal.getByRole('button',{name:'取消',exact:true}).click();
+    await rehearsal.locator('[data-cancel-edit]').click();
     await page.getByRole('button',{name:'編集を続ける'}).click();
     assert.equal(await rehearsal.locator('[name=venue]').inputValue(),'保存しない会場');
-    await rehearsal.getByRole('button',{name:'取消',exact:true}).click();
+    await rehearsal.locator('[data-cancel-edit]').click();
     await page.getByRole('button',{name:'変更を破棄する'}).click();
     await page.locator('#rehearsal-dialog #attendance').waitFor();
     await page.locator('#edit-rehearsal-inside').click();
-    await rehearsal.getByRole('button',{name:'取消',exact:true}).click();
+    await rehearsal.locator('[data-cancel-edit]').click();
     assert.equal(await page.locator('.discard-dialog[open]').count(),0);
     assert.equal(await page.locator('#rehearsal-form').count(),0);
     assert(!await page.locator('#rehearsal-dialog').getByText('保存しない会場').count());
@@ -354,7 +355,7 @@ async function main(){
     await page.locator('body > nav [data-management-mode]').click();
     interrupted.release('fail');
     assert(warned);
-    const uncertain=page.locator('.save-recovery').filter({hasText:/保存結果を確認できませんでした|Failed to fetch/});
+    const uncertain=page.locator('.save-recovery').filter({hasText:/保存結果を確認できませんでした|電波が弱いようです/});
     await uncertain.getByRole('button',{name:'入力を復元する'}).click();
     assert.equal(await rehearsal.locator('[name=notes]').inputValue(),'再読み込み後の復元');
     await rehearsal.locator('button.primary').click();

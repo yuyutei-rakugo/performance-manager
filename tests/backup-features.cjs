@@ -8,6 +8,14 @@ sandbox.Drive.Files.remove=id=>{delete files[id]};
 sandbox.initializeOwner();const login=call('login',{name:'勇水',pin:'2468'}),token=login.token;
 assert(call('memberSave',{token,member:{name:'ぐう',role:'viewer',active:true,pin:'1357'}}).ok);
 const viewer=call('login',{name:'ぐう',pin:'1357'}).token;
+properties.HISTORY_FILE_ID='original';properties.SCHEDULE_FILE_ID='schedule';
+files.original=JSON.stringify({names:[],records:[]});
+files.schedule=JSON.stringify({events:[],rehearsals:[]});
+for(const action of ['seedHistory','seedSchedule']){
+ assert.equal(call(action,{}).ok,false);
+ assert.equal(call(action,{token:viewer}).ok,true);
+}
+delete files.original;delete files.schedule;
 const event={id:'event-a',title:'落語会',date:'2026-12-20',time:'14:00',venue:'和室',memo:'連絡',preparationTemplate:{name:'定期用',labels:['会場予約'],updatedAt:'2026-11-22T00:00:00Z'},scheduleChange:{at:'2026-11-22T00:00:00Z',fields:['会場']},performers:[],checklist:[{label:'会場予約',done:false}]};
 assert(call('save',{token,name:'events',items:[event],revision:0}).ok);
 const afterFirstBackup=n;

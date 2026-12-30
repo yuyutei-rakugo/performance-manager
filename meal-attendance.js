@@ -1,6 +1,6 @@
-import {attendanceLink,attendanceShareText,copyAttendanceText} from './attendance-link.js?v=20261230-gather1';
-import {cloud} from './cloud.js?v=20270102-manual';
-import {escapeHtml as esc} from './ui-text.js?v=20261208-final-review';
+import {attendanceLink,attendanceShareText,copyAttendanceText} from './attendance-link.js?v=20270103-notebook';
+import {cloud} from './cloud.js?v=20270103-notebook';
+import {escapeHtml as esc} from './ui-text.js?v=20270103-notebook';
 
 const states={none:'開催なし',considering:'開催検討中',planned:'開催予定・出欠確認あり',cancelled:'開催中止'};
 const answers=['出席','欠席','未定'];
@@ -266,7 +266,7 @@ class NotebookAttendance extends HTMLElement {
   const card=this.closest('.event-card,.member-home');
   const detail=card||this.closest('#event-dialog');
   const counts=(eventOnly?'':attendanceSummary(report,'status',this.label,planned,true,helperForm))+
-   (planned?attendanceSummary(report,'mealStatus',meal.name,!eventOnly,eventOnly):'');
+   (planned?attendanceSummary(report,'mealStatus',meal.name,!eventOnly&&meal.name!=='打ち上げ',eventOnly):'');
   const group=(field,label)=>`<fieldset class="attendance-group"><legend>${esc(label)}</legend><p data-current="${field}"></p><div class="rsvp-buttons">${answers.map(answer=>`<button type="button" class="secondary" data-field="${field}" value="${answer}">${answer}</button>`).join('')}</div></fieldset>`;
   this.innerHTML=`<section class="quick-attendance ${instant?'event-meal':''}">
    ${unavailable?warning:''}
@@ -278,7 +278,7 @@ class NotebookAttendance extends HTMLElement {
    ${card&&this.dataset.type==='event'&&planned&&!readOnly&&cloud.can('edit')?`<button class="secondary" type="button" data-card-party="${esc(this.dataset.id)}">打ち上げの内容を変更</button>`:''}
    ${detail&&!pastMeal?counts:''}
    ${card&&!readOnly?`<div class="line-actions">${!eventOnly?lineButton(this.dataset.id,this.label):''}${planned&&this.dataset.type==='event'?lineButton(this.dataset.id,'打ち上げ'):''}</div>`:''}
-   ${instant||pastMeal||!Object.hasOwn(report.own,'comment')?'':readOnly?`<p class="memo">自分のコメント：${esc(report.own.comment||'なし')}</p>`:`<label>共通コメント（任意）<textarea maxlength="500" rows="1"></textarea></label>`}
+   ${instant||pastMeal||!Object.hasOwn(report.own,'comment')?'':readOnly?`<p class="memo">自分のコメント：${esc(report.own.comment||'なし')}</p>`:`<label>ひとこと（任意）<textarea maxlength="500" rows="1"></textarea></label>`}
    <p class="attendance-feedback" role="status"></p>
    ${detail||pastMeal?'':counts}
    ${!eventOnly&&!report.helpers&&canManage&&!readOnly?'<p role="status">「その他」を取得できません。共通保存の版を確認してください。</p>':''}

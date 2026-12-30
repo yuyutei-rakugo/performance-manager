@@ -1,4 +1,4 @@
-// v20261231-card1
+// v20270103-notebook
 const assert=require('node:assert/strict');
 const {mkdir}=require('node:fs/promises');
 const {chromium,devices}=require('playwright');
@@ -31,6 +31,7 @@ const plan={id:'event-test',title:'第六回 結友亭落語会',date:'2026-12-2
     switch(req.action){
      case 'session':return send({member});
      case 'usageRecord':return send({});
+     case 'seedHistory':return send({seed:{names:[],records:[]}});
      case 'roster':return send({members:[member]});
      case 'read':return send({doc:{items:req.name==='events'?[event]:req.name==='history'&&transferred?[transferred.record]:[],revision}});
      case 'eventDelivery':delivery++;return send({run:{at:'2026-12-10T12:00:00Z',accepted:3,failed:1}});
@@ -270,7 +271,7 @@ const plan={id:'event-test',title:'第六回 結友亭落語会',date:'2026-12-2
     page.once('dialog',d=>d.accept());
     await dialog.locator('#transfer-event').click();
     await dialog.getByText('移した記録を見る').waitFor();
-    assert.equal(await dialog.locator('a[href*="record="]').getAttribute('href'),'history.html?v=20261231-card1&record=transferred%3Aevent%3Aevent-test');
+    assert.equal(await dialog.locator('a[href*="record="]').getAttribute('href'),'history.html?v=20270103-notebook&record=transferred%3Aevent%3Aevent-test');
     assert.equal(transferred.record.sourceData.audienceCount,58);
     assert.equal(transferred.record.sourceData.audienceNote,'満席');
     await shot('completed-390');

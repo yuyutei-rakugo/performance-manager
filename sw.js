@@ -1,5 +1,5 @@
 const prefix='notebook-static-'+self.registration.scope+'-';
-const staticCache=prefix+'20270102-manual';
+const staticCache=prefix+'20270103-notebook';
 self.addEventListener('install',()=>self.skipWaiting());
 self.addEventListener('activate',event=>event.waitUntil((async()=>{
  if(typeof caches!=='undefined')for(const key of await caches.keys().catch(()=>[]))if(key.startsWith(prefix)&&key!==staticCache)await caches.delete(key);
@@ -22,8 +22,33 @@ self.addEventListener('fetch',event=>{
   return;
  }
  if(event.request.mode!=='navigate'||new URL(event.request.url).origin!==self.location.origin)return;
- event.respondWith(fetch(event.request,{cache:'no-store'}).catch(()=>new Response('<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>結友亭</title><body style="font-family:system-ui;padding:24px;color:#071d42"><h1>インターネットに接続してください</h1><p>接続後にもう一度開いてください。保存済みの記録は消去していません。</p><button onclick="location.reload()">再読み込み</button></body></html>',{status:503,headers:{'Content-Type':'text/html; charset=utf-8'}})));
+ event.respondWith(fetch(event.request,{cache:'no-store'}).catch(()=>new Response(offlinePage,{status:200,headers:{'Content-Type':'text/html; charset=utf-8'}})));
 });
+
+// Only the read-only shell is bundled. Personal data stays in the signed-in browser.
+function showOffline(){
+ const add=(tag,value)=>{
+  const node=document.createElement(tag);
+  node.textContent=value;document.querySelector('main').append(node);
+ };
+ try{
+  const store=localStorage.getItem('yuitei.session')?localStorage:sessionStorage;
+  const saved=JSON.parse(store.getItem('yuitei.offline'));
+  if(!saved?.token||saved.token!==store.getItem('yuitei.session'))return;
+  for(const [name,title] of [['events','公演'],['rehearsals','稽古']]){
+   const list=saved[name];
+   if(!list)continue;
+   add('h2',title);
+   add('small',new Date(list.time).toLocaleString('ja-JP')+' 時点の内容');
+   for(const row of list.rows)add('p',row);
+   if(!list.rows.length)add('p','予定はありません。');
+  }
+ }catch{}
+}
+const offlinePage=`<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>結友亭の帳面</title><body style="padding:16px;color:#071d42;background:#fffaf0">
+<h1>結友亭の帳面</h1><p>電波が弱いようです。閲覧のみできます。</p>
+<button onclick="location.reload()">再読み込み</button><main></main><script>(${showOffline.toString()})()</script></body></html>`;
 
 self.addEventListener('push',event=>{
  if(!event.data)return;
@@ -79,7 +104,7 @@ self.addEventListener('notificationclick',event=>{
  event.notification.close();
  event.waitUntil((async()=>{
   const windows=await self.clients.matchAll({type:'window',includeUncontrolled:true});
-  const indexPath=new URL('index.html?v=20270102-manual',self.registration.scope).pathname;
+  const indexPath=new URL('index.html?v=20270103-notebook',self.registration.scope).pathname;
   const existing=windows.find(client=>{
    const page=new URL(client.url);
    return page.origin===url.origin&&(page.pathname===url.pathname||

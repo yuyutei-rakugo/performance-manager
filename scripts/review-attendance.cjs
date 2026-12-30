@@ -349,7 +349,7 @@ async function capacity(browser){
   await backup.waitFor();
   assert.equal(await backup.locator('#backup-list').isVisible(),false);
   await page.screenshot({path:path.join(out,'admin-data-390.png')});
-  await backup.getByText('バックアップ・復元',{exact:true}).click();
+  await backup.getByText(/バックアップ・復元.*使用率.*最終/).click();
   await page.locator('#backup-list').click();
   const status=page.locator('#backup-status');
   await status.getByText(/1,199,999/).waitFor();

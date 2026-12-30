@@ -27,6 +27,7 @@
  function showQuote(panel){
   const choices=quotes.filter(([line])=>line!==last);
   const [line,name]=choices[Math.floor(Math.random()*choices.length)];
+  panel.classList.toggle('long-quote',line.length>45);
   panel.querySelector('blockquote').textContent=line;
   panel.querySelector('figcaption').textContent=name;
   last=line;
@@ -35,20 +36,24 @@
  const figure='<figure class="rakugo-quote" aria-live="polite"><blockquote></blockquote><figcaption></figcaption></figure>';
  const opening=document.getElementById('opening-quote');
  opening?.addEventListener('start',()=>{
-  opening.querySelector('button').insertAdjacentHTML('beforebegin',figure);
+  opening.querySelector(':scope > div > button').insertAdjacentHTML('beforebegin',figure);
   showQuote(opening);
   opening.oncancel=e=>e.preventDefault();
   opening.showModal();
-  const button=opening.querySelector('button');
-  button.onclick=()=>opening.remove();
+  const button=opening.querySelector(':scope > div > button');
+  const started=Date.now();
+  let timer;
+  button.onclick=()=>{clearTimeout(timer);opening.remove()};
   opening.addEventListener('loaded',()=>{
+   if(Date.now()-started>=5000){opening.remove();return}
+   timer=setTimeout(()=>opening.remove(),5000);
    button.disabled=false;
    button.textContent='帳面を開く';
   },{once:true});
  },{once:true});
 
  document.addEventListener('click',event=>{
-  if(!event.target.closest('.settings-dialog .quote-link'))return;
+  if(!event.target.closest('.quote-link'))return;
   let dialog=document.querySelector('.quote-reader');
   if(!dialog){
    dialog=document.createElement('dialog');

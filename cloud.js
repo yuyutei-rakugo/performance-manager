@@ -1,4 +1,4 @@
-import {loadCloudConfig} from './schedule-bootstrap.js?v=20261220-pr3';
+import {loadCloudConfig} from './schedule-bootstrap.js?v=20270103-notebook';
 // Configuration is enabled only after the Firebase project and access rules are ready.
 const listeners = new Set();
 const state = {ready:false, configured:false, connectionIssue:null, user:null, role:null,stageName:null, message:'共通保存への接続を確認しています。'};
@@ -57,6 +57,11 @@ export const cloud={
   catch(error){if(/この操作は利用できません/.test(error.message))throw Error('掲示先を利用するには共通保存の更新が必要です。');throw error}
  },
  async push(action,fields){if(!pinClient||!state.role)throw Error('会員ログインが必要です。');return pinClient.push(action,fields)},
+ async seed(kind){
+  const {seed}=await cloud.push(kind==='history'?'seedHistory':'seedSchedule',{});
+  if(!seed)throw Error('原本を取得できません。管理者に確認してください。');
+  return seed;
+ },
  async backups(){if(!pinClient)throw Error('共通保存に接続してください。');return pinClient.backups()},
  async createBackup(){if(!pinClient)throw Error('共通保存に接続してください。');return pinClient.createBackup()},
  async restoreBackup(id,expected){if(!pinClient)throw Error('共通保存に接続してください。');return pinClient.restoreBackup(id,expected)},
@@ -122,7 +127,7 @@ export async function startCloud(){
   state.configured=true;state.provider=config.provider||'firebase';state.message='ログイン状態を確認しています。';emit();
   if(config.provider==='apps-script'){if(!/^https:\/\/script\.google\.com\/macros\/s\/[^/]+\/exec$/.test(config.endpoint||'')){
    state.connectionIssue='configuration';state.ready=true;state.message='共通保存の接続先設定を確認してください。';emit();return
-  }const {createPinClient}=await import('./pin-cloud.js?v=20261220-pr3');pinClient=createPinClient(config.endpoint,state,emit);await pinClient.start({recordUsage:true});return}
+  }const {createPinClient}=await import('./pin-cloud.js?v=20270103-notebook');pinClient=createPinClient(config.endpoint,state,emit);await pinClient.start({recordUsage:true});return}
   const base='https://www.gstatic.com/firebasejs/12.6.0/';
   const [app,authApi,store]=await Promise.all([import(base+'firebase-app.js'),import(base+'firebase-auth.js'),import(base+'firebase-firestore.js')]);
   api={...authApi,...store};const firebase=app.initializeApp(config.firebase);auth=api.getAuth(firebase);db=api.getFirestore(firebase);
@@ -141,6 +146,7 @@ export async function startCloud(){
 }
 export function mountAccount(){
  const actions=document.querySelector('.header-actions');
+ try{document.documentElement.classList.toggle('large-text',localStorage.getItem('yuitei.large')==='1')}catch{}
  const dataButton=actions.querySelector('#data-open');
  const menu=document.createElement('dialog');
  menu.className='record-dialog settings-dialog';
@@ -148,10 +154,10 @@ export function mountAccount(){
  menu.innerHTML=`<div class="dialog-body"><div class="dialog-head"><h2 id="settings-title">設定</h2><button type="button" data-settings-close aria-label="閉じる">×</button></div>
  <p id="cloud-status" role="status"></p>
  <div class="settings-actions">
-  <button type="button" class="secondary quote-link" aria-haspopup="dialog">落語家の名言</button>
+  <label><input type="checkbox" data-large> 文字を大きくする</label>
   <button type="button" class="secondary" data-install>ホーム画面に追加</button>
   <button type="button" class="secondary" data-share>LINEで共有</button>
-  <a class="secondary" id="settings-admin" href="./admin.html?v=20270102-manual" hidden>管理者ページ</a>
+  <a class="secondary" id="settings-admin" href="./admin.html?v=20270103-notebook" hidden>管理者ページ</a>
 
  </div>
  <section data-push-settings hidden><h3>公演の通知を受け取る</h3><p>「通知を受け取る」を押して許可します。</p><button type="button" class="secondary" data-push-toggle>通知を受け取る</button> <button type="button" class="secondary" data-push-test hidden>テスト通知を送る</button><p role="status"></p></section>
@@ -159,7 +165,7 @@ export function mountAccount(){
  <details id="usage-report" hidden><summary>利用状況</summary><p class="usage-report-summary" role="status"></p><div data-usage-rows></div></details>
  <details class="quick-help"><summary>帳面の使い方</summary>
  <h3>予定を見る・出欠を答える</h3><p>「公演一覧」「稽古出欠」「稽古・公演記録」で切り替えます。稽古は「出欠・詳細」から自分の回答を選び、登録できた表示を確認してください。</p>
- <h3>編集と保存</h3><p>編集担当・管理者は「編集する」を押し、「変更を保存する」で確定します。「キャンセル」は変更を保存しません。保存できなかった場合は入力を残して再試行できます。</p>
+ <h3>編集と保存</h3><p>編集担当・管理者は「編集する」を押し、「変更を保存する」で確定します。「閉じる」は変更を保存しません。保存できなかった場合は入力を残して再試行できます。</p>
  <h3>変更のお知らせ</h3><p>「変更あり」は、今後保存された名称・日時・会場の変更を7日間表示します。LINE通知は自動送信しません。</p>
  <h3>準備項目のひな形</h3><p>公演の編集で「準備項目のひな形」を開きます。ひな形にする操作の後、公演を保存すると共有されます。使う時は作業名だけをコピーします。元の公演を削除すると、その公演だけに保存したひな形は候補から外れます。</p>
  <h3>ホーム画面に追加</h3><p>AndroidはChromeのメニューから「ホーム画面に追加」→「インストール」。iPhoneはSafariの共有メニューから「ホーム画面に追加」を選びます。</p>
@@ -167,6 +173,12 @@ export function mountAccount(){
  <h3>利用状況について</h3><p>帳面の運用改善のため、利用回数と最終利用日時を集計しています。個々の操作履歴は記録しません。</p></details>
  <details id="settings-pin" hidden><summary>暗証番号を変更</summary><form><label>新しい暗証番号（数字4桁）<input name="pin" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="new-password" required></label><button type="submit" class="primary">変更を保存する</button><p role="status"></p></form></details><button type="button" class="secondary" id="cloud-logout" hidden>ログアウト</button></div>`;
  document.body.append(menu);
+ const large=menu.querySelector('[data-large]');
+ large.checked=document.documentElement.classList.contains('large-text');
+ large.onchange=()=>{
+  document.documentElement.classList.toggle('large-text',large.checked);
+  try{localStorage.setItem('yuitei.large',large.checked?'1':'0')}catch{}
+ };
  const settings=document.createElement('button'),login=document.createElement('button');
  settings.type=login.type='button';settings.id='settings-open';login.id='cloud-login';
  settings.className='data-button';login.className='data-button primary';
@@ -191,13 +203,13 @@ export function mountAccount(){
  settings.onclick=()=>{
   menu.showModal();
   if(reminderAccount()&&!showReminders){
-   loadReminders??=import('./attendance-reminder-admin.js?v=20261208-final-review').then(mod=>{
+   loadReminders??=import('./attendance-reminder-admin.js?v=20270103-notebook').then(mod=>{
     showReminders=mod.mountAttendanceReminderAdmin(menu,cloud);
     showReminders(reminderAccount());
    }).catch(()=>{loadReminders=null});
   }
   if(cloud.state.provider==='apps-script'&&cloud.state.role){
-   (loadPush??=import('./push-settings.js?v=20261208-final-review').then(mod=>mod.mountPushSettings(menu,cloud)).catch(()=>{loadPush=null})).then(open=>open?.());
+   (loadPush??=import('./push-settings.js?v=20270103-notebook').then(mod=>mod.mountPushSettings(menu,cloud)).catch(()=>{loadPush=null})).then(open=>open?.());
   }
  };
  menu.querySelector('[data-install]').onclick=()=>menu.close();
@@ -382,4 +394,4 @@ export function mountAccount(){
  };
 }
 
-export function showPinLogin(){const dialog=document.createElement('dialog');dialog.className='record-dialog pin-login-dialog';dialog.innerHTML='<form class="dialog-body"><h2>会員ログイン</h2><p>登録名は高座名です。ログインできないときは結友亭の管理者にご連絡ください。</p><label>登録名<input name="memberName" autocomplete="username" required placeholder="高座名"></label><label>暗証番号（数字4桁）<input name="pin" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="current-password" required></label><label class="remember-login"><input name="remember" type="checkbox" checked>この端末でログイン状態を記憶する</label><p class="muted">180日間使わなかった場合は再ログインします。共有端末ではチェックを外してください。</p><p role="alert"></p><div class="form-actions"><button class="primary">ログイン</button><button type="button" data-close>キャンセル</button></div></form>';document.body.append(dialog);try{dialog.querySelector('[name=memberName]').value=localStorage.getItem('yuitei.login.name')||''}catch{}dialog.querySelector('[data-close]').onclick=()=>{dialog.close();dialog.remove()};dialog.querySelector('form').onsubmit=async e=>{e.preventDefault();const f=e.target,b=f.querySelector('button');b.disabled=true;try{await cloud.login(f.elements.memberName.value.trim(),f.elements.pin.value,f.elements.remember.checked);try{if(f.elements.remember.checked)localStorage.setItem('yuitei.login.name',f.elements.memberName.value.trim());else localStorage.removeItem('yuitei.login.name')}catch{}f.elements.pin.value='';dialog.close();dialog.remove()}catch(error){f.querySelector('[role=alert]').textContent=error.message}finally{b.disabled=false}};dialog.showModal()}
+export function showPinLogin(){const dialog=document.createElement('dialog');dialog.className='record-dialog pin-login-dialog';dialog.innerHTML='<form class="dialog-body"><h2>会員ログイン</h2><p>登録名は高座名です。ログインできないときは結友亭の管理者にご連絡ください。</p><label>登録名<input name="memberName" autocomplete="username" required placeholder="高座名"></label><label>暗証番号（数字4桁）<input name="pin" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="current-password" required></label><label class="remember-login"><input name="remember" type="checkbox" checked>この端末でログイン状態を記憶する</label><p class="muted">180日間使わなかった場合は再ログインします。共有端末ではチェックを外してください。</p><p role="alert"></p><div class="form-actions"><button class="primary">ログイン</button><button type="button" data-close>閉じる</button></div></form>';document.body.append(dialog);try{dialog.querySelector('[name=memberName]').value=localStorage.getItem('yuitei.login.name')||''}catch{}dialog.querySelector('[data-close]').onclick=()=>{dialog.close();dialog.remove()};dialog.querySelector('form').onsubmit=async e=>{e.preventDefault();const f=e.target,b=f.querySelector('button');b.disabled=true;try{await cloud.login(f.elements.memberName.value.trim(),f.elements.pin.value,f.elements.remember.checked);try{if(f.elements.remember.checked)localStorage.setItem('yuitei.login.name',f.elements.memberName.value.trim());else localStorage.removeItem('yuitei.login.name')}catch{}f.elements.pin.value='';dialog.close();dialog.remove()}catch(error){f.querySelector('[role=alert]').textContent=error.message}finally{b.disabled=false}};dialog.showModal()}

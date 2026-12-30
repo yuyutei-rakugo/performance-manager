@@ -1,4 +1,4 @@
-import {searchRegionalPlaces} from './regional-places.js?v=20261208-final-review';
+import {searchRegionalPlaces} from './regional-places.js?v=20270103-notebook';
 
 const clean=value=>String(value||'').normalize('NFKC').toLowerCase().replace(/\s+/g,'');
 const valid=xy=>Array.isArray(xy)&&xy.length===2&&xy.every(Number.isFinite)&&Math.abs(xy[1])<=90&&Math.abs(xy[0])<=180;

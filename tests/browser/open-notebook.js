@@ -2,7 +2,7 @@
 module.exports=page=>page.addInitScript(()=>{
  document.addEventListener('loaded',event=>{
   if(event.target.id==='opening-quote'){
-   requestAnimationFrame(()=>event.target.querySelector('button:enabled')?.click());
+   requestAnimationFrame(()=>event.target.querySelector(':scope > div > button:enabled')?.click());
   }
  },true);
 });

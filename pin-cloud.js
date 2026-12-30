@@ -68,7 +68,7 @@ export function createPinClient(endpoint,state,emit){
   const request=(async()=>{
    const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),30000);
    try{
-    const response=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action,token,...body,...(requestId?{attendanceOverview:true}:{})}),redirect:'follow',keepalive:action==='usageRecord',signal:controller.signal});
+    const response=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action,token,...body,...(overviewRead?{offlineList:true}:{}),...(requestId?{attendanceOverview:true}:{})}),redirect:'follow',keepalive:action==='usageRecord',signal:controller.signal});
     if(!response.ok)throw Error('共通保存に接続できません。');
     const result=await response.json();
     if(version!==epoch&&action!=='logout')throw Error('ログイン状態が変わりました。');
@@ -77,6 +77,20 @@ export function createPinClient(endpoint,state,emit){
      error.sessionInvalid=action!=='login'&&action!=='usageRecord'&&/会員ログインが必要|ログインの期限/.test(error.message);
      if(version===epoch&&token&&error.sessionInvalid)signOut();
      throw error;
+    }
+    if(schedule&&version===epoch&&state.user&&result.doc?.items){
+     try{
+      const store=viewStorage(),key='yuitei.offline';
+      const old=JSON.parse(store.getItem(key)||'{}');
+      const snapshot=old.token===token&&old.endpoint===endpoint?old:{token,endpoint};
+      const saveList=(name,items)=>{
+       snapshot[name]={time:Date.now(),rows:items.filter(r=>!r.archivedAt).map(r=>
+        [r.date,r.time,r.title||r.otherContent,r.venue].filter(Boolean).join('　')).sort()};
+      };
+      saveList(body.name,result.doc.items);
+      if(result.companion)saveList(body.name==='events'?'rehearsals':'events',result.companion);
+      store.setItem(key,JSON.stringify(snapshot));
+     }catch{}
     }
     if(requestId){
      const overview=result.attendanceOverview;
@@ -95,6 +109,7 @@ export function createPinClient(endpoint,state,emit){
     if(overviewRead&&version===epoch&&requestId>latestOverviewRequest&&previousWrite===completedOverviewWrite)
      publishOverview(undefined,true);
     if(error.name==='AbortError')throw Error('接続に時間がかかっています。接続を確認して再度お試しください。');
+    if(error instanceof TypeError||error instanceof SyntaxError||/^[ -~]+$/.test(error.message))throw Error('電波が弱いようです。接続を確認してください。');
     throw error;
    }finally{clearTimeout(timeout)}
   })();
@@ -119,7 +134,7 @@ export function createPinClient(endpoint,state,emit){
  function clear(){
   state.attendanceOverview=null;state.attendanceOverviewError=false;latestOverviewTime=0;latestOverviewRequest=0;completedOverviewWrite=0;
   for(const store of [localStorage,sessionStorage]){
-   try{for(const key of [identityKey,viewKey])store.removeItem(key)}catch{}
+   try{for(const key of [identityKey,viewKey,'yuitei.offline'])store.removeItem(key)}catch{}
   }
   views.clear();epoch++;rosterRequest=null;for(const entry of streams.values()){stopTimer(entry);entry.closed=true}streams.clear();pending.clear();attendanceWrites.clear()}
  function identity(member){state.connectionIssue=null;state.user=member?{uid:member.id,email:member.name}:null;state.eventTools=member?.eventTools===true;state.stageName=member?.name||null;state.role=member?.role||null;state.owner=!!member?.owner;state.attendanceProxy=member?.attendanceProxy===true;state.attendanceReminderRevision=member?.attendanceReminderRevision;state.mealAttendanceRevision=member?.mealAttendanceRevision;state.mealAttendance=member?.mealAttendance===true&&member.mealAttendanceRevision===2;state.ready=true;state.message=member?'共通保存：'+member.name+'（'+({admin:'管理者',editor:'編集可',viewer:'会員'}[member.role])+'）':'登録名と4桁の暗証番号でログインしてください。';emit()}

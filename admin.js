@@ -1,7 +1,7 @@
-import {escapeHtml as esc,errorMessage} from './ui-text.js?v=20261208-final-review';
-import {previewFlyerMigration} from './flyer-migration.js?v=20261208-final-review';
-import {cloud,startCloud,mountAccount} from './cloud.js?v=20270102-manual';
-import {toRecord,readRecords} from './record-transfer.js?v=20270102-manual';
+import {escapeHtml as esc,errorMessage} from './ui-text.js?v=20270103-notebook';
+import {previewFlyerMigration} from './flyer-migration.js?v=20270103-notebook';
+import {cloud,startCloud,mountAccount} from './cloud.js?v=20270103-notebook';
+import {toRecord,readRecords} from './record-transfer.js?v=20270103-notebook';
 let backupExpected='',backupOwner='',backupBusy=false;
 const $=id=>document.getElementById(id),status=$('admin-status');let docs={},past=[],members=[],accountGeneration=0,archiveBusy=false;
 const today=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Tokyo'}).format(new Date());
@@ -57,7 +57,7 @@ async function refreshMembers(){const generation=accountGeneration;const rows=aw
 let memberDirty=false,memberBusy=false;
 function leaveMember(){
  if(memberBusy){$('member-result').textContent='保存中です。結果が出るまでお待ちください。';return false}
- if(memberDirty&&!confirm('保存されていません。戻りますか'))return false;
+ if(memberDirty&&!confirm('入力した変更を破棄しますか？'))return false;
  return true;
 }
 function openMember(member){
@@ -85,9 +85,9 @@ $('member-form').onsubmit=async e=>{
  }catch(error){if(generation===accountGeneration)$('member-result').textContent='保存できませんでした。'+error.message+' 入力はそのままです。'}
  finally{memberBusy=false;b.disabled=false;for(const child of f.children)child.inert=false}
 };
-$('migrate-local').onclick=async()=>{const b=$('migrate-local');b.disabled=true;try{if(!confirm('この端末の予定・記録・出欠を共通保存へ追加しますか？'))return;const response=await fetch('./history-data.json?v=20261208-final-review');if(!response.ok)throw Error('原記録を読み込めません。');const history=await response.json(),events=JSON.parse(localStorage.getItem('yuitei.events.v1')||'[]'),rehearsals=JSON.parse(localStorage.getItem('yuitei.rehearsals.v1')||'{"items":[],"attendance":{}}');await cloud.importLocal({documents:{events,rehearsals:rehearsals.items,history:[...new Map([...history.records,...readRecords()].map(record=>[record.id,record])).values()]},attendance:rehearsals.attendance});$('migrate-result').textContent='共通保存へ追加しました。別のスマホでも確認してください。';await refreshAfterSave(refresh,$('migrate-result'))}catch(e){$('migrate-result').textContent=errorMessage(e,'取り込めませんでした。')}finally{b.disabled=false}};
+$('migrate-local').onclick=async()=>{const b=$('migrate-local');b.disabled=true;try{if(!confirm('この端末の予定・記録・出欠を共通保存へ追加しますか？'))return;const history=await cloud.seed('history'),events=JSON.parse(localStorage.getItem('yuitei.events.v1')||'[]'),rehearsals=JSON.parse(localStorage.getItem('yuitei.rehearsals.v1')||'{"items":[],"attendance":{}}');await cloud.importLocal({documents:{events,rehearsals:rehearsals.items,history:[...new Map([...history.records,...readRecords()].map(record=>[record.id,record])).values()]},attendance:rehearsals.attendance});$('migrate-result').textContent='共通保存へ追加しました。別のスマホでも確認してください。';await refreshAfterSave(refresh,$('migrate-result'))}catch(e){$('migrate-result').textContent=errorMessage(e,'取り込めませんでした。')}finally{b.disabled=false}};
 $('data-open').onclick=()=>location.assign('./#data');
-cloud.onState(s=>{const flyerPanel=$('flyer-settings');flyerPanel.hidden=!(s.configured&&s.provider==='apps-script'&&cloud.can('admin'));$('flyer-plan').replaceChildren();backupOwner=s.user?.uid||'';backupExpected='';$('backup-panel').open=false;$('migration-panel').open=false;$('backup-panel').hidden=!(s.configured&&s.provider==='apps-script'&&cloud.can('admin'));$('backup-choice').replaceChildren(new Option('一覧を確認してください',''));$('backup-restore').disabled=true;$('backup-status').textContent='';accountGeneration++;memberDirty=false;$('member-form').hidden=true;$('member-feedback').textContent='';docs={};past=[];members=[];$('past-items').replaceChildren();$('member-list').replaceChildren();$('member-form').reset();const ready=s.configured&&s.provider==='apps-script';$('admin-tools').hidden=s.ready===false||!ready||!cloud.can('admin');$('member-tools').hidden=!ready||!cloud.can('admin');if(s.ready===false)return;if(!s.configured){status.textContent='共通保存に接続できないため保存できません。'}else if(!ready)status.textContent='この接続では管理者機能を利用できません。';else if(!s.user)status.textContent='登録名と暗証番号でログインしてください。';else if(!cloud.can('admin'))status.textContent='会員としてログインしています。管理者の操作は利用できません。';else{status.textContent=s.stageName+'：管理者としてログイン中';Promise.all([refresh(),refreshMembers()]).catch(e=>status.textContent=e.message)}});mountAccount();startCloud();
+cloud.onState(s=>{const flyerPanel=$('flyer-settings');flyerPanel.hidden=!(s.configured&&s.provider==='apps-script'&&cloud.can('admin'));$('flyer-plan').replaceChildren();backupOwner=s.user?.uid||'';backupExpected='';$('backup-panel').open=false;$('migration-panel').open=false;$('backup-panel').hidden=!(s.configured&&s.provider==='apps-script'&&cloud.can('admin'));$('backup-choice').replaceChildren(new Option('一覧を確認してください',''));$('backup-restore').disabled=true;$('backup-status').textContent='';$('backup-panel').querySelector('summary').textContent='バックアップ・復元';accountGeneration++;memberDirty=false;$('member-form').hidden=true;$('member-feedback').textContent='';docs={};past=[];members=[];$('past-items').replaceChildren();$('member-list').replaceChildren();$('member-form').reset();const ready=s.configured&&s.provider==='apps-script';$('admin-tools').hidden=s.ready===false||!ready||!cloud.can('admin');$('member-tools').hidden=!ready||!cloud.can('admin');if(s.ready===false)return;if(!s.configured){status.textContent='共通保存に接続できないため保存できません。'}else if(!ready)status.textContent='この接続では管理者機能を利用できません。';else if(!s.user)status.textContent='登録名と暗証番号でログインしてください。';else if(!cloud.can('admin'))status.textContent='会員としてログインしています。管理者の操作は利用できません。';else{status.textContent=s.stageName+'：管理者としてログイン中';backupAction('list');Promise.all([refresh(),refreshMembers()]).catch(e=>status.textContent=e.message)}});mountAccount();startCloud();
 
 function backupAllowed(){return cloud.state.configured&&cloud.state.provider==='apps-script'&&cloud.can('admin')}
 function showBackups(result){
@@ -121,6 +121,8 @@ async function backupAction(action){
    if(result.capacity){
     const {used,limit}=result.capacity;
     const rate=100*used/limit;
+    const latest=result.backups[0];
+    $('backup-panel').querySelector('summary').textContent='バックアップ・復元　使用率 '+rate.toFixed(1)+'％　最終 '+(latest?new Date(latest.createdAt).toLocaleString('ja-JP',{timeZone:'Asia/Tokyo'}):'未作成');
     $('backup-status').textContent+=' データ使用量 '+used.toLocaleString('ja-JP')+'／'+limit.toLocaleString('ja-JP')+'文字（'+rate.toFixed(1)+'％）。';
     if(rate>=80)$('backup-status').textContent+=' 上限に近づいています。バックアップを取り、管理者に確認してください。';
    }
