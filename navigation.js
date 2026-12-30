@@ -10,7 +10,7 @@
    if(d.open&&d.querySelector('.editor-bar'))return;
   }
   if(active&&d?.querySelector('#audience-form')&&changedInputs(d)){
-   if(!confirm('保存されていません。戻りますか'))return;
+   if(!confirm('入力した変更を破棄しますか？'))return;
    d.querySelector('#audience-form').reset();
   }
   active=!active;
@@ -35,7 +35,7 @@
  function bar(dialog){
   const row=document.createElement('nav');
   row.className='return-bar';
-  row.innerHTML='<button type="button" class="secondary" data-return>← 戻る</button><button type="button" hidden data-management-mode>管理者</button><button type="button" class="secondary" aria-label="閉じる" data-dismiss>×</button>';
+  row.innerHTML='<button type="button" class="secondary" data-return>← 戻る</button><button type="button" hidden data-management-mode>管理者</button><button type="button" class="secondary" aria-label="閉じる" data-dismiss>閉じる</button>';
   row.children[1].onclick=toggle;
   const settings=document.createElement('button');
   settings.type='button';settings.className='secondary';settings.textContent='設定';
@@ -67,6 +67,15 @@
   if(dialog?.matches('.settings-dialog,.quote-reader,.discard-dialog,.compact-confirm,.pin-login-dialog,#data-dialog')){
    settings.remove();row.classList.add('compact-bar');
   }
+  if(!dialog&&document.getElementById('opening-quote')){
+   row.firstChild.remove();
+   settings.insertAdjacentHTML('beforebegin','<button type="button" class="secondary quote-link" aria-haspopup="dialog">名言</button>');
+  }
+  if(dialog?.matches('.compact-confirm,.discard-dialog')&&
+     [...dialog.querySelectorAll('button')].some(button=>button.textContent==='閉じる'||button.textContent==='編集を続ける')){
+   row.hidden=true;
+   row.replaceChildren();
+  }
   return row;
  }
  function changedInputs(dialog){
@@ -81,7 +90,7 @@
    return state&&(state.busy||state.proxyBusy||Object.keys(state.draft).length||
     state.proxyDraft?.status||state.proxyDraft?.mealStatus);
   });
-  if((pending||changedInputs(dialog))&&!confirm('保存されていません。戻りますか'))return;
+  if((pending||changedInputs(dialog))&&!confirm('入力した変更を破棄しますか？'))return;
   if(dialog.dispatchEvent(new Event('cancel',{cancelable:true})))dialog.close();
  }
  const root=bar(null);

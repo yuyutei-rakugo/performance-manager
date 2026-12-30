@@ -72,6 +72,7 @@ const {chromium}=require('playwright');
    await page.waitForFunction(()=>[...document.querySelectorAll('.flyer-inline-map .leaflet-tile-container')].some(el=>el.firstElementChild&&el.firstElementChild.style.opacity==='1'));
    await form.locator('[data-located=true]').waitFor({state:'attached'});
    const canvas=form.locator('.flyer-map-canvas');
+   await pin.waitFor({state:'visible'});
    const mapBox=await canvas.boundingBox(),marker=await pin.boundingBox();
    assert(Math.abs(marker.x+22-mapBox.x-mapBox.width/2)<2);
    assert(Math.abs(marker.y+36-mapBox.y-mapBox.height/2)<2);

@@ -5,7 +5,7 @@ assert.equal(base.hostname,'127.0.0.1');
 const endpoint='https://script.google.com/macros/s/quotes/exec';
 const member={id:'demo',name:'小春',role:'admin',mealAttendance:true,mealAttendanceRevision:2};
 const plan={id:'spring',date:'2027-04-16',time:'14:00',gatherTime:'12:00',venue:'市民会館',title:'春の寄席',
- performers:[{stageName:'小春',name:'',piece:'芝浜',minutes:20}],checklist:[{label:'受付',done:false}],memo:'',kind:'定期落語会',
+ performers:[{stageName:'小春',name:'',piece:'芝浜',minutes:20}],checklist:[{label:'受付',done:false,assignees:['小春']}],memo:'',kind:'定期落語会',
  eventAttendance:true,meal:{name:'打ち上げ',state:'planned',details:'終演後、会館前に集合'}};
 (async()=>{
  const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH});
@@ -46,17 +46,20 @@ const plan={id:'spring',date:'2027-04-16',time:'14:00',gatherTime:'12:00',venue:
    return request;
   };
   const shot=name=>page.screenshot({path:'test-artifacts/quotes/'+name+'.png'});
-  const success={doc:{items:[plan],revision:1}};
+  const success={attendanceOverview:{asOf:1,items:[{...plan,type:'event',fields:[{label:'打ち上げ',state:'unanswered'}]}]},doc:{items:[plan],revision:1}};
   const send=await start();
   const first=await opening.locator('blockquote').textContent();
   await shot('loading');
   await send(success);
   await opening.locator('button:enabled').waitFor();
   await shot('ready');
-  await page.clock.runFor(10000);
+  const quote=await opening.locator('blockquote').boundingBox();
+  assert(quote.y<844/3);
+  assert((await button.boundingBox()).y>500);
+  await page.clock.runFor(4999);
   await page.keyboard.press('Escape');
   assert(await opening.isVisible());
-  await button.click();
+  await page.clock.runFor(1);
   assert(!await opening.isVisible());
 
   const next=await start();
@@ -72,12 +75,19 @@ const plan={id:'spring',date:'2027-04-16',time:'14:00',gatherTime:'12:00',venue:
   await page.locator('#next-performance').evaluate(card=>window.scrollTo(0,card.getBoundingClientRect().top+scrollY-64));
   await shot('card');
   await page.setViewportSize({width:390,height:844});
-  await page.locator('#settings-open').click();
-  const opener=page.getByRole('button',{name:'落語家の名言'});
+  await page.evaluate(()=>scrollTo(0,0));
+  await page.locator('#my-tasks button').waitFor();
+  await page.locator('#attendance-overview a').waitFor();
+  await shot('summary');
+  const opener=page.locator('.quote-link');
   assert(await opener.isVisible());
   const box=await opener.boundingBox();
   assert(box.y>=0&&box.y+box.height<=844);
-  await shot('settings');
+  assert.equal(await page.locator('.settings-dialog .quote-link').count(),0);
+  assert.equal(await page.locator('body > .return-bar [data-return]').count(),0);
+  await page.locator('#my-tasks button').click();
+  assert(await page.locator('#next-performance').evaluate(el=>el.getBoundingClientRect().top<200));
+  await page.evaluate(()=>scrollTo(0,0));
   await opener.click();
   const reader=page.locator('.quote-reader');
   const line=reader.locator('blockquote');
@@ -85,32 +95,53 @@ const plan={id:'spring',date:'2027-04-16',time:'14:00',gatherTime:'12:00',venue:
   await shot('reader');
   await reader.getByText('次の名言').click();
   assert.notEqual(await line.textContent(),before);
+  await page.evaluate(()=>Math.random=()=>0.06);
+  await reader.getByText('次の名言').click();
+  assert(await reader.evaluate(d=>d.classList.contains('long-quote')&&d.scrollWidth<=d.clientWidth));
   await reader.getByLabel('閉じる').click();
-  assert(await page.locator('.settings-dialog').isVisible());
+  assert(!await page.locator('.settings-dialog').isVisible());
+  await page.locator('#settings-open').click();
+  await page.locator('[data-large]').check();
+  assert(await page.evaluate(()=>document.documentElement.classList.contains('large-text')));
 
   const slow=await start();
-  await page.clock.runFor(3000);
+  await page.clock.runFor(6000);
   await button.evaluate(b=>b.click());
   assert(await opening.isVisible()&&await button.isDisabled());
   await slow(success);
-  await opening.locator('button:enabled').waitFor();
-  await page.clock.runFor(5000);
-  assert(await opening.isVisible());
-  await button.click();
   await opening.waitFor({state:'hidden'});
+  assert(await page.evaluate(()=>document.documentElement.classList.contains('large-text')));
+  await page.evaluate(()=>localStorage.removeItem('yuitei.large'));
+  const complete=await start();
+  plan.checklist[0].done=true;
+  await complete({doc:success.doc,attendanceOverview:{asOf:2,items:[]}});
+  await button.click();
+  assert(!await page.locator('#my-tasks').isVisible());
+  await page.locator('[data-current=status]').first().waitFor({state:'attached'});
+  await shot('home');
+  plan.date='2027-04-04';
+  const today=await start();
+  await today(success);
+  await button.click();
+  await page.locator('#next-performance [data-event]').click();
+  await page.locator('[data-plus]').click();
+  assert.equal(await page.locator('#audience-form [name=count]').inputValue(),'1');
+  await shot('today');
   const failure=await start();
   await failure({ok:false,error:'公演予定の取得失敗'});
   await opening.waitFor({state:'hidden'});
   assert.match(await page.locator('#schedule').textContent(),/公演予定の取得失敗/);
-  // Mount settings after DOMContentLoaded, when the previous one-time lookup missed it.
-  await page.route('**/late-settings',route=>route.fulfill({contentType:'text/html',
-   body:'<meta charset="utf-8"><div class="header-actions"></div><script defer src="quotes.js"></script>'}));
-  await page.goto(new URL('late-settings',base).href);
-  await page.evaluate(async()=>{const {mountAccount}=await import('./cloud.js');mountAccount()});
-  await page.locator('#settings-open').click();
-  assert(await opener.isVisible());
-  await opener.click();
-  assert(await line.textContent());
-  console.log('PASS opening quotes, manual open, slow and failed loads, settings');
+  const offlineError=await start();
+  await offlineError({ok:false,error:'Failed to fetch'});
+  await opening.waitFor({state:'hidden'});
+  assert.match(await page.locator('#schedule').textContent(),/電波が弱いようです/);
+  await page.addInitScript(()=>localStorage.removeItem('yuitei.session'));
+  await page.unroute(endpoint);
+  await page.route(endpoint,r=>r.fulfill({headers:{'access-control-allow-origin':'*'},json:{ok:false,error:'会員ログインが必要です。'}}));
+  await page.goto(base.href);
+  await page.locator('#cloud-login').waitFor();
+  assert.equal(await page.locator('.tabs:visible,.workspace:visible,[data-refresh]:visible').count(),0);
+  await shot('login');
+  console.log('PASS opening, timeout, home, reader, summary, text size, day, login');
  }finally{await browser.close()}
 })().catch(error=>{console.error(error);process.exitCode=1});

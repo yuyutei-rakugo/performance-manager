@@ -28,7 +28,7 @@ async function run(browser,[width,height,zoom]){
  try{
   const page=await context.newPage();
   await require('./open-notebook.js')(page);
-  const cancelLabel=width<=650||height<=480?'取消':'キャンセル';
+  const cancelLabel='閉じる';
   page.setDefaultTimeout(6500);
   await page.addInitScript(()=>localStorage.setItem('yuitei.session','fixture'));
   await page.route('**/*',r=>r.request().url().startsWith(root.href)||r.request().url()===endpoint?r.fallback():r.abort());
@@ -142,7 +142,7 @@ async function run(browser,[width,height,zoom]){
    await cancel.click();
    await page.getByRole('button',{name:'編集を続ける'}).click();
    assert.equal(await form.locator('[name=venue]').inputValue(),'破棄する変更');
-   await detail.getByRole('button',{name:'閉じる',exact:true}).click();
+   await detail.locator('[data-dismiss]').click();
    await page.getByRole('button',{name:'変更を破棄する'}).click();
    assert.equal(writes,width===320&&height===345&&zoom===200?2:1);
   }

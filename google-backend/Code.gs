@@ -36,6 +36,18 @@ function doPost(event){
  case 'flyerMigrationPreview':case 'flyerMigrationApply':data=flyerMigration_(db,req);break;
  case 'flyerRestore':data=flyerRequest_(db,req);break;
  case 'flyerHide':case 'flyerRecord':case 'flyerRead':case 'flyerSave':case 'flyerRefuse':case 'flyerCarry':case 'flyerImport':data=flyerRequest_(db,req);break;
+ case 'seedHistory':case 'seedSchedule':{
+  const key=req.action==='seedHistory'?'HISTORY_FILE_ID':'SCHEDULE_FILE_ID';
+  const id=PropertiesService.getScriptProperties().getProperty(key);
+  if(!id)throw Error('原本ファイルが未設定です。');
+  const file=UrlFetchApp.fetch('https://www.googleapis.com/drive/v3/files/'+encodeURIComponent(id)+'?alt=media',
+   {headers:{Authorization:'Bearer '+ScriptApp.getOAuthToken()},muteHttpExceptions:true});
+  if(file.getResponseCode()!==200)throw Error('原本を読み込めません。');
+  const seed=JSON.parse(file.getContentText('UTF-8'));
+  if(key==='HISTORY_FILE_ID'?!Array.isArray(seed.records):!Array.isArray(seed.events)||!Array.isArray(seed.rehearsals))
+   throw Error('原本の形式を確認してください。');
+  data={seed};break;
+ }
  case 'roster':data={members:db.members.filter(m=>m.active).map(m=>({name:m.name}))};break;
  case 'archivePast':{
   data=archivePast_(db,req,member);
@@ -85,7 +97,16 @@ function doPost(event){
   break;
  }
  case 'session':if(req.remember===true){const props=PropertiesService.getScriptProperties(),key='SESSION_'+digest_(req.token),session=JSON.parse(props.getProperty(key));session.expires=Date.now()+180*24*60*60*1000;props.setProperty(key,JSON.stringify(session))}data={member:publicMember_(member)};break;
- case 'read':checkCollection_(req.name);data={doc:attendanceSharedDoc_(db.shared[req.name],req.name,member,db)};break;
+ case 'read':{
+  checkCollection_(req.name);
+  data={doc:attendanceSharedDoc_(db.shared[req.name],req.name,member,db)};
+  if(req.offlineList&&['events','rehearsals'].includes(req.name)){
+   const other=req.name==='events'?'rehearsals':'events';
+   const doc=attendanceSharedDoc_(db.shared[other],other,member,db);
+   data.companion=(doc?.items||[]).filter(row=>!row.archivedAt).map(({date,time,title,venue,otherContent})=>({date,time,title,venue,otherContent}));
+  }
+  break;
+ }
  case 'save':checkCollection_(req.name);validCollection_(req.name,req.items);if(!Array.isArray(req.items)||req.items.length>500)throw Error('データの形式を確認してください。');const current=db.shared[req.name];
  // Detect a stale list before counting another editor's changes as a bulk edit.
  if(req.name==='events'&&(current?current.revision:0)!==req.revision)throw Error('ほかの端末で更新されています。再読み込みしてください。');
@@ -563,6 +584,8 @@ function flyerRequest_(db,req){
  const view=()=>{
  const blocked=flyerBlocked_(flyers);
  return {
+  previousPostedKeys:(flyers.events[sources.slice().sort((a,b)=>scheduleKey(b).localeCompare(scheduleKey(a)))[0]?.id]||[])
+   .filter(row=>row.status==='掲示済み').flatMap(flyerKeys_),
   hiddenKeys:rows.filter(row=>row.hidden).flatMap(flyerKeys_),
   rows:(upcoming?rows.filter(row=>!row.facilityId||!flyerKeys_(row).some(key=>blocked.has(key))):rows).filter(row=>!row.hidden),
   refused:flyers.refused,

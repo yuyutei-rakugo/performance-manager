@@ -1,5 +1,5 @@
-import {escapeHtml} from './ui-text.js?v=20261208-final-review';
-import {cloud} from './cloud.js?v=20270102-manual';
+import {escapeHtml} from './ui-text.js?v=20270103-notebook';
+import {cloud} from './cloud.js?v=20270103-notebook';
 
 const captions={date:'利用日',venue:'施設名',room:'部屋',start:'予約開始',end:'予約終了',issued:'発行日'};
 const request=(action,data={})=>cloud.reservation(action,data);
@@ -64,7 +64,7 @@ export function openReservationDocuments(){
  }
  function close(){
   if(busy)return;
-  if(!photo&&!draft.childElementCount||confirm('保存されていません。戻りますか'))dialog.close();
+  if(!photo&&!draft.childElementCount||confirm('入力した変更を破棄しますか？'))dialog.close();
  }
  q('[data-close]').onclick=close;
  dialog.addEventListener('cancel',event=>{event.preventDefault();close()});
@@ -83,7 +83,7 @@ export function openReservationDocuments(){
    }catch(error){status.textContent='保存できませんでした。'+error.message+' 入力を残しました。もう一度お試しください。'}
    finally{setBusy(false);submit.disabled=false}
   };
-  form.querySelector('[data-cancel]').onclick=()=>{if(!busy&&confirm('保存されていません。戻りますか')){photo='';draft.replaceChildren();setBusy(false)}};
+  form.querySelector('[data-cancel]').onclick=()=>{if(!busy&&confirm('入力した変更を破棄しますか？')){photo='';draft.replaceChildren();setBusy(false)}};
  }
  file.onchange=async()=>{
   const selected=file.files[0];file.value='';
@@ -93,7 +93,7 @@ export function openReservationDocuments(){
    const prepared=await preparePhoto(selected);
    if(!dialog.open)return;
    photo=prepared.photo;
-   draft.innerHTML=`<form><p>${escapeHtml(prepared.message)}</p><details><summary>読み取り内容を開く</summary><div class="fields">${inputs(prepared.fields)}</div></details><div class="form-actions"><button type="submit" class="primary">写真を保存する</button><button type="button" data-cancel>キャンセル</button></div><p role="status" data-status></p></form>`;
+   draft.innerHTML=`<form><p>${escapeHtml(prepared.message)}</p><details><summary>読み取り内容を開く</summary><div class="fields">${inputs(prepared.fields)}</div></details><div class="form-actions"><button type="submit" class="primary">写真を保存する</button><button type="button" data-cancel>閉じる</button></div><p role="status" data-status></p></form>`;
    bind(draft.querySelector('form'),'reservationAdd',form=>({photo,fields:Object.fromEntries(form)}),'写真を保存しました。');
    message.textContent='';
   }catch(error){message.textContent='写真を読み込めませんでした。'+error.message+' 写真を選び直してください。'}
@@ -119,7 +119,7 @@ export function openReservationDocuments(){
    catch(error){message.textContent='保存できませんでした。'+error.message}
    finally{setBusy(false)}
   }else{
-   draft.innerHTML=`<form><h3>書類を確認する</h3><div class="fields">${inputs(row.fields)}</div><label>ひも付け先<select name="link" required><option value="">予定を選択</option></select></label><details><summary>準備・片付けを含めた必要時間</summary><div class="fields"><label>必要な開始<input name="neededStart" type="time" value="${escapeHtml(row.needed?.start)}"></label><label>必要な終了<input name="neededEnd" type="time" value="${escapeHtml(row.needed?.end)}"></label></div></details><label>確認理由<textarea name="reason" required maxlength="600" rows="3"></textarea></label><div class="form-actions"><button type="submit" class="primary">確認済みにする</button><button type="button" data-cancel>キャンセル</button></div><p data-status role="status"></p></form>`;
+   draft.innerHTML=`<form><h3>書類を確認する</h3><div class="fields">${inputs(row.fields)}</div><label>ひも付け先<select name="link" required><option value="">予定を選択</option></select></label><details><summary>準備・片付けを含めた必要時間</summary><div class="fields"><label>必要な開始<input name="neededStart" type="time" value="${escapeHtml(row.needed?.start)}"></label><label>必要な終了<input name="neededEnd" type="time" value="${escapeHtml(row.needed?.end)}"></label></div></details><label>確認理由<textarea name="reason" required maxlength="600" rows="3"></textarea></label><div class="form-actions"><button type="submit" class="primary">確認済みにする</button><button type="button" data-cancel>閉じる</button></div><p data-status role="status"></p></form>`;
    const select=draft.querySelector('select');
    for(const schedule of data.schedules){
     const option=new Option(schedule.date+' '+schedule.title+' ／ '+schedule.venue,JSON.stringify({type:schedule.type,id:schedule.id}));

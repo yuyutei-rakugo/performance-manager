@@ -239,7 +239,7 @@ async function main(){
    {...today,id:'other',time:'20:00',title:'その他稽古',otherContent:'交流会'}
   ]};
   const card=p.locator('.member-home');
-  await p.getByRole('button',{name:'キャンセル',exact:true}).click();
+  await p.locator('#cancel-practices').click();
   await p.getByRole('button',{name:'変更を破棄する'}).click();
   await p.clock.setFixedTime(new Date('2026-11-20T14:59:00Z'));
   await p.reload();

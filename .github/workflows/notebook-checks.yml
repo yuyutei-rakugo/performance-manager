@@ -43,6 +43,8 @@ jobs:
           node tests/browser/names-cache.cjs
           node tests/browser/layout.cjs
           node tests/browser/quotes.cjs
+          node tests/browser/offline.cjs
+          node tests/browser/flyer-stage2.cjs
           node tests/browser/attendance-overview.cjs
           node tests/browser/attendance-quality.cjs
           node tests/browser/attendance-reminder-admin.cjs
