@@ -929,7 +929,8 @@ body>.return-bar button:is(#settings-open,[data-open-settings],[data-refresh],[d
 
 .opening-performer{
  position:absolute;right:0;bottom:7px;transform:translateX(50%);
- width:clamp(54px,8dvh,72px);height:auto;max-width:none
+ width:clamp(54px,8dvh,72px);height:auto;aspect-ratio:1;max-width:none;
+ object-fit:contain;object-position:center bottom;background:transparent
 }
 #opening-quote.long-quote .opening-performer{width:clamp(46px,6dvh,60px)}
 @media(max-height:649px){

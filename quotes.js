@@ -77,7 +77,7 @@
   image.className='opening-performer';
   image.alt='';
   image.onerror=()=>image.remove();
-  image.src='./'+file;
+  image.src='./'+file+'?v=20270110-transparent';
   return {image,remember(){try{localStorage.setItem(key,file)}catch{}}};
  }
  const opening=document.getElementById('opening-quote');

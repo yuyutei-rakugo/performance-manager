@@ -66,17 +66,33 @@ const plan={id:'spring',date:'2027-04-16',time:'14:00',gatherTime:'12:00',venue:
   const picture=await performer.getAttribute('src');
   assert(await performer.evaluate(async img=>{await img.decode();return img.naturalWidth>0}));
   const originals=['rakugo_02.png', 'rakugo_03.png', 'rakugo_05.png', 'rakugo_18.png', 'stamp1.png', 'stamp2.png', 'stamp3.png'];
-  assert(originals.includes(picture.slice(2)));
-  await page.evaluate(files=>Promise.all(files.map(file=>{
-   const img=new Image();img.src=file;return img.decode();
-  })),originals);
+  const url=new URL(picture,base);
+  assert(originals.includes(url.pathname.split('/').pop()));
+  assert(url.searchParams.get('v'));
   const track=await opening.locator('.opening-track').boundingBox();
-  for(const time of [0,4999,2500]){
-   await progress.evaluate((el,ms)=>{const animation=el.getAnimations()[0];animation.pause();animation.currentTime=ms},time);
-   const actor=await performer.boundingBox();
-   assert(actor.width>=48&&actor.y+actor.height<=track.y);
-   assert(Math.abs(actor.x+actor.width/2-(track.x+track.width*time/5000))<1);
+  const caption=await opening.locator('figcaption').boundingBox();
+  for(const file of originals){
+   const transparent=await performer.evaluate(async (img,src)=>{
+    img.src=src;
+    await img.decode();
+    const canvas=document.createElement('canvas');
+    canvas.width=img.naturalWidth;
+    canvas.height=img.naturalHeight;
+    const ctx=canvas.getContext('2d');
+    ctx.drawImage(img,0,0);
+    return ctx.getImageData(0,0,1,1).data[3]===0&&getComputedStyle(img).objectFit==='contain';
+   },file+url.search);
+   assert(transparent,file);
+   for(const time of [0,4999,2500]){
+    await progress.evaluate((el,ms)=>{const animation=el.getAnimations()[0];animation.pause();animation.currentTime=ms},time);
+    const actor=await performer.boundingBox();
+    assert(actor.width>=48&&actor.y+actor.height<=track.y);
+    assert(actor.x>=0&&actor.x+actor.width<=390&&actor.y>=caption.y+caption.height);
+    assert(Math.abs(actor.x+actor.width/2-(track.x+track.width*time/5000))<1);
+   }
+   await shot(file.slice(0,-4));
   }
+  await performer.evaluate(async (img,src)=>{img.src=src;await img.decode()},picture);
   const ratio=await progress.evaluate(el=>el.offsetWidth/el.parentElement.offsetWidth);
   assert(Math.abs(ratio-.5)<.01);
   await shot('ready');
