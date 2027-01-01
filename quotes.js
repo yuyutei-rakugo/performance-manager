@@ -77,7 +77,7 @@
   image.className='opening-performer';
   image.alt='';
   image.onerror=()=>image.remove();
-  image.src='./'+file+'?v=20270111-spacing';
+  image.src='./'+file+'?v=20270112-padding';
   return {image,remember(){try{localStorage.setItem(key,file)}catch{}}};
  }
  const opening=document.getElementById('opening-quote');
