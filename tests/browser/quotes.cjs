@@ -80,7 +80,12 @@ const plan={id:'spring',date:'2027-04-16',time:'14:00',gatherTime:'12:00',venue:
     canvas.height=img.naturalHeight;
     const ctx=canvas.getContext('2d');
     ctx.drawImage(img,0,0);
-    return ctx.getImageData(0,0,1,1).data[3]===0&&getComputedStyle(img).objectFit==='scale-down';
+    if(src.startsWith('stamp')){
+     const top=ctx.getImageData(0,0,canvas.width,20).data;
+     for(let i=3;i<top.length;i+=4)if(top[i]!==0)return false;
+    }
+    const corners=[0,canvas.width-1].every(x=>[0,canvas.height-1].every(y=>ctx.getImageData(x,y,1,1).data[3]===0));
+    return corners&&getComputedStyle(img).objectFit==='scale-down';
    },file+url.search);
    assert(transparent,file);
    for(const time of [0,4999,2500]){
