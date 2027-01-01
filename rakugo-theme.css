@@ -916,7 +916,9 @@ body>.return-bar button:is(#settings-open,[data-open-settings],[data-refresh],[d
 }
 
 /* 名言と開始ボタンの間の余白を使い、読み込み完了時にレイアウトを動かさない */
-.opening-gauge{position:relative;height:0;pointer-events:none}
+#opening-quote{--opening-offset:24px}
+#opening-quote > div > button,.opening-gauge{position:relative;top:var(--opening-offset)}
+.opening-gauge{height:0;pointer-events:none;overflow:visible}
 .opening-track{
  position:absolute;bottom:12px;left:12%;right:12%;height:4px;
  background:#e6dac6;border-radius:4px
@@ -927,16 +929,18 @@ body>.return-bar button:is(#settings-open,[data-open-settings],[data-refresh],[d
 }
 @keyframes opening-elapsed{from{width:0}to{width:100%}}
 
+/* 絵の上に余白を取り、原寸を超えず縦横比を保つ。 */
 .opening-performer{
  position:absolute;right:0;bottom:7px;transform:translateX(50%);
- width:clamp(54px,8dvh,72px);height:auto;aspect-ratio:1;max-width:none;
- object-fit:contain;object-position:center bottom;background:transparent
+ width:54px;height:72px;padding-top:16px;box-sizing:border-box;max-width:none;
+ object-fit:scale-down;object-position:center bottom;background:transparent
 }
-#opening-quote.long-quote .opening-performer{width:clamp(46px,6dvh,60px)}
+.opening-performer[src*="stamp"],#opening-quote.long-quote .opening-performer{width:48px}
 @media(max-height:649px){
+ #opening-quote{--opening-offset:16px}
  #opening-quote > div{position:relative}
- #opening-quote .opening-gauge{position:absolute;top:calc(100% + 76px);width:100%}
- #opening-quote .opening-performer{width:48px}
+ #opening-quote .opening-gauge{position:absolute;top:calc(100% + 76px + var(--opening-offset));width:100%}
+ #opening-quote .opening-performer{width:44px;height:60px}
 }
 body .event-card .event-actions:has([data-card-flyers]){
  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch

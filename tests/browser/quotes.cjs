@@ -80,13 +80,17 @@ const plan={id:'spring',date:'2027-04-16',time:'14:00',gatherTime:'12:00',venue:
     canvas.height=img.naturalHeight;
     const ctx=canvas.getContext('2d');
     ctx.drawImage(img,0,0);
-    return ctx.getImageData(0,0,1,1).data[3]===0&&getComputedStyle(img).objectFit==='contain';
+    return ctx.getImageData(0,0,1,1).data[3]===0&&getComputedStyle(img).objectFit==='scale-down';
    },file+url.search);
    assert(transparent,file);
    for(const time of [0,4999,2500]){
     await progress.evaluate((el,ms)=>{const animation=el.getAnimations()[0];animation.pause();animation.currentTime=ms},time);
     const actor=await performer.boundingBox();
-    assert(actor.width>=48&&actor.y+actor.height<=track.y);
+    assert(actor.width>=48&&actor.width<=54&&actor.y+actor.height<=track.y);
+    assert(await performer.evaluate(img=>{
+     const padding=parseFloat(getComputedStyle(img).paddingTop);
+     return padding>=12&&img.clientWidth<=img.naturalWidth&&img.clientHeight-padding<=img.naturalHeight;
+    }));
     assert(actor.x>=0&&actor.x+actor.width<=390&&actor.y>=caption.y+caption.height);
     assert(Math.abs(actor.x+actor.width/2-(track.x+track.width*time/5000))<1);
    }
@@ -98,6 +102,7 @@ const plan={id:'spring',date:'2027-04-16',time:'14:00',gatherTime:'12:00',venue:
   await shot('ready');
   const quote=await opening.locator('blockquote').boundingBox();
   assert(quote.y<844/3);
+  assert.equal(await button.evaluate(el=>getComputedStyle(el).top),'24px');
   assert((await button.boundingBox()).y>500);
   await page.clock.runFor(4999);
   await page.keyboard.press('Escape');
