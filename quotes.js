@@ -66,6 +66,20 @@
   try{localStorage.setItem(key,line)}catch{}
  }
  const figure='<figure class="rakugo-quote" aria-live="polite"><blockquote></blockquote><figcaption></figcaption></figure>';
+ const performers=['rakugo_02.png', 'rakugo_03.png', 'rakugo_05.png', 'rakugo_18.png', 'stamp1.png', 'stamp2.png', 'stamp3.png'];
+ function openingPerformer(){
+  const key='yuitei.lastOpeningPicture';
+  let previous;
+  try{previous=localStorage.getItem(key)}catch{}
+  const choices=performers.filter(file=>file!==previous);
+  const file=choices[Math.floor(Math.random()*choices.length)];
+  const image=new Image();
+  image.className='opening-performer';
+  image.alt='';
+  image.onerror=()=>image.remove();
+  image.src='./'+file;
+  return {image,remember(){try{localStorage.setItem(key,file)}catch{}}};
+ }
  const opening=document.getElementById('opening-quote');
  opening?.addEventListener('start',()=>{
   opening.querySelector(':scope > div > button').insertAdjacentHTML('beforebegin',figure);
@@ -79,9 +93,12 @@
   gauge.setAttribute('aria-hidden','true');
   gauge.style.setProperty('--duration',duration+'ms');
   gauge.innerHTML='<div class="opening-track"><div class="opening-progress"></div></div>';
+  const performer=openingPerformer();
+  gauge.querySelector('.opening-progress').append(performer.image);
   let timer;
   button.onclick=()=>{clearTimeout(timer);opening.remove()};
   opening.addEventListener('loaded',()=>{
+   performer.remember();
    button.before(gauge);
    timer=setTimeout(()=>opening.remove(),duration);
    button.disabled=false;

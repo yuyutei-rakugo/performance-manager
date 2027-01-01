@@ -843,7 +843,6 @@ notebook-attendance .attendance-totals span:first-child{font-weight:700;color:#1
 #next-performance .next-event-heading{display:flex;align-items:center;gap:.75rem;flex-wrap:wrap;margin-bottom:.5rem}
 #next-performance .next-event-heading .next-event-label,
 #next-performance .next-event-heading .performance-countdown{margin:0;font-size:1.2rem;white-space:nowrap}
-.event-card .event-actions button[data-event]{width:100%;min-height:52px;font-size:1.2rem;font-weight:700;background:#a23830;color:white;border-color:#a23830}
 .event-card>.progress{grid-column:1/-1}
 
 /* 落語家の名言 */
@@ -928,9 +927,25 @@ body>.return-bar button:is(#settings-open,[data-open-settings],[data-refresh],[d
 }
 @keyframes opening-elapsed{from{width:0}to{width:100%}}
 
-.event-card .event-actions button[data-card-flyers]{
- width:100%;min-height:48px;font-size:1.1rem;font-weight:700
+.opening-performer{
+ position:absolute;right:0;bottom:7px;transform:translateX(50%);
+ width:clamp(54px,8dvh,72px);height:auto;max-width:none
 }
-.event-card .event-actions button:is([data-event],[data-card-flyers]){
+#opening-quote.long-quote .opening-performer{width:clamp(46px,6dvh,60px)}
+@media(max-height:649px){
+ #opening-quote > div{position:relative}
+ #opening-quote .opening-gauge{position:absolute;top:calc(100% + 76px);width:100%}
+ #opening-quote .opening-performer{width:48px}
+}
+body .event-card .event-actions:has([data-card-flyers]){
+ display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch
+}
+.event-card .event-actions [data-card-edit]{grid-column:1/-1;grid-row:auto}
+body .event-card .event-actions button:is([data-event],[data-card-flyers]){
+ grid-area:auto;width:100%;min-width:0;min-height:50px;padding:9px 5px;font-size:1rem;font-weight:700;line-height:1.4;
+ background:#e7eff6;color:#173d5b;border:1px solid #91acc1;
  white-space:normal;overflow-wrap:anywhere;text-wrap:balance
+}
+body .event-card .event-actions button:is([data-event],[data-card-flyers]):active{
+ background:#cbddea
 }
