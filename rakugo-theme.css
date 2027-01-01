@@ -915,3 +915,15 @@ body :is([data-detail],[data-open-rehearsal]) small{font-size:.875rem}
 body>.return-bar button:is(#settings-open,[data-open-settings],[data-refresh],[data-management-mode][aria-pressed=false]){
  background:transparent;border-color:transparent;box-shadow:none;color:#dbe8f3
 }
+
+/* 名言と開始ボタンの間の余白を使い、読み込み完了時にレイアウトを動かさない */
+.opening-gauge{position:relative;height:0;pointer-events:none}
+.opening-track{
+ position:absolute;bottom:12px;left:12%;right:12%;height:4px;
+ background:#e6dac6;border-radius:4px
+}
+.opening-progress{
+ position:relative;height:100%;border-radius:inherit;background:#aa3727;
+ animation:opening-elapsed var(--duration) linear both
+}
+@keyframes opening-elapsed{from{width:0}to{width:100%}}

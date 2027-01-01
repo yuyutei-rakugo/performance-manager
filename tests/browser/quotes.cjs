@@ -45,6 +45,7 @@ const plan={id:'spring',date:'2027-04-16',time:'14:00',gatherTime:'12:00',venue:
    await page.goto(base.href);
    await opening.waitFor();
    assert(await button.isDisabled());
+   assert.equal(await opening.locator('.opening-gauge').count(),0);
    assert.match(await button.textContent(),/読み込み中/);
    return request;
   };
@@ -53,8 +54,17 @@ const plan={id:'spring',date:'2027-04-16',time:'14:00',gatherTime:'12:00',venue:
   const send=await start();
   const first=await opening.locator('blockquote').textContent();
   await shot('loading');
+  const positions=()=>opening.locator('blockquote,figcaption,button').evaluateAll(nodes=>nodes.map(el=>el.getBoundingClientRect().y));
+  const loadingPositions=await positions();
   await send(success);
   await opening.locator('button:enabled').waitFor();
+  assert.deepEqual(await positions(),loadingPositions);
+  const progress=opening.locator('.opening-progress');
+  await progress.waitFor({state:'attached'});
+  assert.equal(await progress.evaluate(el=>el.getAnimations()[0].effect.getTiming().duration),5000);
+  await progress.evaluate(el=>{const animation=el.getAnimations()[0];animation.pause();animation.currentTime=2500});
+  const ratio=await progress.evaluate(el=>el.offsetWidth/el.parentElement.offsetWidth);
+  assert(Math.abs(ratio-.5)<.01);
   await shot('ready');
   const quote=await opening.locator('blockquote').boundingBox();
   assert(quote.y<844/3);
@@ -113,6 +123,10 @@ const plan={id:'spring',date:'2027-04-16',time:'14:00',gatherTime:'12:00',venue:
   await button.evaluate(b=>b.click());
   assert(await opening.isVisible()&&await button.isDisabled());
   await slow(success);
+  await opening.locator('button:enabled').waitFor();
+  await page.clock.runFor(4999);
+  assert(await opening.isVisible());
+  await page.clock.runFor(1);
   await opening.waitFor({state:'hidden'});
   assert(await page.evaluate(()=>document.documentElement.classList.contains('large-text')));
   await page.evaluate(()=>localStorage.removeItem('yuitei.large'));

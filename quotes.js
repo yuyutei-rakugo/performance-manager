@@ -73,12 +73,17 @@
   opening.oncancel=e=>e.preventDefault();
   opening.showModal();
   const button=opening.querySelector(':scope > div > button');
-  const started=Date.now();
+  const duration=5000;
+  const gauge=document.createElement('div');
+  gauge.className='opening-gauge';
+  gauge.setAttribute('aria-hidden','true');
+  gauge.style.setProperty('--duration',duration+'ms');
+  gauge.innerHTML='<div class="opening-track"><div class="opening-progress"></div></div>';
   let timer;
   button.onclick=()=>{clearTimeout(timer);opening.remove()};
   opening.addEventListener('loaded',()=>{
-   if(Date.now()-started>=5000){opening.remove();return}
-   timer=setTimeout(()=>opening.remove(),5000);
+   button.before(gauge);
+   timer=setTimeout(()=>opening.remove(),duration);
    button.disabled=false;
    button.textContent='帳面を開く';
   },{once:true});
