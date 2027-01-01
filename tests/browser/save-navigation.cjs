@@ -386,7 +386,7 @@ async function main(){
     const viewer=await session('viewer');
     await viewer.goto(base.href);
     await viewer.locator('main .event-card').getByText('翌日の公演').waitFor();
-    await viewer.getByRole('button',{name:'番組表を見る',exact:true}).waitFor();
+    await viewer.getByRole('button',{name:'番組表・準備を見る',exact:true}).waitFor();
     assert(!await viewer.locator('[data-card-edit]').isVisible());
     await viewer.goto(new URL('?detail='+docs.events.items[0].id,base).href);
     await viewer.locator('.program-table').getByText('翌日 00:07').waitFor();
@@ -592,7 +592,7 @@ async function main(){
 
     const checklistViewer=await session('viewer');
     await checklistViewer.goto(base.href);
-    await checklistViewer.getByRole('button',{name:'番組表を見る',exact:true}).waitFor();
+    await checklistViewer.getByRole('button',{name:'番組表・準備を見る',exact:true}).waitFor();
     assert(!await checklistViewer.locator('[data-card-edit]').isVisible());
     await checklistViewer.goto(new URL('?detail='+docs.events.items[0].id,base).href);
     await checklistViewer.locator('#event-dialog .task-summary.is-excluded').getByText('対象外',{exact:true}).waitFor();

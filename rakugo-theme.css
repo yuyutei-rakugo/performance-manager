@@ -927,3 +927,10 @@ body>.return-bar button:is(#settings-open,[data-open-settings],[data-refresh],[d
  animation:opening-elapsed var(--duration) linear both
 }
 @keyframes opening-elapsed{from{width:0}to{width:100%}}
+
+.event-card .event-actions button[data-card-flyers]{
+ width:100%;min-height:48px;font-size:1.1rem;font-weight:700
+}
+.event-card .event-actions button:is([data-event],[data-card-flyers]){
+ white-space:normal;overflow-wrap:anywhere;text-wrap:balance
+}

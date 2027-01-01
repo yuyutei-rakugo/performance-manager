@@ -15,6 +15,7 @@ const endpoint='https://script.google.com/macros/s/attendance-fixture/exec';
    if(event)await page.clock.setFixedTime(new Date('2027-04-04T10:00:00+09:00'));
    const item={id:'demo-plan',date:event?'2027-04-16':'2099-04-15',time:'14:00',gatherTime:event?'':'12:00',venue:'市民会館',title:event?'春の寄席':'通常稽古',
     performers:[],checklist:[{label:'受付',done:false}],practices:[],notes:'',memo:'',...(event?{kind:'定期落語会',eventAttendance:false,meal:{name:'打ち上げ',state:'planned',details:''}}:{})};
+   let flyerEvent;
    let legacy=false,role='admin',revision=1;
    const own={comment:'',mealStatus:'未回答'};
    let helpers={count:0,note:'',revision:0};
@@ -24,6 +25,11 @@ const endpoint='https://script.google.com/macros/s/attendance-fixture/exec';
     const req=route.request().postDataJSON();
     const send=data=>route.fulfill({headers:{'access-control-allow-origin':'*'},json:{ok:true,...data}});
     const member={id:'demo',name:'小春',role,mealAttendance:true,mealAttendanceRevision:2};
+    if(req.action==='flyerRead'){
+     flyerEvent=req.eventId;
+     const rows=[{id:'hall',revision:1,name:'市民会館',region:'神栖市',category:'公共施設',status:'未依頼',memo:''}];
+     return send({rows,refused:[],categories:['公共施設'],sources:[],archived:false});
+    }
     if(req.action==='session')return send({member});
     if(req.action==='roster')return send({members:[member]});
     if(req.action==='read'&&event&&req.name==='events'&&revision>2)
@@ -97,10 +103,10 @@ const endpoint='https://script.google.com/macros/s/attendance-fixture/exec';
    }
    const mode=page.locator('body > nav [data-management-mode]');
    const actions=plan.locator('[data-party],[data-card-party],[data-manage] > summary,.event-actions > *');
-   assert.equal(await actions.count(),event?6:4);
+   assert.equal(await actions.count(),event?7:4);
    for(const managing of [false,true]){
     if(managing)await mode.click();
-    assert.deepEqual(await actions.evaluateAll(nodes=>nodes.filter(el=>el.checkVisibility()).map(el=>el.textContent)),managing?await actions.allTextContents():[event?'番組表を見る':'稽古ネタ・メモ （なし）']);
+    assert.deepEqual(await actions.evaluateAll(nodes=>nodes.filter(el=>el.checkVisibility()).map(el=>el.textContent)),managing?await actions.allTextContents():event?['番組表・準備を見る','チラシ配布・掲示']:['稽古ネタ・メモ （なし）']);
     assert.equal(await mode.getAttribute('aria-pressed'),String(managing));
     assert.equal(await plan.locator('[data-field]:visible').count(),event?6:3);
     await page.setViewportSize({width:390,height:Math.ceil((await plan.boundingBox()).height)+100});
@@ -108,13 +114,28 @@ const endpoint='https://script.google.com/macros/s/attendance-fixture/exec';
     await page.screenshot({path:'test-artifacts/cards/'+type+(managing?'-management':'')+'.png'});
    }
    await mode.click();
-   assert.equal(await actions.filter({visible:true}).count(),1);
+   assert.equal(await actions.filter({visible:true}).count(),event?2:1);
    for(const card of event?[plan,page.locator('#schedule .event-card')]:[plan]){
     const open=card.locator(event?'[data-event]':'[data-open-rehearsal]');
     await open.waitFor();
     assert.equal(await card.locator(event?'[data-card-edit]':'[data-card-practice]').isVisible(),false);
     if(event){
-     assert.equal(await open.innerText(),'番組表を見る');
+     assert.equal(await open.innerText(),'番組表・準備を見る');
+     const flyers=card.getByRole('button',{name:'チラシ配布・掲示',exact:true});
+     if(card!==plan){
+      await card.evaluate(el=>scrollBy(0,el.getBoundingClientRect().top-72));
+      await page.screenshot({path:'test-artifacts/cards/schedule-event.png'});
+     }
+     await flyers.click();
+     const list=page.locator('.flyer-dialog[open]');
+     await list.locator('.flyer-card-name').first().waitFor();
+     assert.equal(flyerEvent,card===plan?item.id:'later');
+     assert.equal(await list.locator('.dialog-head + p').textContent(),card===plan?item.title:'夏の寄席');
+     assert(!await page.locator('#event-dialog').isVisible());
+     assert(!await list.locator('[data-add]').isVisible());
+     if(card===plan)await page.screenshot({path:'test-artifacts/cards/flyers.png'});
+     await list.locator('[data-dismiss]').click();
+     await list.waitFor({state:'hidden'});
      const button=await open.boundingBox();
      const progress=await card.locator('.progress').boundingBox();
      assert.ok(button.y+button.height<=progress.y);
