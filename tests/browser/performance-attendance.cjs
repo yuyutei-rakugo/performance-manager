@@ -110,6 +110,17 @@ const endpoint='https://script.google.com/macros/s/attendance-fixture/exec';
     assert.equal(await mode.getAttribute('aria-pressed'),String(managing));
     assert.equal(await plan.locator('[data-field]:visible').count(),event?6:3);
     await page.setViewportSize({width:390,height:Math.ceil((await plan.boundingBox()).height)+100});
+    if(event&&!managing){
+     const summaries=plan.locator('[data-breakdown] > summary');
+     assert.deepEqual(await summaries.locator('.attendance-count-label').allTextContents(),['公演','打ち上げ']);
+     const shapes=await summaries.evaluateAll(nodes=>nodes.map(el=>[el.offsetWidth,el.offsetHeight,el.querySelector('strong').getBoundingClientRect().y-el.getBoundingClientRect().y]));
+     assert.deepEqual(shapes[0],shapes[1]);
+     const styles=await plan.locator('[data-event],[data-card-flyers]').evaluateAll(nodes=>nodes.map(el=>{
+      const style=getComputedStyle(el);
+      return [el.offsetWidth,el.offsetHeight,style.fontSize,style.backgroundColor,style.color,style.border];
+     }));
+     assert.deepEqual(styles[0],styles[1]);
+    }
     await plan.evaluate(el=>scrollBy(0,el.getBoundingClientRect().top-72));
     await page.screenshot({path:'test-artifacts/cards/'+type+(managing?'-management':'')+'.png'});
    }
@@ -122,6 +133,12 @@ const endpoint='https://script.google.com/macros/s/attendance-fixture/exec';
     if(event){
      assert.equal(await open.innerText(),'番組表・準備を見る');
      const flyers=card.getByRole('button',{name:'チラシ配布・掲示',exact:true});
+     const [left,right]=await Promise.all([open.boundingBox(),flyers.boundingBox()]);
+     assert.equal(left.y,right.y);
+     assert.equal(left.width,right.width);
+     assert.equal(left.height,right.height);
+     assert(left.x+left.width<=right.x);
+     for(const button of [open,flyers])assert(await button.evaluate(el=>el.scrollWidth<=el.clientWidth&&el.scrollHeight<=el.clientHeight));
      if(card!==plan){
       await card.evaluate(el=>scrollBy(0,el.getBoundingClientRect().top-72));
       await page.screenshot({path:'test-artifacts/cards/schedule-event.png'});

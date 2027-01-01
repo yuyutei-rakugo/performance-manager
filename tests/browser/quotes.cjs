@@ -62,7 +62,15 @@ const plan={id:'spring',date:'2027-04-16',time:'14:00',gatherTime:'12:00',venue:
   const progress=opening.locator('.opening-progress');
   await progress.waitFor({state:'attached'});
   assert.equal(await progress.evaluate(el=>el.getAnimations()[0].effect.getTiming().duration),5000);
-  await progress.evaluate(el=>{const animation=el.getAnimations()[0];animation.pause();animation.currentTime=2500});
+  const performer=opening.locator('.opening-performer');
+  const costume=await performer.getAttribute('fill');
+  const track=await opening.locator('.opening-track').boundingBox();
+  for(const time of [0,4999,2500]){
+   await progress.evaluate((el,ms)=>{const animation=el.getAnimations()[0];animation.pause();animation.currentTime=ms},time);
+   const actor=await performer.boundingBox();
+   assert(actor.width>=48&&actor.y+actor.height<=track.y);
+   assert(Math.abs(actor.x+actor.width/2-(track.x+track.width*time/5000))<1);
+  }
   const ratio=await progress.evaluate(el=>el.offsetWidth/el.parentElement.offsetWidth);
   assert(Math.abs(ratio-.5)<.01);
   await shot('ready');
@@ -79,6 +87,7 @@ const plan={id:'spring',date:'2027-04-16',time:'14:00',gatherTime:'12:00',venue:
   assert.notEqual(await opening.locator('blockquote').textContent(),first);
   await next(success);
   await opening.locator('button:enabled').waitFor();
+  assert.notEqual(await performer.getAttribute('fill'),costume);
   assert.equal(await button.textContent(),'帳面を開く');
   await button.click();
   assert(!await opening.isVisible());

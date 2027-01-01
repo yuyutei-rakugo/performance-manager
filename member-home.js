@@ -1,4 +1,4 @@
-import {attendanceSlot} from './meal-attendance.js?v=20270105-focus';
+import {attendanceSlot} from './meal-attendance.js?v=20270108-mobile';
 import {escapeHtml as esc} from './ui-text.js?v=20270103-notebook';
 import {cloud} from './cloud.js?v=20270103-notebook';
 import {validRehearsal,validAttendance,japanDate,untilJapanMidnight,featuredRehearsal,memoStatus,rehearsalBadge,rehearsalDateTime} from './rehearsal-model.js?v=20270105-focus';

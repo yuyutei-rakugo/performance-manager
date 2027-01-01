@@ -266,7 +266,7 @@ class NotebookAttendance extends HTMLElement {
   const card=this.closest('.event-card,.member-home');
   const detail=card||this.closest('#event-dialog');
   const counts=(eventOnly?'':attendanceSummary(report,'status',this.label,planned,true,helperForm))+
-   (planned?attendanceSummary(report,'mealStatus',meal.name,!eventOnly&&meal.name!=='打ち上げ',eventOnly):'');
+   (planned?attendanceSummary(report,'mealStatus',meal.name,!eventOnly,eventOnly):'');
   const group=(field,label)=>`<fieldset class="attendance-group"><legend>${esc(label)}</legend><p data-current="${field}"></p><div class="rsvp-buttons">${answers.map(answer=>`<button type="button" class="secondary" data-field="${field}" value="${answer}">${answer}</button>`).join('')}</div></fieldset>`;
   this.innerHTML=`<section class="quick-attendance ${instant?'event-meal':''}">
    ${unavailable?warning:''}
