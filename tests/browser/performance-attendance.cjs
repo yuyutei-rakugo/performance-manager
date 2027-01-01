@@ -100,7 +100,7 @@ const endpoint='https://script.google.com/macros/s/attendance-fixture/exec';
    assert.equal(await actions.count(),event?6:4);
    for(const managing of [false,true]){
     if(managing)await mode.click();
-    assert.deepEqual(await actions.evaluateAll(nodes=>nodes.filter(el=>el.checkVisibility()).map(el=>el.textContent)),managing?await actions.allTextContents():[event?'番組表を見る':'稽古ネタ・メモ']);
+    assert.deepEqual(await actions.evaluateAll(nodes=>nodes.filter(el=>el.checkVisibility()).map(el=>el.textContent)),managing?await actions.allTextContents():[event?'番組表を見る':'稽古ネタ・メモ （なし）']);
     assert.equal(await mode.getAttribute('aria-pressed'),String(managing));
     assert.equal(await plan.locator('[data-field]:visible').count(),event?6:3);
     await page.setViewportSize({width:390,height:Math.ceil((await plan.boundingBox()).height)+100});
@@ -156,7 +156,7 @@ const endpoint='https://script.google.com/macros/s/attendance-fixture/exec';
    await page.goto(new URL((event?'':'rehearsals.html')+'?attendance=demo-plan',base).href);
    const card=page.locator('.attendance-destination notebook-attendance');
    await page.reload();
-   await card.getByText('自分の回答：未回答',{exact:true}).first().waitFor();
+   await card.getByText('出欠を選んでください',{exact:true}).first().waitFor();
    assert.equal(await card.locator('[data-helpers]').count(),0);
    assert.doesNotMatch(await card.innerText(),/お弁当|メンバー出席/);
    await card.locator('[data-field=status][value=出席]').click();

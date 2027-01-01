@@ -22,9 +22,12 @@ export function featuredRehearsal(rows,today=japanDate()){
  return rows.filter(r=>!r.archivedAt&&r.date>=today)
   .sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time)||a.id.localeCompare(b.id))[0];
 }
+export function memoStatus(r){
+ return r.notes?.trim()||r.practices?.length?'あり':'なし';
+}
 export function rehearsalBadge(r,title,escape){
  const style=r.title==='通常稽古'?'regular':r.title==='師匠稽古'?'master':'other';
- return `<span class="rehearsal-kind rehearsal-kind--${style}">${escape(title)}</span>`;
+ return `<span class="rehearsal-kind rehearsal-kind--${style}">${escape(title.replace(/^その他：/,''))}</span>`;
 }
 export function rehearsalDateTime(r,escape){
  const [year,month,day]=r.date.split('-').map(Number);

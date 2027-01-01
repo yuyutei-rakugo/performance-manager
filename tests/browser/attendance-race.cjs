@@ -102,7 +102,7 @@ async function main(){
   const show=page=>openPractice(page.locator('[data-open-rehearsal]'));
   const panel=page=>page.locator('#rehearsal-dialog #attendance');
   await p.locator('.quick-attendance strong').getByText('欠席',{exact:true}).waitFor();
-  await b.p.locator('.quick-attendance strong').getByText('未登録',{exact:true}).waitFor();
+  await b.p.locator('.quick-attendance strong').getByText('出欠を選んでください',{exact:true}).waitFor();
 
   // A poll redraws the card after pointerdown. The original button must still get the click.
   const sameButton=p.locator('[data-quick-status="出席"]');
@@ -243,21 +243,21 @@ async function main(){
   await p.getByRole('button',{name:'変更を破棄する'}).click();
   await p.clock.setFixedTime(new Date('2026-11-20T14:59:00Z'));
   await p.reload();
-  await card.getByRole('heading',{name:'次回の稽古',exact:true}).waitFor();
+  await card.getByRole('heading',{name:'次の予定',exact:true}).waitFor();
   const sameScheduleControl=await card.getByRole('button',{name:'出席',exact:true}).elementHandle();
   await p.clock.setFixedTime(new Date('2026-11-21T07:59:00Z'));
   await p.evaluate(()=>window.dispatchEvent(new Event('pageshow')));
   assert(await sameScheduleControl.evaluate(button=>button.isConnected));
-  await card.getByRole('heading',{name:'今日の稽古',exact:true}).waitFor();
+  await card.getByRole('heading',{name:'今日の予定',exact:true}).waitFor();
   assert.equal(await card.locator('[data-open-rehearsal]').getAttribute('data-open-rehearsal'),today.id);
   await card.getByText('通常稽古',{exact:true}).waitFor();
   await card.getByText('2026年 11月21日（土） 17:00',{exact:true}).waitFor();
   assert.equal(await p.locator('#rehearsals [data-detail="'+today.id+'"]').count(),0);
   await p.locator('#rehearsals').getByText('自主稽古',{exact:true}).waitFor();
-  await p.locator('#rehearsals').getByText('その他：交流会',{exact:true}).waitFor();
+  await p.locator('#rehearsals').getByText('交流会',{exact:true}).waitFor();
   await p.clock.setFixedTime(new Date('2026-11-21T08:00:01Z'));
   await p.evaluate(()=>window.dispatchEvent(new Event('pageshow')));
-  await card.getByRole('heading',{name:'今日の稽古',exact:true}).waitFor();
+  await card.getByRole('heading',{name:'今日の予定',exact:true}).waitFor();
   await card.getByRole('button',{name:'出席',exact:true}).click();
   await quick.getByText('出席で登録しました。').waitFor();
   assert.equal(writeIds.at(-1),today.id);
@@ -275,11 +275,11 @@ async function main(){
 
   await p.clock.install({time:new Date('2026-11-21T14:59:50Z')});
   await p.evaluate(()=>window.dispatchEvent(new Event('pageshow')));
-  await card.getByRole('heading',{name:'今日の稽古',exact:true}).waitFor();
+  await card.getByRole('heading',{name:'今日の予定',exact:true}).waitFor();
   const oldRead=a.holdRead();
   await a.poll();await oldRead.sent;
   await p.clock.fastForward(10000);
-  await card.getByRole('heading',{name:'次回の稽古',exact:true}).waitFor();
+  await card.getByRole('heading',{name:'次の予定',exact:true}).waitFor();
   await card.getByText('師匠稽古',{exact:true}).waitFor();
   assert.equal(await quick.textContent(),'');
   oldRead.open();

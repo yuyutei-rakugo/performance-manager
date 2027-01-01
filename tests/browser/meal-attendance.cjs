@@ -62,7 +62,7 @@ async function test(){
     await comment.fill('通信中に追加した入力');
     await comment.blur();
     releaseSave();
-    await card.getByText(/保存済み /).waitFor();
+    await card.getByText(/保存しました /).waitFor();
 
     assert.equal(own.comment,'通信中に追加した入力');
     assert.equal(own.status,'未回答');

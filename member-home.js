@@ -1,7 +1,7 @@
-import {attendanceSlot} from './meal-attendance.js?v=20270103-notebook';
+import {attendanceSlot} from './meal-attendance.js?v=20270105-focus';
 import {escapeHtml as esc} from './ui-text.js?v=20270103-notebook';
 import {cloud} from './cloud.js?v=20270103-notebook';
-import {validRehearsal,validAttendance,japanDate,untilJapanMidnight,featuredRehearsal,rehearsalBadge,rehearsalDateTime} from './rehearsal-model.js?v=20270103-notebook';
+import {validRehearsal,validAttendance,japanDate,untilJapanMidnight,featuredRehearsal,memoStatus,rehearsalBadge,rehearsalDateTime} from './rehearsal-model.js?v=20270105-focus';
 import {scheduleChangeBadge,rehearsalTitle,loadLegacyRoster} from './record-transfer.js?v=20270103-notebook';
 const label=s=>s==='未回答'||!s?'未登録':s;
 export function mountMemberHome(){
@@ -26,17 +26,17 @@ export function mountMemberHome(){
   const confirmed=p&&(!shared||answerState==='ready')?answers[p.id]?.[self]:undefined;
   const canAnswer=!!self&&(shared?authorized:names.includes(self));
   const current=shared&&answerState!=='ready'?(answerState==='error'?'取得できませんでした':'確認中…'):label(confirmed);
-  const key=JSON.stringify([p?.id,p?.date,p?.time,p?.gatherTime,p?.title,p?.venue,p?.otherContent,cloud.state.role,self,shared,shared?null:names,expandedAttendance,p?.meal]);
+  const key=JSON.stringify([p?.id,p?.date,p?.time,p?.gatherTime,p?.title,p?.venue,p?.otherContent,p&&memoStatus(p),cloud.state.role,self,shared,shared?null:names,expandedAttendance,p?.meal]);
   // Keep the actual buttons connected while polling updates the displayed answer.
   if(key!==renderedKey){
    renderedKey=key;renderedPlan=undefined;
-   panel.innerHTML=`<h2>次回の稽古</h2><div data-next-plan></div>${p&&expandedAttendance?attendanceSlot('rehearsal',p)+`<div class="event-actions">${cloud.can('edit')?`<button class="secondary" data-card-practice="${esc(p.id)}">稽古を編集</button>`:''}<a class="secondary" data-open-rehearsal="${esc(p.id)}" href="rehearsals.html?v=20270103-notebook&detail=${encodeURIComponent(p.id)}">稽古ネタ・メモ</a></div>`:p?`<div class="quick-attendance"><p>自分の回答${self?'（'+esc(self)+'）':''}：<strong></strong></p><p class="sync-warning" hidden>出欠を更新できませんでした。</p><div class="rsvp-buttons">${['出席','欠席','未定'].map(s=>`<button type="button" class="secondary" data-quick-status="${s}">${s}</button>`).join('')}</div><a class="secondary" data-open-rehearsal="${esc(p.id)}" href="rehearsals.html?v=20270103-notebook&detail=${encodeURIComponent(p.id)}">稽古ネタ・メモ</a></div>`:''}<p class="save-feedback" role="status"></p>`;
+   panel.innerHTML=`<h2>次の予定</h2><div data-next-plan></div>${p&&expandedAttendance?attendanceSlot('rehearsal',p)+`<div class="event-actions">${cloud.can('edit')?`<button class="secondary" data-card-practice="${esc(p.id)}">稽古を編集</button>`:''}<a class="secondary" data-open-rehearsal="${esc(p.id)}" href="rehearsals.html?v=20270103-notebook&detail=${encodeURIComponent(p.id)}">稽古ネタ・メモ <small>（${memoStatus(p)}）</small></a></div>`:p?`<div class="quick-attendance"><p>自分の回答${self?'（'+esc(self)+'）':''}：<strong></strong></p><p class="sync-warning" hidden>出欠を更新できませんでした。</p><div class="rsvp-buttons">${['出席','欠席','未定'].map(s=>`<button type="button" class="secondary" data-quick-status="${s}">${s}</button>`).join('')}</div><a class="secondary" data-open-rehearsal="${esc(p.id)}" href="rehearsals.html?v=20270103-notebook&detail=${encodeURIComponent(p.id)}">稽古ネタ・メモ <small>（${memoStatus(p)}）</small></a></div>`:''}<p class="save-feedback" role="status"></p>`;
   }
   if(featuredId!==p?.id){
    featuredId=p?.id;
    window.dispatchEvent(new CustomEvent('featured-rehearsal-change',{detail:{id:featuredId}}));
   }
-  panel.querySelector('h2').textContent=p?.date===today?'今日の稽古':'次回の稽古';
+  panel.querySelector('h2').textContent=p?.date===today?'今日の予定':'次の予定';
   const markup=!authorized?'<p>会員ログインすると、稽古の予定と自分の出欠を確認できます。</p>':
    p?plan(p):shared&&!loadedPractices?'<p>予定を読み込み中…</p>':'<p>これからの予定はありません。</p>';
   if(markup!==renderedPlan){
@@ -45,7 +45,9 @@ export function mountMemberHome(){
   }
   const quick=panel.querySelector(':scope > .quick-attendance');
   if(quick){
-   quick.querySelector('strong').textContent=current;
+   const unanswered=current==='未登録';
+   quick.querySelector('strong').textContent=unanswered?'出欠を選んでください':current;
+   quick.querySelector('strong').dataset.state=unanswered?'unanswered':'confirmed';
    quick.querySelector('.sync-warning').hidden=answerState!=='error';
    for(const button of quick.querySelectorAll('[data-quick-status]')){
     button.disabled=!canAnswer||activeResponse.busy||save?.phase==='pending';

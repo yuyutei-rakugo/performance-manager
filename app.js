@@ -1,5 +1,5 @@
 import {mountAttendanceLink} from './attendance-link.js?v=20270103-notebook';
-import {attendanceEdits,attendanceLinkForm,attendanceSlot,mountMealEditor,mealFormValues} from './meal-attendance.js?v=20270103-notebook';
+import {attendanceEdits,attendanceLinkForm,attendanceSlot,mountMealEditor,mealFormValues} from './meal-attendance.js?v=20270105-focus';
 import {escapeHtml as esc} from './ui-text.js?v=20270103-notebook';
 import {performanceCountdown,japanDay} from './performance-countdown.js?v=20270103-notebook';
 import {startEditor,finishEditor,hasEditorDraft,leaveEditor,guardEditor,editorState,saveRecovery,recoveryScope,recoveredEditState} from './editor-dialog.js?v=20270103-notebook';
@@ -134,7 +134,7 @@ let nextEventId, countdownTimer, featuredMarkup;
 function card(event,featured=false,countdownText='') {
   const [year, mon, day] = event.date.split('-');
   const party=eventAfterparty(event);
-  return `<article data-plan-id="${esc(event.id)}" class="event-card${featured?' featured-performance':''}"><div class="date-badge" aria-hidden="true"><small>${Number(mon)}月</small><strong>${Number(day)}</strong></div><div>${featured?`<div class="next-event-heading"><h2 class="next-event-label">次回の公演</h2><span class="performance-countdown" role="status">${esc(countdownText)}</span></div>`:''}<h3>${esc(event.title)}</h3>${scheduleChangeBadge(event,esc)}<div class="meta"><span>${featured?esc(dateLabel(event.date)):year+'/'+mon+'/'+day}${event.gatherTime?'</span><span>':' '}${esc(scheduleTimes('event',event))}</span><span>会場：${esc(event.venue)}</span></div></div>${(party||event.eventAttendance)&&cloud.state.mealAttendance?attendanceSlot('event',event):''}<div class="event-actions">${editable()?`<button class="secondary" data-card-edit="${esc(event.id)}">公演を編集</button>`:''}<button class="primary" data-event="${esc(event.id)}">番組表を見る</button></div>${progressMarkup(event)}</article>`;
+  return `<article data-plan-id="${esc(event.id)}" class="event-card${featured?' featured-performance':''}"><div class="date-badge" role="img" aria-label="${esc(event.date)}"><small>${Number(mon)}月</small><strong>${Number(day)}</strong></div><div>${featured?`<div class="next-event-heading"><h2 class="next-event-label">次回の公演</h2><span class="performance-countdown" role="status">${esc(countdownText)}</span></div>`:''}<h3>${esc(event.title)}</h3>${scheduleChangeBadge(event,esc)}<div class="meta"><span>${featured?esc(dateLabel(event.date)):new Intl.DateTimeFormat('ja-JP',{weekday:'long'}).format(new Date(event.date+'T00:00:00'))}${event.gatherTime?'</span><span>':' '}${esc(scheduleTimes('event',event))}</span><span>会場：${esc(event.venue)}</span></div></div>${(party||event.eventAttendance)&&cloud.state.mealAttendance?attendanceSlot('event',event):''}<div class="event-actions">${editable()?`<button class="secondary" data-card-edit="${esc(event.id)}">公演を編集</button>`:''}<button class="primary" data-event="${esc(event.id)}">番組表を見る</button></div>${progressMarkup(event)}</article>`;
 }
 const updateAttendanceLink=mountAttendanceLink('event',{
  state:()=>cloud.state,items:()=>events,loaded:()=>cloudLoaded,failed:()=>cloudLoadError,

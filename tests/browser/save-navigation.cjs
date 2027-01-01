@@ -438,7 +438,7 @@ async function main(){
     await page.clock.setFixedTime(new Date('2026-11-21T08:01:00Z'));
     await page.goto(new URL('rehearsals.html',base).href);
     await page.locator('body > nav [data-management-mode]').click();
-    await page.locator('.member-home').getByText('今日の稽古').waitFor();
+    await page.locator('.member-home').getByText('今日の予定').waitFor();
     await page.locator('[data-open-rehearsal]').click();
     const durations=page.locator('.practice-table td.duration-value');
     assert.deepEqual(await durations.allTextContents(),['3:05','0:00','未入力']);
@@ -453,7 +453,7 @@ async function main(){
     assert.equal(docs.history.items.filter(r=>r.sourceId===todayPractice.id).length,0);
     await archive.click();
     await confirmation.getByRole('button',{name:'終了して移す'}).click();
-    await page.locator('.member-home').getByText('次回の稽古').waitFor();
+    await page.locator('.member-home').getByText('次の予定').waitFor();
     await page.locator('[data-open-rehearsal="next-practice"]').waitFor();
     assert.equal(docs.history.items.filter(r=>r.sourceId===todayPractice.id).length,1);
     const legacyNote='会場：旧会場\n手入力の連絡事項\n1. 試験会員｜時そば（3分5秒）\n2. 別の会員｜注記だけに残っているネタ\n試験会員：出席\n別の会員：欠席';

@@ -26,7 +26,7 @@ async function boot(configured=false,page="rehearsals.html",deferAttendance=fals
  slow.answer([]);
  assert.equal(slow.q('[data-quick-status=出席]'),button);
  assert.equal(slow.q('[data-next-plan] h3'),plan,'attendance refresh preserves the schedule DOM');
- assert.equal(slow.q('.quick-attendance strong').textContent,'未登録');
+ assert.equal(slow.q('.quick-attendance strong').textContent,'出欠を選んでください');
  assert(!slow.q('[data-quick-status=出席]').disabled);
  slow.w.close();
  console.log('PASS next cross-type schedule, archived/past exclusion, three quick RSVP buttons, own status only, offline writes disabled, truthful success/failure, corrupt-data preservation, cloud identity and logout');
