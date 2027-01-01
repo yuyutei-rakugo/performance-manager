@@ -42,7 +42,16 @@
   ['けがしてみねえ、あしたっから遊んでて酒飲むことができねえ','『厩火事』'],
   ['旦那……あなたも下駄履いたまんまじゃありませんか！','『宿屋の富』'],
   ['なに、うちへ来たのは先妻だ','『天災』'],
-  ['うーん、弁慶にしておけ','『青菜』']
+  ['うーん、弁慶にしておけ','『青菜』'],
+  // 以下4件は2026年12月30日原文確認済み
+  // https://www.cpra.jp/library/plaza_interview/vol022.html
+  ['弟子に噺を教えることはできますが、間を教えることはできないんです。','桂歌丸'],
+  // https://origin.city.komae.tokyo.jp/index.cfm/47,136347,605,3656,html
+  ['落語は世界で最も省スペースでできる演劇なんですよ。','春風亭昇太'],
+  // https://www.shiruporuto.jp/public/document/container/kataru/061_ichinosuke_shunputei.html
+  ['お客さんの前でそのネタを話すことで、ようやく自分のものになっていく。','春風亭一之輔'],
+  // https://www.saiseikai.or.jp/feature/konohito/momoka_chokaroh/
+  ['それを笑ってもらい、少しでも心を軽くしてもらうのも私の仕事。','蝶花楼桃花'],
  ];
  const key='yuitei.lastQuote';
  let last;

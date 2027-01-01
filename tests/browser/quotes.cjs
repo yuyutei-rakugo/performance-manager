@@ -1,5 +1,8 @@
 const {chromium}=require('playwright');
 const assert=require('node:assert/strict');
+const source=require('node:fs').readFileSync(require.resolve('../../quotes.js'),'utf8');
+const quoteCount=source.match(/^\s*\['/gm).length;
+assert.equal(quoteCount,47);
 const base=new URL(process.env.AUDIT_URL||'http://127.0.0.1:8151/');
 assert.equal(base.hostname,'127.0.0.1');
 const endpoint='https://script.google.com/macros/s/quotes/exec';
@@ -95,7 +98,8 @@ const plan={id:'spring',date:'2027-04-16',time:'14:00',gatherTime:'12:00',venue:
   await shot('reader');
   await reader.getByText('次の名言').click();
   assert.notEqual(await line.textContent(),before);
-  await page.evaluate(()=>Math.random=()=>0.06);
+  // 直前の1件を除いた46件のうち、2番目の長い名言を選ぶ。
+  await page.evaluate(count=>Math.random=()=>1.5/(count-1),quoteCount);
   await reader.getByText('次の名言').click();
   assert(await reader.evaluate(d=>d.classList.contains('long-quote')&&d.scrollWidth<=d.clientWidth));
   await reader.getByLabel('閉じる').click();
