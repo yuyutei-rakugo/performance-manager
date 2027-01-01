@@ -75,7 +75,7 @@ async function main(){
   assert.equal(deepReads,1);
   await destination.locator('textarea').fill('移動中の入力');
   await destination.locator('textarea').blur();
-  await destination.getByText(/保存済み /).waitFor();
+  await destination.getByText(/保存しました /).waitFor();
   await page.evaluate(url=>{
    const link=document.createElement('a');
    link.href=url;

@@ -59,7 +59,7 @@ label{font-size:1rem;line-height:1.6}
 .quick-attendance>a{display:inline-flex;align-items:center;min-height:44px;padding:8px 0}
 .rsvp-buttons{display:flex;flex-wrap:wrap;gap:10px;margin:16px 0}
 .rsvp-buttons button{flex:1;min-width:74px;min-height:56px;font-size:1.1rem;font-weight:700}
-.rsvp-buttons button[aria-pressed=true]{color:white;background:var(--navy);border-color:var(--navy)}
+
 .attendance-summary{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .attendance-summary section{padding:16px;border:1px solid var(--line);border-radius:10px;overflow-wrap:anywhere}
 .attendance-summary h4{margin:0 0 8px}
@@ -250,15 +250,11 @@ notebook-attendance [data-submit][data-state=busy]{background:#535d65}
 notebook-attendance .rsvp-buttons button[data-draft]{outline:2px dashed var(--navy);outline-offset:2px}
 notebook-attendance [data-submit][data-state=saved]{background:#d9eddf;color:#214d38}
 notebook-attendance .rsvp-buttons button[aria-pressed=false]{background:white;color:var(--navy)}
-notebook-attendance .rsvp-buttons button[value="出席"][aria-pressed=true]{background:#26734d;border-color:#26734d;color:white}
-notebook-attendance .rsvp-buttons button[value="欠席"][aria-pressed=true]{background:#b74646;border-color:#b74646;color:white}
-notebook-attendance .rsvp-buttons button[value="未定"][aria-pressed=true]{background:#a87516;border-color:#a87516;color:#12100b}
 
 /* Compact attendance: keep touch targets and explicit unanswered state. */
 notebook-attendance .quick-attendance{margin-top:6px;padding-top:6px}
 notebook-attendance .attendance-group{margin-bottom:6px}
 notebook-attendance .attendance-group legend{font-size:1.15rem;line-height:1.4;background:#e6edf5;color:#142e50;border-radius:5px;padding:3px 8px;width:100%}
-notebook-attendance .attendance-group:has([data-field="mealStatus"]) legend{background:#f7ead6;color:#79501e}
 notebook-attendance .quick-attendance [data-current]{margin:0 0 3px;line-height:1.35}
 notebook-attendance .attendance-count > summary{min-height:44px;font-size:1rem;display:flex;align-items:center;justify-content:space-between;gap:4px;flex-wrap:wrap;background:#eef4fa;color:#193c60;padding:4px;border-radius:6px}
 notebook-attendance div.attendance-count{font-size:1rem}
@@ -557,9 +553,6 @@ aside[aria-label="通知からの移動"]:not([hidden]) {
  .event-meal .rsvp-buttons button{font-size:1.1rem;padding:8px 2px;min-height:52px}
  .event-meal .attendance-feedback{font-size:.88rem;margin:4px 0}
  .event-meal .attendance-feedback:empty{display:none}
- notebook-attendance .rsvp-buttons button[aria-pressed=true][value=出席],.rsvp-buttons button[aria-pressed=true][data-quick-status=出席]{background:var(--done);border-color:transparent;color:white}
- notebook-attendance .rsvp-buttons button[aria-pressed=true][value=欠席],.rsvp-buttons button[aria-pressed=true][data-quick-status=欠席]{background:var(--pending);border-color:transparent;color:white}
- notebook-attendance .rsvp-buttons button[aria-pressed=true][value=未定],.rsvp-buttons button[aria-pressed=true][data-quick-status=未定]{background:var(--neutral);border-color:transparent;color:white}
  .task-summary.is-complete .task-status{color:var(--done)}
  .task-summary.is-pending .task-status{color:var(--pending)}
  .task-summary [data-own-task]{grid-column:1/-1}
@@ -844,8 +837,7 @@ notebook-attendance .attendance-totals span:first-child{font-weight:700;color:#1
 :is(.event-card,.member-home) [data-manage] > summary{min-height:44px;padding-block:12px;font-size:1rem;cursor:pointer}
 
 /* カードの管理操作は上部のモード切り替えに連動する。 */
-.standard-view :is(.event-card,.member-home) :is(.line-actions,[data-card-party],[data-card-edit],[data-card-practice]),
-.standard-view .rehearsal-card .event-actions{display:none!important}
+.standard-view :is(.event-card,.member-home) :is(.line-actions,[data-card-party],[data-card-edit],[data-card-practice]){display:none!important}
 
 #next-performance .event-actions{margin-top:12px}
 #next-performance .next-event-heading{display:flex;align-items:center;gap:.75rem;flex-wrap:wrap;margin-bottom:.5rem}
@@ -900,3 +892,45 @@ body:has(#cloud-login:not([hidden])) .header-actions {justify-content:center;wid
  body dialog .schedule-editor .editor-bar .form-actions button {padding-inline:2px!important}
 }
 .flyer-quick-filters button[aria-pressed=true] {background:#a61c30;color:white}
+
+/* 日時と会場を先に読めるようにする */
+body .member-home [data-next-plan] p,
+body .member-home .rehearsal-datetime,
+body .event-card .meta span{font-size:1.2rem;line-height:1.5;color:var(--navy);font-weight:700}
+body .member-home .rehearsal-datetime{font-size:1.35rem}
+body :is(.event-card,.member-home) h3 .rehearsal-kind,
+body notebook-attendance .attendance-group legend{background:none;color:var(--navy);padding:0}
+body .rsvp-buttons button[aria-pressed=true]{
+ background:var(--tint);border-color:currentColor;color:var(--answer);
+}
+.rsvp-buttons button:is([value=出席],[data-quick-status=出席],[data-self-status=出席]){--answer:#205c42;--tint:#edf7f1}
+.rsvp-buttons button:is([value=欠席],[data-quick-status=欠席],[data-self-status=欠席]){--answer:#873434;--tint:#fff1f0}
+.rsvp-buttons button:is([value=未定],[data-quick-status=未定],[data-self-status=未定]){--answer:#704700;--tint:#fff6df}
+.rsvp-buttons button[aria-pressed=true]::before{content:"✓ ";content:"✓ " / ""}
+body :is(.quick-attendance,#attendance) [data-state=unanswered]{color:#963315;font-weight:700;font-size:1rem}
+body notebook-attendance details.attendance-count{padding:0;border:0;background:none}
+body notebook-attendance details.attendance-count>summary{width:100%;cursor:pointer;border:1px solid #c5d4e0}
+body notebook-attendance .quick-attendance>label>textarea{height:44px;min-height:44px;line-height:1.4}
+body :is([data-detail],[data-open-rehearsal]) small{font-size:.875rem}
+body>.return-bar button:is(#settings-open,[data-open-settings],[data-refresh],[data-management-mode][aria-pressed=false]){
+ background:transparent;border-color:transparent;box-shadow:none;color:#dbe8f3
+}
+
+/* 名言と開始ボタンの間の余白を使い、読み込み完了時にレイアウトを動かさない */
+.opening-gauge{position:relative;height:0;pointer-events:none}
+.opening-track{
+ position:absolute;bottom:12px;left:12%;right:12%;height:4px;
+ background:#e6dac6;border-radius:4px
+}
+.opening-progress{
+ position:relative;height:100%;border-radius:inherit;background:#aa3727;
+ animation:opening-elapsed var(--duration) linear both
+}
+@keyframes opening-elapsed{from{width:0}to{width:100%}}
+
+.event-card .event-actions button[data-card-flyers]{
+ width:100%;min-height:48px;font-size:1.1rem;font-weight:700
+}
+.event-card .event-actions button:is([data-event],[data-card-flyers]){
+ white-space:normal;overflow-wrap:anywhere;text-wrap:balance
+}

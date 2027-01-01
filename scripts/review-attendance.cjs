@@ -165,17 +165,21 @@ async function capture(browser,width,role,engine){
    await button('status','出席').click();
    await button('mealStatus','未定').click();
    await card.getByText('自分の回答：未定',{exact:true}).waitFor();
-   const checkColor=async(field,value,color)=>page.waitForFunction(([selector,expected])=>
-    getComputedStyle(document.querySelector(selector)).backgroundColor===expected,
+   const checkColor=async(field,value,color)=>page.waitForFunction(([selector,expected])=>{
+    const button=document.querySelector(selector);
+    const style=getComputedStyle(button);
+    return style.backgroundColor===expected&&style.borderColor===style.color&&
+     getComputedStyle(button,'::before').content.includes('✓');
+   },
     [`[data-field="${field}"][value="${value}"]`,color],{timeout:2000});
-   await checkColor('status','出席','rgb(23, 102, 64)');
-   await checkColor('mealStatus','未定','rgb(84, 94, 105)');
+   await checkColor('status','出席','rgb(237, 247, 241)');
+   await checkColor('mealStatus','未定','rgb(255, 246, 223)');
    await shot('06-automatic');
 
    await card.getByText('自分の回答：未定',{exact:true}).waitFor();
    await shot('04-present-meal-undecided');
    await button('status','欠席').click();
-   await checkColor('status','欠席','rgb(166, 28, 48)');
+   await checkColor('status','欠席','rgb(255, 241, 240)');
    await card.getByText('自分の回答：欠席',{exact:true}).waitFor();
    fail=true;
    await button('mealStatus','出席').click();
@@ -188,7 +192,7 @@ async function capture(browser,width,role,engine){
    await shot('05-absent-meal-present');
    await card.locator('textarea').fill('少し遅れて到着予定です。');
    await card.locator('textarea').blur();
-   await card.getByText(/保存済み /).waitFor();
+   await card.getByText(/保存しました /).waitFor();
 
    await shot('07-saved');
    const breakdown=card.locator('[data-breakdown=status]');

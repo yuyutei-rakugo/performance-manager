@@ -35,7 +35,7 @@ const plan={id:'test',title:'第六回　飯沼観音寄席',date:'2026-12-20',t
   const errors=[];
   page.on('pageerror',error=>errors.push(error.message));
   await page.goto(base+'?detail=test');
-  await click('チラシ配布・掲示');
+  await page.locator('#event-dialog').getByRole('button',{name:'チラシ配布・掲示',exact:true}).click();
   const chips=page.locator('.flyer-chips button');
   await chips.first().waitFor();
   for(const width of [320,390]){

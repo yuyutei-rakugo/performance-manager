@@ -79,7 +79,7 @@ async function main(){
     await page.goto(new URL('rehearsals.html',base).href);
     const detail=page.locator('a[data-open-rehearsal]').first();
     await detail.waitFor();
-    assert.equal(await detail.innerText(),'稽古ネタ・メモ');
+    assert.equal((await detail.innerText()).replace(/\s+/g,' '),'稽古ネタ・メモ （なし）');
     const edit=page.locator('.member-home [data-card-practice]');
     assert(!await edit.isVisible());
     assert.equal(await bar.locator('[data-management-mode]').getAttribute('aria-pressed'),'false');

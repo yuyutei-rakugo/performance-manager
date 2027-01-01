@@ -1,14 +1,14 @@
 import {mountAttendanceLink} from './attendance-link.js?v=20270103-notebook';
-import {attendanceEdits,attendanceLinkForm,attendanceSlot,mountMealEditor,mealFormValues} from './meal-attendance.js?v=20270103-notebook';
+import {attendanceEdits,attendanceLinkForm,attendanceSlot,mountMealEditor,mealFormValues} from './meal-attendance.js?v=20270105-focus';
 import {errorMessage} from './ui-text.js?v=20270103-notebook';
 import {startEditor,finishEditor,leaveEditor,guardEditor,editorState,hasEditorDraft,saveRecovery,recoveryScope,recoveredEditState} from './editor-dialog.js?v=20270103-notebook';
 import {performerPicker,updatePerformerPickers,readPerformer,showPerformerRoster} from './performer-picker.js?v=20270103-notebook';
-import {mountMemberHome} from './member-home.js?v=20270103-notebook';
+import {mountMemberHome} from './member-home.js?v=20270105-focus';
 import {readCategories,saveCategories,validCategories} from './categories.js?v=20270103-notebook';
 import {mountScheduleImport} from './schedule-import.js?v=20270103-notebook';
 import {scheduleTimes,loadLegacyRoster,scheduleChange,scheduleChangeBadge,duplicateSchedule,copyScheduleInvite,toRecord,rehearsalTitle,readRecords,importRecords,mergedRecords} from './record-transfer.js?v=20270103-notebook';
 import {cloud,startCloud,mountAccount} from './cloud.js?v=20270103-notebook';
-import {statuses,rehearsalNames,validRehearsal,validAttendance,attendanceSummary,japanDate,rehearsalBadge,rehearsalDateTime} from './rehearsal-model.js?v=20270103-notebook';
+import {statuses,rehearsalNames,validRehearsal,validAttendance,attendanceSummary,japanDate,memoStatus,rehearsalBadge,rehearsalDateTime} from './rehearsal-model.js?v=20270105-focus';
 const $=id=>document.getElementById(id),esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const key='yuitei.rehearsals.v1';let items=[],attendance={},names=[],revision=0,loaded=false,storageOK=true,stop,stopAttendance,opened=null,detailRevision=0,busy=false,archiving=false;
 let noticeTimer;
@@ -56,7 +56,7 @@ function render(){
  $('rehearsals').innerHTML=items.filter(r=>!r.archivedAt&&r.id!==featuredRehearsalId).sort((a,b)=>Number(a.date<day)-Number(b.date<day)||(a.date+a.time).localeCompare(b.date+b.time)).map(r=>{
  const heading=!pastStarted&&r.date<day?'<h2 class="past-rehearsals">過去の稽古</h2>':'';
  if(r.date<day)pastStarted=true;
- const s=cloud.state.configured?null:attendanceSummary(names,attendance[r.id]||{});return heading+`<article class="event-card rehearsal-card"><div class="date-badge" aria-hidden="true"><small>${Number(r.date.slice(5,7))}月</small><strong>${Number(r.date.slice(8))}</strong></div><div><h3>${rehearsalBadge(r,rehearsalTitle(r),esc)}${r.archivedAt?' <small>（記録へ移動済み）</small>':''}</h3>${scheduleChangeBadge(r,esc)}<div class="meta"><span>${r.date.replaceAll('-','/')}${r.gatherTime?'</span><span>':' '}${esc(scheduleTimes('rehearsal',r))}</span><span>会場：${esc(r.venue)}</span></div></div>${cloud.state.mealAttendance?attendanceSlot('rehearsal',r):''}${s?`<div class="progress"><span class="progress-label">出席 ${s.count}人 ／ 未回答 ${s.unanswered}人</span></div>`:''}<div class="event-actions">${canEdit()?`<button class="secondary" data-card-practice="${esc(r.id)}">稽古を編集</button>`:''}<button class="secondary" data-detail="${esc(r.id)}">稽古ネタ・メモ</button></div></article>`}).join('')||(cloud.state.configured&&!loaded?'<p class="empty">'+(cloud.state.role?esc(scheduleError||'稽古予定を読み込み中…'):'稽古予定を見るには会員ログインしてください。')+'</p>':(featuredRehearsalId?'<p class="empty">ほかの稽古予定はありません。</p>':'<p class="empty">稽古予定はまだありません。</p>'));
+ const s=cloud.state.configured?null:attendanceSummary(names,attendance[r.id]||{});return heading+`<article class="event-card rehearsal-card"><div class="date-badge" role="img" aria-label="${esc(r.date)}"><small>${Number(r.date.slice(5,7))}月</small><strong>${Number(r.date.slice(8))}</strong></div><div><h3>${rehearsalBadge(r,rehearsalTitle(r),esc)}${r.archivedAt?' <small>（記録へ移動済み）</small>':''}</h3>${scheduleChangeBadge(r,esc)}<div class="meta"><span>${new Intl.DateTimeFormat('ja-JP',{weekday:'long'}).format(new Date(r.date+'T00:00:00'))}${r.gatherTime?'</span><span>':' '}${esc(scheduleTimes('rehearsal',r))}</span><span>会場：${esc(r.venue)}</span></div></div>${cloud.state.mealAttendance?attendanceSlot('rehearsal',r):''}${s?`<div class="progress"><span class="progress-label">出席 ${s.count}人 ／ 未回答 ${s.unanswered}人</span></div>`:''}<div class="event-actions">${canEdit()?`<button class="secondary" data-card-practice="${esc(r.id)}">稽古を編集</button>`:''}<button class="secondary" data-detail="${esc(r.id)}">稽古ネタ・メモ <small>（${memoStatus(r)}）</small></button></div></article>`}).join('')||(cloud.state.configured&&!loaded?'<p class="empty">'+(cloud.state.role?esc(scheduleError||'稽古予定を読み込み中…'):'稽古予定を見るには会員ログインしてください。')+'</p>':(featuredRehearsalId?'<p class="empty">ほかの稽古予定はありません。</p>':'<p class="empty">稽古予定はまだありません。</p>'));
  if(loaded&&scheduleError)$('rehearsals').insertAdjacentHTML('afterbegin','<p class="sync-warning" role="status">更新できませんでした。前回取得した稽古予定を表示しています。</p>');
  openRequestedDetail();
 }
@@ -351,7 +351,7 @@ function attendanceView(id){
  if(panel.dataset.view!==key){
   panel.dataset.view=key;
   panel.innerHTML=`<h3>出欠一覧</h3>
-   ${canAnswer?`<label>自分の出欠（${esc(self)}）<select data-person="${esc(self)}"><option value="" disabled>確認中…</option>${statuses.map(v=>`<option value="${v}">${v==='未回答'?'未登録':v}</option>`).join('')}</select></label><div class="rsvp-buttons">${['出席','欠席','未定'].map(v=>`<button type="button" class="secondary" data-self-status="${v}">${v}</button>`).join('')}</div>`:'<p>自分の出欠を回答するには、'+(shared?'会員ログインと高座名の登録が必要です。':'自分の名前を選んでください。')+'</p>'}
+   ${canAnswer?`<label>自分の出欠（${esc(self)}）<select data-person="${esc(self)}"><option value="" disabled>確認中…</option>${statuses.map(v=>`<option value="${v}">${v==='未回答'?'未登録':v}</option>`).join('')}</select></label><p data-state="unanswered" hidden>出欠を選んでください</p><div class="rsvp-buttons">${['出席','欠席','未定'].map(v=>`<button type="button" class="secondary" data-self-status="${v}">${v}</button>`).join('')}</div>`:'<p>自分の出欠を回答するには、'+(shared?'会員ログインと高座名の登録が必要です。':'自分の名前を選んでください。')+'</p>'}
    <p class="save-feedback" id="attendance-feedback" role="status"></p>
    <p class="sync-warning" data-attendance-message role="status" hidden></p>
    <p class="muted" data-attendance-time hidden></p><button type="button" class="secondary" data-retry-attendance hidden>出欠一覧を更新</button>
@@ -368,6 +368,8 @@ function attendanceView(id){
   }
   select.disabled=pending;
  }
+ const prompt=panel.querySelector('[data-state=unanswered]');
+ if(prompt)prompt.hidden=own!=='未回答';
  for(const button of panel.querySelectorAll('[data-self-status]')){
   button.disabled=pending;
   button.setAttribute('aria-pressed',String(own===button.dataset.selfStatus));

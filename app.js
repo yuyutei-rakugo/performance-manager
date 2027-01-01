@@ -1,5 +1,5 @@
 import {mountAttendanceLink} from './attendance-link.js?v=20270103-notebook';
-import {attendanceEdits,attendanceLinkForm,attendanceSlot,mountMealEditor,mealFormValues} from './meal-attendance.js?v=20270103-notebook';
+import {attendanceEdits,attendanceLinkForm,attendanceSlot,mountMealEditor,mealFormValues} from './meal-attendance.js?v=20270105-focus';
 import {escapeHtml as esc} from './ui-text.js?v=20270103-notebook';
 import {performanceCountdown,japanDay} from './performance-countdown.js?v=20270103-notebook';
 import {startEditor,finishEditor,hasEditorDraft,leaveEditor,guardEditor,editorState,saveRecovery,recoveryScope,recoveredEditState} from './editor-dialog.js?v=20270103-notebook';
@@ -70,8 +70,11 @@ let events = [];
 let noticeTimer;
 let storageReadable = true;
 
-async function openFlyerVenues(event,add=false,restoreMap=false){
-  const actions=eventDialog.querySelector('.event-flyer-actions');
+function canViewFlyers(){
+  return cloud.state.provider==='apps-script'&&!!cloud.state.role;
+}
+async function openFlyerVenues(event,add=false,restoreMap=false,cardActions=null){
+  const actions=cardActions||eventDialog.querySelector('.event-flyer-actions');
   if(actions.hasAttribute('aria-busy'))return;
   actions.setAttribute('aria-busy','true');
   const status=document.createElement('p');
@@ -81,7 +84,7 @@ async function openFlyerVenues(event,add=false,restoreMap=false){
   try{
     const flyers=await import('./flyer-venues.js?v=20270103-notebook');
     status.remove();
-    if(actions.isConnected&&eventDialog.open&&(!add||cloud.can('editing')))flyers.openFlyerVenues(event,add,restoreMap);
+    if(actions.isConnected&&(cardActions||eventDialog.open)&&canViewFlyers()&&(!add||cloud.can('editing')))flyers.openFlyerVenues(event,add,restoreMap);
   }catch{
     window.notebookUpdate?.check();
     status.textContent=navigator.onLine?'掲示先を読み込めませんでした。':'通信が切れています。接続後に再試行してください。';
@@ -132,9 +135,12 @@ function progressMarkup(event) {
 }
 let nextEventId, countdownTimer, featuredMarkup;
 function card(event,featured=false,countdownText='') {
-  const [year, mon, day] = event.date.split('-');
+  const [,mon,day]=event.date.split('-');
+  const flyerButton=canViewFlyers()
+    ? `<button type="button" class="secondary" data-card-flyers="${esc(event.id)}">チラシ配布・掲示</button>`
+    : '';
   const party=eventAfterparty(event);
-  return `<article data-plan-id="${esc(event.id)}" class="event-card${featured?' featured-performance':''}"><div class="date-badge" aria-hidden="true"><small>${Number(mon)}月</small><strong>${Number(day)}</strong></div><div>${featured?`<div class="next-event-heading"><h2 class="next-event-label">次回の公演</h2><span class="performance-countdown" role="status">${esc(countdownText)}</span></div>`:''}<h3>${esc(event.title)}</h3>${scheduleChangeBadge(event,esc)}<div class="meta"><span>${featured?esc(dateLabel(event.date)):year+'/'+mon+'/'+day}${event.gatherTime?'</span><span>':' '}${esc(scheduleTimes('event',event))}</span><span>会場：${esc(event.venue)}</span></div></div>${(party||event.eventAttendance)&&cloud.state.mealAttendance?attendanceSlot('event',event):''}<div class="event-actions">${editable()?`<button class="secondary" data-card-edit="${esc(event.id)}">公演を編集</button>`:''}<button class="primary" data-event="${esc(event.id)}">番組表を見る</button></div>${progressMarkup(event)}</article>`;
+  return `<article data-plan-id="${esc(event.id)}" class="event-card${featured?' featured-performance':''}"><div class="date-badge" role="img" aria-label="${esc(event.date)}"><small>${Number(mon)}月</small><strong>${Number(day)}</strong></div><div>${featured?`<div class="next-event-heading"><h2 class="next-event-label">次回の公演</h2><span class="performance-countdown" role="status">${esc(countdownText)}</span></div>`:''}<h3>${esc(event.title)}</h3>${scheduleChangeBadge(event,esc)}<div class="meta"><span>${featured?esc(dateLabel(event.date)):new Intl.DateTimeFormat('ja-JP',{weekday:'long'}).format(new Date(event.date+'T00:00:00'))}${event.gatherTime?'</span><span>':' '}${esc(scheduleTimes('event',event))}</span><span>会場：${esc(event.venue)}</span></div></div>${(party||event.eventAttendance)&&cloud.state.mealAttendance?attendanceSlot('event',event):''}<div class="event-actions">${editable()?`<button class="secondary" data-card-edit="${esc(event.id)}">公演を編集</button>`:''}<button class="primary" data-event="${esc(event.id)}">番組表・準備を見る</button>${flyerButton}</div>${progressMarkup(event)}</article>`;
 }
 const updateAttendanceLink=mountAttendanceLink('event',{
  state:()=>cloud.state,items:()=>events,loaded:()=>cloudLoaded,failed:()=>cloudLoadError,
@@ -274,6 +280,13 @@ function taskAction(item,index,event){
   return `<button type="button" class="secondary" data-own-task="${index}" ${own?'':'data-managed-task'}>${item.done?'未完了に戻す':'完了にする'}</button><span role="status" class="task-feedback"></span>`;
 }
 
+document.addEventListener('click',e=>{
+  const button=e.target.closest('[data-card-flyers]');
+  if(!button||!canViewFlyers())return;
+  const item=events.find(row=>row.id===button.dataset.cardFlyers&&!row.archivedAt);
+  if(item)openFlyerVenues(item,false,false,button.closest('.event-actions'));
+});
+
 let cardEditor=false;
 document.addEventListener('click',e=>{
   const button=e.target.closest('[data-card-edit],[data-card-party]');
@@ -307,7 +320,7 @@ function renderDetails(id,message='',toolsOnly=false) {
     ${scheduleChangeBadge(event,esc)}<p class="${isToday?'show-today':''}">${isToday?'<strong>本日開催</strong> ':''}${dateLabel(event.date)} ${esc(event.time||'時間未定')}<br>会場：${esc(event.venue)}<br>区分　${esc(event.kind||'その他公演')}</p>
     ${isToday?programBlock:''}
     ${!toolsOnly&&cloud.state.mealAttendance&&(event.eventAttendance||event.meal?.state==='planned')?attendanceSlot('event',event):''}
-    ${cloud.state.provider==='apps-script'&&cloud.state.role?'<div class="event-flyer-actions"><button type="button" class="primary" data-flyers>チラシ配布・掲示</button><button type="button" class="secondary" data-add-flyer>掲示先を追加</button></div>':''}
+    ${canViewFlyers()?'<div class="event-flyer-actions"><button type="button" class="primary" data-flyers>チラシ配布・掲示</button><button type="button" class="secondary" data-add-flyer>掲示先を追加</button></div>':''}
     <div class="event-small-actions">${editable()?'<button class="secondary" data-edit>編集する</button><button type="button" class="secondary" data-duplicate>予定を複製</button><button type="button" class="secondary" data-copy-invite>LINE案内文をコピー</button>':''}</div><p class="save-feedback" role="status">${esc(message)}</p>
     ${isToday?'':programBlock}
     <section class="block"><h3>準備チェックリスト</h3>${progressMarkup(event)}${event.checklist.map((item,index) => `<div class="check-row task-summary ${item.excluded?'is-excluded':item.done?'is-complete':'is-pending'}"><span class="task-status">${item.excluded?'対象外':item.done?'✓ 完了':'未完了'}</span><strong>${esc(item.label)}</strong><small>担当：${esc((item.assignees||[]).join('・')||'未設定')} ／ 完了予定：${esc(item.dueDate||'未設定')}</small>${taskAction(item,index,event)}</div>`).join('')}</section>

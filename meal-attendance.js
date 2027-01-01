@@ -271,7 +271,7 @@ class NotebookAttendance extends HTMLElement {
   this.innerHTML=`<section class="quick-attendance ${instant?'event-meal':''}">
    ${unavailable?warning:''}
    ${this.dataset.deepLink==='true'&&readOnly?(this.linkAccess==='unavailable'?'<p role="status">回答の受付状態を確認できません。帳面を再読み込みし、解消しない場合は管理者にお問い合わせください。</p>':'<p>この予定の出欠は受け付けていません。</p>'):''}
-   ${eventOnly?(readOnly&&!pastMeal?`<p>${esc(meal.name)}：${esc(report.own.mealStatus)}</p>`:''):readOnly?'<p>保存されている出欠回答（参加実績とは別）</p>'+esc(reportValue(report.own,'status'))+(planned?' ／ '+esc(report.own.mealStatus):'') : group('status',this.label+'の出欠')}
+   ${eventOnly?(readOnly&&!pastMeal?`<p>${esc(meal.name)}：${esc(report.own.mealStatus)}</p>`:''):readOnly?'<p>保存されている出欠回答（参加実績とは別）</p>'+esc(reportValue(report.own,'status'))+(planned?' ／ '+esc(report.own.mealStatus):'') : group('status',this.label==='稽古'?'出欠':this.label+'の出欠')}
    ${planned&&!readOnly?group('mealStatus',instant?'打ち上げの出欠':this.label+'後の'+meal.name):meal.state==='none'?'':`<p>${esc(meal.name)}：${states[meal.state]}</p>`}
    ${meal.state!=='none'&&meal.details?`<p class="memo">${esc(meal.details)}</p>`:''}
    ${planned&&!readOnly&&this.dataset.canEditMeal==='true'?'<button type="button" class="secondary" data-edit-meal>打ち上げの内容を変更</button>':''}
@@ -403,7 +403,7 @@ class NotebookAttendance extends HTMLElement {
    if(!label)continue;
    const current=reportValue(report.own,field);
    const changed=field in draft&&draft[field]!==current;
-   label.textContent='自分の回答：'+current+(changed?' ／ 未保存：'+draft[field]:'');
+   label.textContent=!changed&&current==='未回答'?'出欠を選んでください':'自分の回答：'+current+(changed?' ／ 未保存：'+draft[field]:'');
    label.dataset.state=changed?'draft':current==='未回答'?'unanswered':'confirmed';
    for(const button of this.querySelectorAll(`[data-field="${field}"]`)){
     button.disabled=!!this.state.proxyBusy;
@@ -432,7 +432,7 @@ class NotebookAttendance extends HTMLElement {
    state.loadedAt=Date.now();
    for(const field of Object.keys(state.draft))
     if(state.draft[field]===state.report.own[field])delete state.draft[field];
-   state.saved=true;state.message='保存済み '+new Date().toLocaleTimeString('ja-JP',{hour:'2-digit',minute:'2-digit',timeZone:'Asia/Tokyo'});
+   state.saved=true;state.message=('comment' in submitted&&submitted.comment===result.own.comment?'保存しました ':'保存済み ')+new Date().toLocaleTimeString('ja-JP',{hour:'2-digit',minute:'2-digit',timeZone:'Asia/Tokyo'});
    if(state.report.mealSkipped){clearInactiveMeal(state);state.message=this.label+'の回答・コメントを保存しました。'+inactiveMealMessage;}
    for(const field of Object.keys(state.draft)){
     if(field in submitted)state.expected[field]=reportValue(state.report.own,field);
