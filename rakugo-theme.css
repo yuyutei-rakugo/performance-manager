@@ -917,7 +917,8 @@ body>.return-bar button:is(#settings-open,[data-open-settings],[data-refresh],[d
 }
 
 /* 名言と開始ボタンの間の余白を使い、読み込み完了時にレイアウトを動かさない */
-#opening-quote{--opening-offset:24px;--stamp-height:54px}
+#opening-quote{--opening-offset:36px;--stamp-height:54px}
+#opening-quote[open] figure{position:relative;bottom:calc(var(--quote-lift,0px) + 12px)}
 #opening-quote > div > button,.opening-gauge{position:relative;top:var(--opening-offset)}
 .opening-gauge{height:0;pointer-events:none;overflow:visible}
 .opening-track{
@@ -944,7 +945,7 @@ body>.return-bar button:is(#settings-open,[data-open-settings],[data-refresh],[d
  right:auto;left:calc(80% + 10cqw);transform:translateX(-50%)
 }
 @media(max-height:649px){
- #opening-quote{--opening-offset:16px}
+ #opening-quote{--opening-offset:24px}
  #opening-quote > div{position:relative}
  #opening-quote .opening-gauge{position:absolute;top:calc(100% + 76px + var(--opening-offset));width:100%}
  #opening-quote .opening-performer{width:44px;height:60px}
