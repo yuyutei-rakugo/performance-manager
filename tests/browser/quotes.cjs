@@ -110,8 +110,8 @@ const plan={id:'spring',date:'2027-04-16',time:'14:00',gatherTime:'12:00',venue:
   assert(Math.abs(ratio-.5)<.01);
   await shot('ready');
   const quote=await opening.locator('blockquote').boundingBox();
-  assert(quote.y<844/3);
-  assert.equal(await button.evaluate(el=>getComputedStyle(el).top),'24px');
+  assert(quote.y<240);
+  assert.equal(await button.evaluate(el=>getComputedStyle(el).top),'36px');
   assert((await button.boundingBox()).y>500);
   await page.clock.runFor(4999);
   await page.keyboard.press('Escape');
