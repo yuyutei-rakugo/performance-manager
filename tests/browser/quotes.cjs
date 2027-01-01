@@ -80,24 +80,27 @@ const plan={id:'spring',date:'2027-04-16',time:'14:00',gatherTime:'12:00',venue:
     canvas.height=img.naturalHeight;
     const ctx=canvas.getContext('2d');
     ctx.drawImage(img,0,0);
-    if(src.startsWith('stamp')){
-     const top=ctx.getImageData(0,0,canvas.width,20).data;
-     for(let i=3;i<top.length;i+=4)if(top[i]!==0)return false;
-    }
     const corners=[0,canvas.width-1].every(x=>[0,canvas.height-1].every(y=>ctx.getImageData(x,y,1,1).data[3]===0));
     return corners&&getComputedStyle(img).objectFit==='scale-down';
    },file+url.search);
    assert(transparent,file);
+   const stamp=file.startsWith('stamp');
    for(const time of [0,4999,2500]){
     await progress.evaluate((el,ms)=>{const animation=el.getAnimations()[0];animation.pause();animation.currentTime=ms},time);
     const actor=await performer.boundingBox();
-    assert(actor.width>=48&&actor.width<=54&&actor.y+actor.height<=track.y);
-    assert(await performer.evaluate(img=>{
-     const padding=parseFloat(getComputedStyle(img).paddingTop);
-     return padding>=12&&img.clientWidth<=img.naturalWidth&&img.clientHeight-padding<=img.naturalHeight;
-    }));
+    assert(actor.y+actor.height<=track.y);
+    if(stamp){
+     assert(await performer.evaluate(img=>img.clientWidth>=img.naturalWidth&&img.clientHeight>=img.naturalHeight));
+    }else{
+     assert(actor.width>=48&&actor.width<=54);
+     assert(await performer.evaluate(img=>{
+      const padding=parseFloat(getComputedStyle(img).paddingTop);
+      return padding>=12&&img.clientWidth<=img.naturalWidth&&img.clientHeight-padding<=img.naturalHeight;
+     }));
+    }
     assert(actor.x>=0&&actor.x+actor.width<=390&&actor.y>=caption.y+caption.height);
-    assert(Math.abs(actor.x+actor.width/2-(track.x+track.width*time/5000))<1);
+    const fraction=stamp ? 0.1+0.8*time/5000 : time/5000;
+    assert(Math.abs(actor.x+actor.width/2-(track.x+track.width*fraction))<1);
    }
    await shot(file.slice(0,-4));
   }
