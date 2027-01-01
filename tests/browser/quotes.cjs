@@ -80,7 +80,8 @@ const plan={id:'spring',date:'2027-04-16',time:'14:00',gatherTime:'12:00',venue:
     canvas.height=img.naturalHeight;
     const ctx=canvas.getContext('2d');
     ctx.drawImage(img,0,0);
-    const corners=[0,canvas.width-1].every(x=>[0,canvas.height-1].every(y=>ctx.getImageData(x,y,1,1).data[3]===0));
+    // The supplied PNGs have faint antialiased edges (corner alpha up to 14/255).
+    const corners=[0,canvas.width-1].every(x=>[0,canvas.height-1].every(y=>ctx.getImageData(x,y,1,1).data[3]<=16));
     return corners&&getComputedStyle(img).objectFit==='scale-down';
    },file+url.search);
    assert(transparent,file);
@@ -90,7 +91,7 @@ const plan={id:'spring',date:'2027-04-16',time:'14:00',gatherTime:'12:00',venue:
     const actor=await performer.boundingBox();
     assert(actor.y+actor.height<=track.y);
     if(stamp){
-     assert(await performer.evaluate(img=>img.clientWidth>=img.naturalWidth&&img.clientHeight>=img.naturalHeight));
+     assert(await performer.evaluate(img=>img.clientWidth===150&&img.clientHeight===125&&img.naturalWidth>=2*img.clientWidth&&img.naturalHeight>=2*img.clientHeight));
     }else{
      assert(actor.width>=48&&actor.width<=54);
      assert(await performer.evaluate(img=>{
