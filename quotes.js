@@ -66,32 +66,19 @@
   try{localStorage.setItem(key,line)}catch{}
  }
  const figure='<figure class="rakugo-quote" aria-live="polite"><blockquote></blockquote><figcaption></figcaption></figure>';
- // ゲージの先端に直接描き、画像の通信・読み込みを待たずに動かす。
+ const performers=['rakugo_02.png', 'rakugo_03.png', 'rakugo_05.png', 'rakugo_18.png', 'stamp1.png', 'stamp2.png', 'stamp3.png'];
  function openingPerformer(){
-  const colors=['#ce4529','#305da1','#8c4384','#d56b12','#187466','#695398','#a62d50'];
-  const key='yuitei.lastKimono';
+  const key='yuitei.lastOpeningPicture';
   let previous;
   try{previous=localStorage.getItem(key)}catch{}
-  const choices=colors.filter(color=>color!==previous);
-  const kimono=choices[Math.floor(Math.random()*choices.length)];
-  try{localStorage.setItem(key,kimono)}catch{}
-  return `<svg class="opening-performer" viewBox="0 0 100 100" focusable="false" fill="${kimono}"
-    stroke="#3b211c" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
-   <path fill="#913451" d="M12 84Q42 80 75 84L86 94Q52 101 3 95Z"/>
-   <path d="M26 50Q12 56 12 80Q7 92 41 90Q77 93 70 80L64 60Q80 66 81 43L69 38L53 52Z"/>
-   <path fill="#fff4d4" d="M24 52L47 69L58 52L46 55L41 61L35 55Z"/>
-   <path fill="#efb747" d="M25 69Q41 74 57 69V76H25Z"/>
-   <path fill="none" d="M17 85Q34 78 44 87Q52 80 65 84M54 61L57 69"/>
-   <path fill="#ffdbb2" d="M21 75Q28 70 38 76Q45 84 25 82ZM69 42Q67 31 77 34Q86 37 78 46Z"/>
-   <path fill="#ffdbb2" d="M11 30C1 29 4 44 15 43C22 64 64 61 67 39C76 36 72 25 66 28C60-2 14 1 11 30Z"/>
-   <path fill="#382222" d="M12 34C-2 5 42-8 60 10Q70 15 66 31Q60 16 50 14Q41 20 33 15Q15 16 12 34Z"/>
-   <path fill="none" d="M20 25Q24 21 29 23M46 22Q51 19 55 22M21 34Q26 26 32 33M45 32Q50 25 55 31"/>
-   <path fill="#d63f30" d="M31 40L49 38C48 55 35 56 31 40Z"/>
-   <g fill="#f5917b" stroke="none"><ellipse cx="21" cy="41" rx="6" ry="4"/><ellipse cx="58" cy="38" rx="6" ry="4"/></g>
-   <path fill="#fff1c8" d="M75 37L68 10Q87 4 98 21Z"/>
-   <path fill="none" stroke="#ad602a" stroke-width="1.7" d="M75 36L77 11M75 36L85 13M75 36L92 17"/>
-   <path stroke="#ac3725" stroke-width="4" d="M71 12Q85 8 95 21"/>
-  </svg>`;
+  const choices=performers.filter(file=>file!==previous);
+  const file=choices[Math.floor(Math.random()*choices.length)];
+  const image=new Image();
+  image.className='opening-performer';
+  image.alt='';
+  image.onerror=()=>image.remove();
+  image.src='./'+file;
+  return {image,remember(){try{localStorage.setItem(key,file)}catch{}}};
  }
  const opening=document.getElementById('opening-quote');
  opening?.addEventListener('start',()=>{
@@ -106,10 +93,12 @@
   gauge.setAttribute('aria-hidden','true');
   gauge.style.setProperty('--duration',duration+'ms');
   gauge.innerHTML='<div class="opening-track"><div class="opening-progress"></div></div>';
+  const performer=openingPerformer();
+  gauge.querySelector('.opening-progress').append(performer.image);
   let timer;
   button.onclick=()=>{clearTimeout(timer);opening.remove()};
   opening.addEventListener('loaded',()=>{
-   gauge.querySelector('.opening-progress').innerHTML=openingPerformer();
+   performer.remember();
    button.before(gauge);
    timer=setTimeout(()=>opening.remove(),duration);
    button.disabled=false;
