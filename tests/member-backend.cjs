@@ -37,6 +37,18 @@ assert.deepEqual(call('attendanceRead',{token:initial.token,id:'practice-1'}).ro
 const publicCounts=call('planAttendanceRead',{token:initial.token,type:'rehearsal',id:'practice-1'});
 assert.deepEqual(publicCounts.counts,{status:{出席:1,欠席:0,未定:0,未回答:3}});
 assertMemberReport(publicCounts);assert.deepEqual(publicCounts.present,['ぐう']);
+assert.equal(initial.member.rehearsalBatch,true);
+for(const who of [initial.token,token]){
+ const before=files[properties.DB_FILE_ID];
+ const one=call('planAttendanceRead',{token:who,type:'rehearsal',id:'practice-1'});
+ delete one.ok;
+ const many=call('planAttendanceReadMany',{token:who,type:'rehearsal',ids:['missing','practice-1','practice-1']});
+ assert.deepEqual(many,{ok:true,reports:[{id:'practice-1',report:one}]});
+ assert.equal(files[properties.DB_FILE_ID],before);
+}
+for(const invalid of [{type:'event'},{ids:[]},{ids:Array(501).fill('practice-1')},{deepLink:true},{token:''}]){
+ assert.equal(call('planAttendanceReadMany',{token:initial.token,type:'rehearsal',ids:['practice-1'],...invalid}).ok,false);
+}
 assert(call('roster',{token:member.token}).members.some(m=>m.name==='勇水'));
 assert(call('roster',{token:member.token}).members.some(m=>m.name==='他の管理者'));
 assert(call('attendanceSave',{token,id:'practice-1',status:'未定'}).ok);

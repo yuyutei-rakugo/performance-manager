@@ -1,13 +1,13 @@
 import {mountAttendanceLink} from './attendance-link.js?v=20270103-notebook';
-import {attendanceEdits,attendanceLinkForm,attendanceSlot,mountMealEditor,mealFormValues} from './meal-attendance.js?v=20270118-review';
+import {attendanceEdits,attendanceLinkForm,attendanceSlot,mountMealEditor,mealFormValues} from './meal-attendance.js?v=20270119-batch';
 import {escapeHtml as esc} from './ui-text.js?v=20270103-notebook';
 import {performanceCountdown,japanDay} from './performance-countdown.js?v=20270103-notebook';
 import {startEditor,finishEditor,hasEditorDraft,leaveEditor,guardEditor,editorState,saveRecovery,recoveryScope,recoveredEditState} from './editor-dialog.js?v=20270103-notebook';
 import {performerPicker,updatePerformerPickers,readPerformer,showPerformerRoster} from './performer-picker.js?v=20270103-notebook';
 import {readCategories,saveCategories,validCategories,categoryOptions,mountCategories,mountCategoryAdder} from './categories.js?v=20270103-notebook';
-import {mountScheduleImport} from './schedule-import.js?v=20270118-review';
-import {scheduleTimes,loadLegacyRoster,scheduleChange,scheduleChangeBadge,preparationTemplates,draftTask,duplicateSchedule,copyScheduleInvite,eventAfterparty,validPerformer,timeline,formatDuration,toRecord,importRecords,mergedRecords} from './record-transfer.js?v=20270118-review';
-import {cloud,startCloud,mountAccount} from './cloud.js?v=20270118-review';
+import {mountScheduleImport} from './schedule-import.js?v=20270119-batch';
+import {scheduleTimes,loadLegacyRoster,scheduleChange,scheduleChangeBadge,preparationTemplates,draftTask,duplicateSchedule,copyScheduleInvite,eventAfterparty,validPerformer,timeline,formatDuration,toRecord,importRecords,mergedRecords} from './record-transfer.js?v=20270119-batch';
+import {cloud,startCloud,mountAccount} from './cloud.js?v=20270119-batch';
 'use strict';
 
 const tasks = ['会場を予約する', '開催日時を確定する', '出演者に連絡する', '演目を確認する', '出演順を決める', '持ち時間を確認する', 'チラシを作る', '公演を告知する', '予約を確認する', '番組表を作る', '高座と座布団を準備する', '音響を確認する', '受付担当を決める', '当日の進行を共有する', '搬入・撤収の手順を確認する'];
@@ -66,7 +66,7 @@ async function openFlyerVenues(event,add=false,restoreMap=false,cardActions=null
   status.textContent='掲示先を読み込んでいます…';
   actions.after(status);
   try{
-    const flyers=await import('./flyer-venues.js?v=20270118-review');
+    const flyers=await import('./flyer-venues.js?v=20270119-batch');
     status.remove();
     if(actions.isConnected&&(cardActions||eventDialog.open)&&canViewFlyers()&&(!add||cloud.can('editing')))flyers.openFlyerVenues(event,add,restoreMap);
   }catch{
@@ -368,7 +368,7 @@ function renderDetails(id,message='',toolsOnly=false) {
       revisions:{events:revision,history:history?.revision||0}});
      if(current()){
       eventDialog.dataset.eventId='';
-      eventDialog.innerHTML='<div class="dialog-body"><h2 id="event-heading">公演を記録へ移しました。</h2><a class="primary" href="history.html?v=20270118-review&record='+encodeURIComponent(record.id)+'">移した記録を見る</a><button data-close="event-dialog">閉じる</button></div>';
+      eventDialog.innerHTML='<div class="dialog-body"><h2 id="event-heading">公演を記録へ移しました。</h2><a class="primary" href="history.html?v=20270119-batch&record='+encodeURIComponent(record.id)+'">移した記録を見る</a><button data-close="event-dialog">閉じる</button></div>';
      }else notify('公演を記録へ移しました。');
     }catch(error){feedback.textContent=error.message}
     finally{audience.inert=false}
@@ -725,7 +725,7 @@ $('schedule').onclick = async click => {
 };
 document.getElementById('next-performance')?.addEventListener('click',event=>{const button=event.target.closest('[data-event]');if(button)renderDetails(button.dataset.event,'',true)});
 $('list-tab').onclick = () => render();
-$('calendar-tab').onclick = () => {location.href = 'rehearsals.html?v=20270118-review';};
+$('calendar-tab').onclick = () => {location.href = 'rehearsals.html?v=20270119-batch';};
 $('new-event').onclick = () => renderForm();
 $('data-open').onclick = () => $('data-dialog').showModal();
 guardEditor(eventDialog);

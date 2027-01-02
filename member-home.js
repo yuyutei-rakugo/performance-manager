@@ -1,8 +1,8 @@
-import {attendanceSlot} from './meal-attendance.js?v=20270118-review';
+import {attendanceSlot} from './meal-attendance.js?v=20270119-batch';
 import {escapeHtml as esc} from './ui-text.js?v=20270103-notebook';
-import {cloud} from './cloud.js?v=20270118-review';
+import {cloud} from './cloud.js?v=20270119-batch';
 import {validRehearsal,validAttendance,japanDate,untilJapanMidnight,featuredRehearsal,memoStatus,rehearsalBadge,rehearsalDateTime} from './rehearsal-model.js?v=20270105-focus';
-import {scheduleChangeBadge,rehearsalTitle,loadLegacyRoster} from './record-transfer.js?v=20270118-review';
+import {scheduleChangeBadge,rehearsalTitle,loadLegacyRoster} from './record-transfer.js?v=20270119-batch';
 const label=s=>s==='未回答'||!s?'未登録':s;
 export function mountMemberHome(){
  if(!location.pathname.endsWith('/rehearsals.html'))return;
@@ -30,7 +30,7 @@ export function mountMemberHome(){
   // Keep the actual buttons connected while polling updates the displayed answer.
   if(key!==renderedKey){
    renderedKey=key;renderedPlan=undefined;
-   panel.innerHTML=`<h2>次の予定</h2><div data-next-plan></div>${p&&expandedAttendance?attendanceSlot('rehearsal',p)+`<div class="event-actions">${cloud.can('edit')?`<button class="secondary" data-card-practice="${esc(p.id)}">稽古を編集</button>`:''}<a class="secondary" data-open-rehearsal="${esc(p.id)}" href="rehearsals.html?v=20270118-review&detail=${encodeURIComponent(p.id)}">稽古ネタ・メモ <small>（${memoStatus(p)}）</small></a></div>`:p?`<div class="quick-attendance"><p>自分の回答${self?'（'+esc(self)+'）':''}：<strong></strong></p><p class="sync-warning" hidden>出欠を更新できませんでした。</p><div class="rsvp-buttons">${['出席','欠席','未定'].map(s=>`<button type="button" class="secondary" data-quick-status="${s}">${s}</button>`).join('')}</div><a class="secondary" data-open-rehearsal="${esc(p.id)}" href="rehearsals.html?v=20270118-review&detail=${encodeURIComponent(p.id)}">稽古ネタ・メモ <small>（${memoStatus(p)}）</small></a></div>`:''}<p class="save-feedback" role="status"></p>`;
+   panel.innerHTML=`<h2>次の予定</h2><div data-next-plan></div>${p&&expandedAttendance?attendanceSlot('rehearsal',p)+`<div class="event-actions">${cloud.can('edit')?`<button class="secondary" data-card-practice="${esc(p.id)}">稽古を編集</button>`:''}<a class="secondary" data-open-rehearsal="${esc(p.id)}" href="rehearsals.html?v=20270119-batch&detail=${encodeURIComponent(p.id)}">稽古ネタ・メモ <small>（${memoStatus(p)}）</small></a></div>`:p?`<div class="quick-attendance"><p>自分の回答${self?'（'+esc(self)+'）':''}：<strong></strong></p><p class="sync-warning" hidden>出欠を更新できませんでした。</p><div class="rsvp-buttons">${['出席','欠席','未定'].map(s=>`<button type="button" class="secondary" data-quick-status="${s}">${s}</button>`).join('')}</div><a class="secondary" data-open-rehearsal="${esc(p.id)}" href="rehearsals.html?v=20270119-batch&detail=${encodeURIComponent(p.id)}">稽古ネタ・メモ <small>（${memoStatus(p)}）</small></a></div>`:''}<p class="save-feedback" role="status"></p>`;
   }
   if(featuredId!==p?.id){
    featuredId=p?.id;

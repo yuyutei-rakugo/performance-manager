@@ -1,5 +1,5 @@
 import {attendanceLink,attendanceShareText,copyAttendanceText} from './attendance-link.js?v=20270103-notebook';
-import {cloud} from './cloud.js?v=20270118-review';
+import {cloud} from './cloud.js?v=20270119-batch';
 import {escapeHtml as esc} from './ui-text.js?v=20270103-notebook';
 
 const states={none:'開催なし',considering:'開催検討中',planned:'開催予定・出欠確認あり',cancelled:'開催中止'};
@@ -170,6 +170,41 @@ function hasMainAttendance(report){
 function lineButton(id,label){
  return `<button class="secondary" type="button" data-line-plan="${esc(id)}" data-party="${label==='打ち上げ'}">${label}のLINE文面を作る</button>`;
 }
+// The featured card and the list can be mounted by different watchers in one turn.
+const pendingRehearsals=new Map();
+function queueRehearsal(el){
+ return new Promise((resolve,reject)=>{
+  if(!pendingRehearsals.size)setTimeout(readRehearsals,0);
+  pendingRehearsals.set(el.state,{el,resolve,reject});
+ });
+}
+async function readRehearsals(){
+ const batch=[...pendingRehearsals.values()];
+ pendingRehearsals.clear();
+ const active=batch.filter(({el,reject})=>{
+  if(drafts.get(el.key)===el.state)return true;
+  reject(Error('ログイン状態が変わりました。'));
+  return false;
+ });
+ if(!active.length)return;
+ try{
+  const ids=active.map(({el})=>el.dataset.id);
+  const {reports}=await cloud.push('planAttendanceReadMany',{type:'rehearsal',ids});
+  const byId=new Map(reports.map(({id,report})=>[id,report]));
+  for(const {el,resolve,reject} of active){
+   const report=byId.get(el.dataset.id);
+   if(report?.own)resolve(report);
+   else reject(Error('出欠を取得できませんでした。'));
+  }
+ }catch(error){
+  for(const {el,resolve,reject} of active){
+   // A cached session may still advertise batching after a server rollback.
+   if(error.message==='この操作は利用できません。'&&drafts.get(el.key)===el.state)resolve(run(el,'Read'));
+   else reject(error);
+  }
+ }
+}
+
 class NotebookAttendance extends HTMLElement {
  get mealOnly(){
   return this.dataset.type==='event'&&!(this.dataset.main==='true'&&hasMainAttendance(this.state.report));
@@ -183,6 +218,8 @@ class NotebookAttendance extends HTMLElement {
   this.innerHTML='<p role="status">出欠を読み込み中…</p>';
   if(this.dataset.deepLink==='true'){
    void this.loadDeepLink();
+  }else if(this.dataset.type==='rehearsal'&&cloud.state.rehearsalBatch&&document.getElementById('rehearsals')){
+   void this.load(false,true);
   }else if('IntersectionObserver' in window){
    this.observer=new IntersectionObserver(entries=>{
     if(entries.some(e=>e.isIntersecting)){this.observer.disconnect();void this.load()}
@@ -217,7 +254,7 @@ class NotebookAttendance extends HTMLElement {
    retry.onclick=()=>this.loadDeepLink();
   }
  }
- async load(force=false){
+ async load(force=false,batch=false){
   const state=this.state;
   if(state.busy||state.proxyBusy){if(state.report&&!this.querySelector('.quick-attendance'))this.render();return}
   const settingChanged=this.dataset.type==='event'&&state.report&&
@@ -228,17 +265,20 @@ class NotebookAttendance extends HTMLElement {
   state.loading=true;
   const generation=state.generation;
   try{
-   const report=await run(this,'Read');
-   if(state.generation!==generation)return;
+   const report=await (batch?queueRehearsal(this):run(this,'Read'));
+   if(state.generation!==generation||drafts.get(this.key)!==state)return;
    state.report=report;
    if(report.meal)clearInactiveMeal(state);
    state.loadedAt=Date.now();
    repaint(state);
   }catch{
-   if(!this.isConnected||state.generation!==generation)return;
-   if(force&&state.report&&this.querySelector('.quick-attendance')){this.paint('出欠を更新できませんでした。再試行してください。');return;}
-   this.innerHTML='<p role="status">出欠を取得できませんでした。</p><button type="button" class="secondary">再試行</button>';
-   this.querySelector('button').onclick=()=>this.load();
+   if(state.generation!==generation)return;
+   for(const card of document.querySelectorAll('notebook-attendance')){
+    if(card.state!==state||card.dataset.deepLink==='true')continue;
+    if(state.report&&card.querySelector('.quick-attendance')){card.paint('出欠を更新できませんでした。再試行してください。');continue}
+    card.innerHTML='<p role="status">出欠を取得できませんでした。</p><button type="button" class="secondary">再試行</button>';
+    card.querySelector('button').onclick=()=>card.load();
+   }
   }finally{state.loading=false}
  }
  render(){

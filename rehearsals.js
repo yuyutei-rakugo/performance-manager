@@ -1,13 +1,13 @@
 import {mountAttendanceLink} from './attendance-link.js?v=20270103-notebook';
-import {attendanceEdits,attendanceLinkForm,attendanceSlot,mountMealEditor,mealFormValues} from './meal-attendance.js?v=20270118-review';
+import {attendanceEdits,attendanceLinkForm,attendanceSlot,mountMealEditor,mealFormValues} from './meal-attendance.js?v=20270119-batch';
 import {errorMessage} from './ui-text.js?v=20270103-notebook';
 import {startEditor,finishEditor,leaveEditor,guardEditor,editorState,hasEditorDraft,saveRecovery,recoveryScope,recoveredEditState} from './editor-dialog.js?v=20270103-notebook';
 import {performerPicker,updatePerformerPickers,readPerformer,showPerformerRoster} from './performer-picker.js?v=20270103-notebook';
-import {mountMemberHome} from './member-home.js?v=20270118-review';
+import {mountMemberHome} from './member-home.js?v=20270119-batch';
 import {readCategories,saveCategories,validCategories} from './categories.js?v=20270103-notebook';
-import {mountScheduleImport} from './schedule-import.js?v=20270118-review';
-import {scheduleTimes,loadLegacyRoster,scheduleChange,scheduleChangeBadge,duplicateSchedule,copyScheduleInvite,toRecord,rehearsalTitle,importRecords,mergedRecords} from './record-transfer.js?v=20270118-review';
-import {cloud,startCloud,mountAccount} from './cloud.js?v=20270118-review';
+import {mountScheduleImport} from './schedule-import.js?v=20270119-batch';
+import {scheduleTimes,loadLegacyRoster,scheduleChange,scheduleChangeBadge,duplicateSchedule,copyScheduleInvite,toRecord,rehearsalTitle,importRecords,mergedRecords} from './record-transfer.js?v=20270119-batch';
+import {cloud,startCloud,mountAccount} from './cloud.js?v=20270119-batch';
 import {statuses,rehearsalNames,validRehearsal,validAttendance,attendanceSummary,japanDate,memoStatus,rehearsalBadge,rehearsalDateTime} from './rehearsal-model.js?v=20270105-focus';
 const $=id=>document.getElementById(id),esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let items=[],attendance={},names=[],revision=0,loaded=false,stop,stopAttendance,opened=null,detailRevision=0,busy=false,archiving=false;
