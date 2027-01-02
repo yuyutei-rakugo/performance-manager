@@ -1,5 +1,5 @@
 const prefix='notebook-static-'+self.registration.scope+'-';
-const staticCache=prefix+'20270115-spacing';
+const staticCache=prefix+'20270116-offline-guide';
 self.addEventListener('install',()=>self.skipWaiting());
 self.addEventListener('activate',event=>event.waitUntil((async()=>{
  if(typeof caches!=='undefined')for(const key of await caches.keys().catch(()=>[]))if(key.startsWith(prefix)&&key!==staticCache)await caches.delete(key);
@@ -33,11 +33,11 @@ function showOffline(){
  };
  try{
   const store=localStorage.getItem('yuitei.session')?localStorage:sessionStorage;
-  const saved=JSON.parse(store.getItem('yuitei.offline'));
-  if(!saved?.token||saved.token!==store.getItem('yuitei.session'))return;
-  for(const [name,title] of [['events','公演'],['rehearsals','稽古']]){
+  let saved;try{saved=JSON.parse(store.getItem('yuitei.offline'));}catch{saved=null;}
+  if(!saved?.token||saved.token!==store.getItem('yuitei.session')){add('p','保存済みの予定がありません。電波のある場所で一度開いてから、もう一度お試しください。');return;}
+  let shown=false;for(const[name,title]of [['events','公演'],['rehearsals','稽古']]){
    const list=saved[name];
-   if(!list)continue;
+   if(!list){if(name==='rehearsals'&&!shown)add('p','保存済みの予定がありません。電波のある場所で一度開いてから、もう一度お試しください。');continue;}shown=true;
    add('h2',title);
    add('small',new Date(list.time).toLocaleString('ja-JP')+' 時点の内容');
    for(const row of list.rows)add('p',row);
@@ -48,7 +48,7 @@ function showOffline(){
 const offlinePage=`<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>結友亭の帳面</title><body style="padding:16px;color:#071d42;background:#fffaf0">
 <h1>結友亭の帳面</h1><p>電波が弱いようです。閲覧のみできます。</p>
-<button onclick="location.reload()">再読み込み</button><main></main><script>(${showOffline.toString()})()</script></body></html>`;
+<button onclick="location.reload()" style="font-size:20px;padding:16px 32px;min-height:56px">再読み込み</button><main></main><script>(${showOffline.toString()})()</script></body></html>`;
 
 self.addEventListener('push',event=>{
  if(!event.data)return;
