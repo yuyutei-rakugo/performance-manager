@@ -23,6 +23,26 @@ async function create(t,title='通常稽古',date='2026-12-02'){
 }
 async function response(t,name,status){const select=$(t,`[data-person="${name}"]`);select.value=status;await $(t,'#attendance').onchange({target:select})}
 (async()=>{
+ const conflict=await boot();
+ await create(conflict);
+ $(conflict,'[data-detail]').click();
+ $(conflict,'#edit-rehearsal-inside').click();
+ const base=JSON.parse(conflict.w.localStorage.getItem('yuitei.rehearsals.v1')).items[0];
+ conflict.cloud.state.provider='apps-script';
+ let remote={...base,venue:'他の会場'},writes=0;
+ conflict.cloud.readShared=async()=>({items:[remote],revision:3});
+ conflict.cloud.save=async()=>{writes++;return 4};
+ const edit=$(conflict,'#rehearsal-form');
+ edit.elements.venue.value='自分の会場';
+ await edit.onsubmit({preventDefault(){}});
+ assert.match(edit.textContent,/会場がほかの端末/);
+ assert.equal(edit.elements.venue.value,'自分の会場');
+ conflict.confirm(true);
+ $(conflict,'#delete-confirm').checked=true;
+ await $(conflict,'#delete-rehearsal').onclick();
+ assert.match(edit.textContent,/開き直してから削除/);
+ assert.equal(writes,0);
+ conflict.dom.window.close();
  const t=await boot();await create(t);assert.equal($(t,'#rehearsals h3').textContent,'通常稽古');assert($(t,'#rehearsal-dialog').open);await create(t,'自主稽古','2026-12-01','自主稽古');assert.equal($(t,'#rehearsals h3').textContent,'自主稽古');
  $(t,'[data-detail]').click();assert.equal(t.w.document.querySelectorAll('[data-person]').length,1);assert(!$(t,'[data-person="藤本"]'));assert.match($(t,'#attendance').textContent,/未登録 3人/);
  for(const status of ['出席','欠席','未定','未回答']){await response(t,'勇水',status);assert.equal($(t,'[data-person="勇水"]').value,status)}

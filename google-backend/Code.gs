@@ -109,7 +109,7 @@ function doPost(event){
  }
  case 'save':checkCollection_(req.name);validCollection_(req.name,req.items);if(!Array.isArray(req.items)||req.items.length>500)throw Error('データの形式を確認してください。');const current=db.shared[req.name];
  // Detect a stale list before counting another editor's changes as a bulk edit.
- if(req.name==='events'&&(current?current.revision:0)!==req.revision)throw Error('ほかの端末で更新されています。再読み込みしてください。');
+ if((current?current.revision:0)!==req.revision)throw Error('ほかの端末で更新されています。再読み込みしてください。');
  // The normal editor changes one item. Initial history also includes built-in records. A legacy client must not bypass
  // the import gate by omitting the data-management flag on a bulk write.
  if(member.role==='editor'&&!(req.name==='history'&&(!current||current.useBuiltInHistory))){
@@ -124,7 +124,7 @@ function doPost(event){
  }
  if(['events','rehearsals'].includes(req.name)){const old=new Map((current?current.items:[]).map(r=>[r.id,r]));for(const r of req.items){
  if(req.name==='events'&&(r.audienceCount!==undefined||r.audienceNote!==undefined)&&r.date>flyerNow_().slice(0,10))throw Error('来場者数は公演当日から記録できます。');
- if((r.archivedAt||null)!==(old.get(r.id)?.archivedAt||null))throw Error('記録への移動は終了した予定の転記操作から行ってください。')}for(const r of old.values())if(r.archivedAt&&!req.items.some(n=>n.id===r.id))throw Error('転記済みの予定は保持してください。')}if(req.name!=='events'&&(current?current.revision:0)!==req.revision)throw Error('ほかの端末で更新されています。再読み込みしてください。');if(['events','rehearsals'].includes(req.name))prepareMealSettings_(db,req.name,req.items,current,member);preserveAttendanceFields_(req.name,req.items,current);if(typeof attendanceAutoStopRemoved_==='function'&&['events','rehearsals'].includes(req.name))attendanceAutoStopRemoved_(PropertiesService.getScriptProperties(),req.name==='events'?'event':'rehearsal',req.items,current?.items||[]);db.shared[req.name]={items:req.items,revision:req.revision+1,updatedBy:member.id,updatedAt:new Date().toISOString()};if(req.name==='events'&&db.flyers?.facilities)seedFlyerFacilities_(db.flyers,req.items);writeDb_(db);data={revision:req.revision+1};break;
+ if((r.archivedAt||null)!==(old.get(r.id)?.archivedAt||null))throw Error('記録への移動は終了した予定の転記操作から行ってください。')}for(const r of old.values())if(r.archivedAt&&!req.items.some(n=>n.id===r.id))throw Error('転記済みの予定は保持してください。')}if(['events','rehearsals'].includes(req.name))prepareMealSettings_(db,req.name,req.items,current,member);preserveAttendanceFields_(req.name,req.items,current);if(typeof attendanceAutoStopRemoved_==='function'&&['events','rehearsals'].includes(req.name))attendanceAutoStopRemoved_(PropertiesService.getScriptProperties(),req.name==='events'?'event':'rehearsal',req.items,current?.items||[]);db.shared[req.name]={items:req.items,revision:req.revision+1,updatedBy:member.id,updatedAt:new Date().toISOString()};if(req.name==='events'&&db.flyers?.facilities)seedFlyerFacilities_(db.flyers,req.items);writeDb_(db);data={revision:req.revision+1};break;
  case 'planAttendancePreview':case 'planAttendanceRemind':case 'planAttendanceReminderStatus':{
   if(!attendanceCanManage_(member))throw Error('編集権限が必要です。');
   checkId_(req.id);

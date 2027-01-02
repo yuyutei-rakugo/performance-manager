@@ -215,8 +215,13 @@ async function main(){
     const savedRehearsal=JSON.stringify(docs.rehearsals);
     await page.locator('#edit-rehearsal-inside').click();
     await rehearsal.locator('[name=venue]').fill('保存しない会場');
-    await rehearsal.locator('[data-cancel-edit]').click();
-    await page.getByRole('button',{name:'編集を続ける'}).click();
+    const editDepth=await page.evaluate(()=>history.state.notebookLayer);
+    for(let round=0;round<2;round++){
+      await page.locator('#rehearsal-dialog [data-return]').click();
+      await page.getByRole('button',{name:'編集を続ける'}).click();
+      await page.waitForFunction(depth=>history.state.notebookLayer===depth,editDepth);
+      assert.equal(await rehearsal.locator('[name=venue]').inputValue(),'保存しない会場');
+    }
     assert.equal(await rehearsal.locator('[name=venue]').inputValue(),'保存しない会場');
     await rehearsal.locator('[data-cancel-edit]').click();
     await page.getByRole('button',{name:'変更を破棄する'}).click();
@@ -339,8 +344,11 @@ async function main(){
     await page.locator('[data-detail], [data-open-rehearsal]').first().click();
     await page.locator('#edit-rehearsal-inside').click();
     await rehearsal.locator('[name=venue]').fill('稽古の復元');
+    docs.rehearsals.items[0]={...docs.rehearsals.items[0],room:'別の担当が変更した部屋'};
+    docs.rehearsals.revision++;
     await failAfterClose('rehearsals',rehearsal,page.locator('#rehearsal-dialog [data-dismiss]'),'[name=venue]','稽古の復元');
     await page.locator('#rehearsal-dialog').getByText(/稽古の復元/).waitFor();
+    assert.equal(docs.rehearsals.items[0].room,'別の担当が変更した部屋');
     await page.locator('#edit-practices').click();
     await page.locator('#practice-form [name=piece]').fill('ネタの復元');
     await failAfterClose('rehearsals',page.locator('#practice-form'),page.locator('#rehearsal-dialog [data-dismiss]'),'[name=piece]','ネタの復元');
@@ -456,6 +464,13 @@ async function main(){
     await page.locator('.member-home').getByText('次の予定').waitFor();
     await page.locator('[data-open-rehearsal="next-practice"]').waitFor();
     assert.equal(docs.history.items.filter(r=>r.sourceId===todayPractice.id).length,1);
+    await page.setViewportSize({width:390,height:844});
+    await page.goto(new URL('history.html',base).href);
+    await page.locator(".record-filters summary").click();
+    await page.locator('[data-record-type=rehearsal]').click();
+    await page.locator('[data-record-id="transferred:rehearsal:today-archive"]').waitFor();
+    await page.locator(".record-filters summary").click();
+    await page.screenshot({path:'test-artifacts/history-today.png',scale:'css'});
     const legacyNote='会場：旧会場\n手入力の連絡事項\n1. 試験会員｜時そば（3分5秒）\n2. 別の会員｜注記だけに残っているネタ\n試験会員：出席\n別の会員：欠席';
     docs.history.items.push({id:'legacy-rehearsal',date:'2026-11-20',kind:'通常稽古',occasion:'旧形式の稽古',
       pieces:{'試験会員':'時そば（3分05秒）','旧記録の会員':'○','別の会員':'○'},
@@ -815,6 +830,7 @@ async function main(){
     await flyerForm.getByRole('button',{name:'登録済み・一覧で見る',exact:true}).click();
     await flyerForm.waitFor({state:'hidden'});assert.equal(flyerRows.length,2);
     const postalCard=flyerPanel.locator('[data-venue-id="'+postal.id+'"]');
+    if(!await postalCard.isVisible())await flyerPanel.getByText("明細",{exact:true}).click();
     await postalCard.locator('.flyer-card-name').click();
     await postalCard.getByRole('button',{name:'場所を登録・変更',exact:true}).click();
     await flyerForm.locator('.flyer-adjust-pin').waitFor();

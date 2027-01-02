@@ -47,7 +47,7 @@
    if(opener)opener.click();
    else location.assign('./#settings');
   };
-  if(!location.pathname.endsWith('/connect.html'))row.lastChild.before(settings);
+  row.lastChild.before(settings);
   const leave=back=>{
    if(!dialog){
     const link=document.querySelector('.attendance-destination:not([hidden]) [data-back]');
@@ -132,6 +132,14 @@
   if(!moving&&depth<before&&stack.length)exit(stack.at(-1),true);
   moving=false;sync();
  });
- new MutationObserver(sync).observe(document.body,{subtree:true,childList:true,attributes:true,attributeFilter:['open','hidden']});
+ // Ignore list, countdown and text updates outside modal navigation.
+ new MutationObserver(records=>{
+  for(const {target,type,addedNodes,removedNodes} of records){
+   if(type==='attributes'){
+    if(target.matches('dialog')||target.closest('dialog[open]')?.hasPlaceStep)return sync();
+   }else if(target.closest?.('dialog[open]')||
+    [...addedNodes,...removedNodes].some(node=>node.matches?.('dialog')||node.querySelector?.('dialog')))return sync();
+  }
+ }).observe(document.body,{subtree:true,childList:true,attributes:true,attributeFilter:['open','hidden']});
  sync();
 })();

@@ -41,6 +41,7 @@ const {chromium}=require('playwright');
   await page.evaluate(async()=> (await import('/flyer-venues.js')).openFlyerVenues({id:'event',title:'落語会'}));
   await page.evaluate(()=>window.dispatchEvent(new CustomEvent('cloud-state',{detail:{canEdit:true,user:{uid:'test'},role:'admin',administrator:true}})));
   await page.locator('.flyer-dialog [data-management-mode]').click();
+  await page.getByText("明細",{exact:true}).click();
   const form=page.locator('.flyer-editor');
   const save=form.locator('[type=submit]');
   const pin=form.locator('.flyer-adjust-pin');

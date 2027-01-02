@@ -1,20 +1,18 @@
 import {mountAttendanceLink} from './attendance-link.js?v=20270103-notebook';
-import {attendanceEdits,attendanceLinkForm,attendanceSlot,mountMealEditor,mealFormValues} from './meal-attendance.js?v=20270108-mobile';
+import {attendanceEdits,attendanceLinkForm,attendanceSlot,mountMealEditor,mealFormValues} from './meal-attendance.js?v=20270118-review';
 import {escapeHtml as esc} from './ui-text.js?v=20270103-notebook';
 import {performanceCountdown,japanDay} from './performance-countdown.js?v=20270103-notebook';
 import {startEditor,finishEditor,hasEditorDraft,leaveEditor,guardEditor,editorState,saveRecovery,recoveryScope,recoveredEditState} from './editor-dialog.js?v=20270103-notebook';
 import {performerPicker,updatePerformerPickers,readPerformer,showPerformerRoster} from './performer-picker.js?v=20270103-notebook';
 import {readCategories,saveCategories,validCategories,categoryOptions,mountCategories,mountCategoryAdder} from './categories.js?v=20270103-notebook';
-import {mountScheduleImport} from './schedule-import.js?v=20270103-notebook';
-import {scheduleTimes,loadLegacyRoster,scheduleChange,scheduleChangeBadge,preparationTemplates,draftTask,duplicateSchedule,copyScheduleInvite,eventAfterparty,validPerformer,timeline,formatDuration,toRecord,readRecords,importRecords,mergedRecords} from './record-transfer.js?v=20270103-notebook';
-import {cloud,startCloud,mountAccount} from './cloud.js?v=20270103-notebook';
+import {mountScheduleImport} from './schedule-import.js?v=20270118-review';
+import {scheduleTimes,loadLegacyRoster,scheduleChange,scheduleChangeBadge,preparationTemplates,draftTask,duplicateSchedule,copyScheduleInvite,eventAfterparty,validPerformer,timeline,formatDuration,toRecord,importRecords,mergedRecords} from './record-transfer.js?v=20270118-review';
+import {cloud,startCloud,mountAccount} from './cloud.js?v=20270118-review';
 'use strict';
 
-const key = 'yuitei.events.v1';
 const tasks = ['会場を予約する', '開催日時を確定する', '出演者に連絡する', '演目を確認する', '出演順を決める', '持ち時間を確認する', 'チラシを作る', '公演を告知する', '予約を確認する', '番組表を作る', '高座と座布団を準備する', '音響を確認する', '受付担当を決める', '当日の進行を共有する', '搬入・撤収の手順を確認する'];
 const $ = id => document.getElementById(id);
 const eventDialog = $('event-dialog');
-const clone = value => JSON.parse(JSON.stringify(value));
 const localDate = date => [date.getFullYear(), date.getMonth() + 1, date.getDate()].map((part, i) => String(part).padStart(i ? 2 : 4, '0')).join('-');
 const today = () => localDate(new Date());
 const dateLabel = value => new Intl.DateTimeFormat('ja-JP', {year:'numeric',month:'long',day:'numeric',weekday:'short'}).format(new Date(value + 'T00:00:00'));
@@ -44,19 +42,6 @@ function copiedTasks() {
   return latest?latest.checklist.map(item=>draftTask(item.label)):newTasks();
 }
 
-function samples() {
-  const sample = (offset, title, time, venue, done) => {
-    const date = new Date();
-    date.setDate(date.getDate() + offset);
-    return {id:'sample-' + offset,title,date:localDate(date),time,venue,memo:'試作用のサンプル公演です。',performers:[{name:'',stageName:'結友亭 こはる',piece:'寿限無',minutes:15}],checklist:newTasks().map((item,i) => ({...item,done:i < done}))};
-  };
-  return [
-    sample(4,'結友亭 定例寄席','14:00','結友会館 和室',9),
-    sample(18,'まちかど落語会','13:30','中央公民館 ホール',4),
-    sample(42,'結友亭 お楽しみ寄席','15:00','市民文化センター',0)
-  ];
-}
-
 const isText = value => typeof value === 'string';
 function validEvent(event) {
   if (!event || !['id','title','date','time','venue','memo'].every(field => isText(event[field]))) return false;
@@ -68,7 +53,6 @@ function validEvent(event) {
 
 let events = [];
 let noticeTimer;
-let storageReadable = true;
 
 function canViewFlyers(){
   return cloud.state.provider==='apps-script'&&!!cloud.state.role;
@@ -82,7 +66,7 @@ async function openFlyerVenues(event,add=false,restoreMap=false,cardActions=null
   status.textContent='掲示先を読み込んでいます…';
   actions.after(status);
   try{
-    const flyers=await import('./flyer-venues.js?v=20270103-notebook');
+    const flyers=await import('./flyer-venues.js?v=20270118-review');
     status.remove();
     if(actions.isConnected&&(cardActions||eventDialog.open)&&canViewFlyers()&&(!add||cloud.can('editing')))flyers.openFlyerVenues(event,add,restoreMap);
   }catch{
@@ -384,7 +368,7 @@ function renderDetails(id,message='',toolsOnly=false) {
       revisions:{events:revision,history:history?.revision||0}});
      if(current()){
       eventDialog.dataset.eventId='';
-      eventDialog.innerHTML='<div class="dialog-body"><h2 id="event-heading">公演を記録へ移しました。</h2><a class="primary" href="history.html?v=20270103-notebook&record='+encodeURIComponent(record.id)+'">移した記録を見る</a><button data-close="event-dialog">閉じる</button></div>';
+      eventDialog.innerHTML='<div class="dialog-body"><h2 id="event-heading">公演を記録へ移しました。</h2><a class="primary" href="history.html?v=20270118-review&record='+encodeURIComponent(record.id)+'">移した記録を見る</a><button data-close="event-dialog">閉じる</button></div>';
      }else notify('公演を記録へ移しました。');
     }catch(error){feedback.textContent=error.message}
     finally{audience.inert=false}
@@ -737,13 +721,11 @@ function renderForm(existing,recovery) {
 $('schedule').onclick = async click => {
   const button = click.target.closest('button');
   if (!button) return;
-  if (button.dataset.editEvent !== undefined) { renderForm(events.find(item => item.id === button.dataset.editEvent)); return; }
-  if (button.dataset.deleteEvent !== undefined) { await deleteEvent(button.dataset.deleteEvent); return; }
   if (button.dataset.event !== undefined) renderDetails(button.dataset.event,'',true);
 };
 document.getElementById('next-performance')?.addEventListener('click',event=>{const button=event.target.closest('[data-event]');if(button)renderDetails(button.dataset.event,'',true)});
 $('list-tab').onclick = () => render();
-$('calendar-tab').onclick = () => {location.href = 'rehearsals.html?v=20270103-notebook';};
+$('calendar-tab').onclick = () => {location.href = 'rehearsals.html?v=20270118-review';};
 $('new-event').onclick = () => renderForm();
 $('data-open').onclick = () => $('data-dialog').showModal();
 guardEditor(eventDialog);
@@ -801,7 +783,7 @@ $('import-submit').onclick = async () => {
 
 render();
 
-mountAccount();
+mountAccount({reservations:true});
 const openingQuote=$('opening-quote');
 openingQuote?.dispatchEvent(new Event('start'));
 cloud.onState(state=>{
@@ -818,14 +800,3 @@ cloud.onState(state=>{
 startCloud();
 
 const organize=document.createElement('div');organize.className='record-filters';organize.innerHTML='<label>区分<select id="event-kind-filter"><option value="">全区分</option></select></label><label>表示順<select id="event-sort"><option value="date">日付順</option><option value="kind">区分順</option></select></label>';$('schedule').before(organize);mountCategories(organize,()=>events.map(e=>e.kind));organize.onchange=()=>render();window.addEventListener('categories-changed',()=>render());mountScheduleImport(document.querySelector('#data-dialog .dialog-body')||organize,'events',()=>events,next=>save(next,cloudRevision,notify,true),notify,copiedTasks);render();
-
-const reservationsButton=document.createElement('button');
-reservationsButton.type='button';reservationsButton.className='secondary reservation-launch';
-reservationsButton.textContent='予約書類を追加';reservationsButton.hidden=true;
-document.querySelector('.workspace')?.append(reservationsButton);
-cloud.onState(state=>{reservationsButton.hidden=state.provider!=='apps-script'||!cloud.can('edit')});
-reservationsButton.onclick=async()=>{
- if(!cloud.can('editing'))return;
- const {openReservationDocuments}=await import('./reservation-documents.js?v=20270103-notebook');
- if(cloud.state.role)openReservationDocuments();
-};

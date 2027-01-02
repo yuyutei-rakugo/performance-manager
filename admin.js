@@ -1,7 +1,7 @@
 import {escapeHtml as esc,errorMessage} from './ui-text.js?v=20270103-notebook';
 import {previewFlyerMigration} from './flyer-migration.js?v=20270103-notebook';
-import {cloud,startCloud,mountAccount} from './cloud.js?v=20270103-notebook';
-import {toRecord,readRecords} from './record-transfer.js?v=20270103-notebook';
+import {cloud,startCloud,mountAccount} from './cloud.js?v=20270118-review';
+import {toRecord,readRecords} from './record-transfer.js?v=20270118-review';
 let backupExpected='',backupOwner='',backupBusy=false;
 const $=id=>document.getElementById(id),status=$('admin-status');let docs={},past=[],members=[],accountGeneration=0,archiveBusy=false;
 const today=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Tokyo'}).format(new Date());
@@ -122,7 +122,7 @@ async function backupAction(action){
     const {used,limit}=result.capacity;
     const rate=100*used/limit;
     const latest=result.backups[0];
-    $('backup-panel').querySelector('summary').textContent='バックアップ・復元　使用率 '+rate.toFixed(1)+'％　最終 '+(latest?new Date(latest.createdAt).toLocaleString('ja-JP',{timeZone:'Asia/Tokyo'}):'未作成');
+    $('backup-panel').querySelector('summary').textContent='バックアップ・復元　'+(rate>=80?'上限に注意　':'')+'使用率 '+rate.toFixed(1)+'％　最終 '+(latest?new Date(latest.createdAt).toLocaleString('ja-JP',{timeZone:'Asia/Tokyo'}):'未作成');
     $('backup-status').textContent+=' データ使用量 '+used.toLocaleString('ja-JP')+'／'+limit.toLocaleString('ja-JP')+'文字（'+rate.toFixed(1)+'％）。';
     if(rate>=80)$('backup-status').textContent+=' 上限に近づいています。バックアップを取り、管理者に確認してください。';
    }

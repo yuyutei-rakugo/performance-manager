@@ -34,6 +34,12 @@ w.cloud={seed:async()=>({records:[record]}),can:()=>true,
 (async()=>{
  w.eval(require('node:fs').readFileSync('ui-text.js','utf8').replace(/export /g,'')+'\nwindow.esc=escapeHtml;');w.eval(clean('record-transfer.js')+'\n'+clean('admin.js'));
  await tick();
+ for(const used of [1199999,1200000]){
+  w.cloud.backups=async()=>({backups:[],capacity:{used,limit:1500000}});
+  await q("#backup-list").onclick();
+  assert.equal(q("#backup-panel summary").textContent.includes("上限に注意"),used>=1200000);
+  assert.equal(q("#backup-status").textContent.includes("上限に近づいています"),used>=1200000);
+ }
  assert(q('#member-form').hidden);w.HTMLElement.prototype.scrollIntoView=function(){};q('#new-member').click();assert(!q('#member-form').hidden);q('#member-form').elements.name.value='未保存';q('#member-form').dispatchEvent(new w.Event('input',{bubbles:true}));assert.match(q('#member-result').textContent,/未保存/);q('#cancel-member').click();assert(q('#member-form').hidden);
  let finishMember;w.cloud.memberSave=()=>new Promise(resolve=>finishMember=resolve);q('#new-member').click();q('#member-form').elements.name.value='試験会員';const memberSave=q('#member-form').onsubmit({preventDefault(){},target:q('#member-form')});assert([...q('#member-form').children].filter(el=>!el.classList.contains('editor-bar')).every(el=>el.inert));finishMember();await memberSave;assert(q('#member-form').hidden);assert.match(q('#member-feedback').textContent,/保存しました/);assert([...q('#member-form').children].every(el=>!el.inert));
  q('[data-past]').checked=true;

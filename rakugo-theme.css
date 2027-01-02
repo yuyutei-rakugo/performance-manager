@@ -36,7 +36,7 @@ label{font-size:1rem;line-height:1.6}
 .tabs a:hover,.tabs button:hover{border-color:var(--navy)}
 .section-head{min-height:56px;margin-bottom:16px;gap:16px}
 .section-head h2{font-size:1.4rem;font-weight:800}
-.eyebrow{font-size:.8rem;letter-spacing:.12em;color:var(--muted)}
+
 .primary,.secondary,.danger{border-radius:9px;min-height:48px;padding:11px 16px}
 .primary{background:var(--red);color:#fff}.primary:hover{background:#852234}
 .secondary{background:var(--white);border-color:#c3d0da;color:var(--navy)}.secondary:hover{background:#edf2f6;border-color:#869db1}
@@ -64,8 +64,8 @@ label{font-size:1rem;line-height:1.6}
 .attendance-summary section{padding:16px;border:1px solid var(--line);border-radius:10px;overflow-wrap:anywhere}
 .attendance-summary h4{margin:0 0 8px}
 .save-feedback{font-weight:700;white-space:pre-wrap;min-height:1.6em}.save-feedback:empty{display:none}
-.account-panel{padding:16px;margin:16px 0;border:1px solid var(--line);border-radius:10px;background:var(--white);font-size:1rem}
-.account-panel p{margin:0}.account-panel summary{cursor:pointer;min-height:44px;padding:8px 0}
+
+
 #mode{font-size:1rem;line-height:1.8;margin:12px 0}
 .record-edit-panel{margin:12px 0;padding:0}.record-edit-panel p{font-size:1rem;line-height:1.8;color:var(--muted)}
 .install-strip{display:flex;justify-content:flex-end;margin-bottom:8px}
@@ -155,7 +155,7 @@ output[data-end-time]{font-size:1.1rem;font-weight:800;color:var(--red)}
 }
 @media(prefers-reduced-motion:no-preference){button,a{transition:background-color .15s,border-color .15s,box-shadow .15s}}
 @media print{
- .top,.hero,.tabs,.stats,.install-strip,.account-panel,footer,.record-edit-panel,.section-head .primary,.member-home{display:none!important}
+ .top,.hero,.tabs,.stats,.install-strip,footer,.record-edit-panel,.section-head .primary,.member-home{display:none!important}
  body,.history-page{background:white}.wrap{width:100%;margin:0}.workspace{margin:0}
  .event-card,.rehearsal-card{box-shadow:none}.program-table{font-size:11pt}.program-table th,.program-table td{padding:6px}
 }

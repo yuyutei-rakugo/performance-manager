@@ -1,2 +1,2 @@
-import {cloud} from './cloud.js?v=20270103-notebook';
+import {cloud} from './cloud.js?v=20270118-review';
 export function mountScheduleImport(host,type,getItems,save,notify,makeChecklist){const b=document.createElement('button');b.type='button';b.textContent='写真の予定を取り込む';host.append(b);b.onclick=async()=>{b.disabled=true;try{const data=await cloud.seed('schedule'),current=getItems();const added=data[type].filter(n=>!current.some(o=>o.id===n.id||o.date===n.date));if(!added.length){notify('写真の予定は取り込み済みです。');return}if(!confirm(added.length+'件を追加します。既存の同日の予定・出欠は上書きしません。'))return;if(makeChecklist)added.forEach(n=>n.checklist=makeChecklist());if(await save([...current,...added]))notify(added.length+'件の予定を追加しました。')}catch(e){notify(e.message)}finally{b.disabled=false}}}

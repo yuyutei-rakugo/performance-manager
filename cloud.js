@@ -144,7 +144,20 @@ export async function startCloud(){
   });
  }catch{state.configured=true;state.ready=true;state.connectionIssue='network';state.message='共通保存に接続できません。接続を確認して再読み込みしてください。';emit()}
 }
-export function mountAccount(){
+function mountReservations(){
+ const reservationsButton=document.createElement('button');
+ reservationsButton.type='button';reservationsButton.className='secondary reservation-launch';
+ reservationsButton.textContent='予約書類を追加';reservationsButton.hidden=true;
+ document.querySelector('.workspace')?.append(reservationsButton);
+ cloud.onState(state=>{reservationsButton.hidden=state.provider!=='apps-script'||!cloud.can('edit')});
+ reservationsButton.onclick=async()=>{
+  if(!cloud.can('editing'))return;
+  const {openReservationDocuments}=await import('./reservation-documents.js?v=20270118-review');
+  if(cloud.state.role)openReservationDocuments();
+ };
+}
+export function mountAccount({reservations=false}={}){
+ if(reservations)mountReservations();
  const actions=document.querySelector('.header-actions');
  try{document.documentElement.classList.toggle('large-text',localStorage.getItem('yuitei.large')==='1')}catch{}
  const dataButton=actions.querySelector('#data-open');
@@ -157,19 +170,19 @@ export function mountAccount(){
   <label><input type="checkbox" data-large> 文字を大きくする</label>
   <button type="button" class="secondary" data-install>ホーム画面に追加</button>
   <button type="button" class="secondary" data-share>LINEで共有</button>
-  <a class="secondary" id="settings-admin" href="./admin.html?v=20270103-notebook" hidden>管理者ページ</a>
+  <a class="secondary" id="settings-admin" href="./admin.html?v=20270118-review" hidden>管理者ページ</a>
 
  </div>
  <section data-push-settings hidden><h3>公演の通知を受け取る</h3><p>「通知を受け取る」を押して許可します。</p><button type="button" class="secondary" data-push-toggle>通知を受け取る</button> <button type="button" class="secondary" data-push-test hidden>テスト通知を送る</button><p role="status"></p></section>
  <details id="push-report" hidden><summary>通知の配信状況</summary><p role="status"></p><div data-push-devices></div></details>
  <details id="usage-report" hidden><summary>利用状況</summary><p class="usage-report-summary" role="status"></p><div data-usage-rows></div></details>
  <details class="quick-help"><summary>帳面の使い方</summary>
- <h3>予定を見る・出欠を答える</h3><p>「公演一覧」「稽古出欠」「稽古・公演記録」で切り替えます。稽古は「出欠・詳細」から自分の回答を選び、登録できた表示を確認してください。</p>
- <h3>編集と保存</h3><p>編集担当・管理者は「編集する」を押し、「変更を保存する」で確定します。「閉じる」は変更を保存しません。保存できなかった場合は入力を残して再試行できます。</p>
+ <h3>予定を見る・出欠を答える</h3><p>「公演一覧」「稽古出欠」「稽古・公演記録」で切り替えます。予定のカードで出欠を選びます。稽古した演目やメモは「稽古ネタ・メモ」から確認できます。</p>
+ <h3>編集と保存</h3><p>編集担当・管理者は上部の「編集」または「管理」を押して予定の編集を開き、「変更を保存する」で確定します。「閉じる」は変更を保存しません。保存できなかった場合は入力を残して再試行できます。</p>
  <h3>変更のお知らせ</h3><p>「変更あり」は、今後保存された名称・日時・会場の変更を7日間表示します。LINE通知は自動送信しません。</p>
  <h3>準備項目のひな形</h3><p>公演の編集で「準備項目のひな形」を開きます。ひな形にする操作の後、公演を保存すると共有されます。使う時は作業名だけをコピーします。元の公演を削除すると、その公演だけに保存したひな形は候補から外れます。</p>
  <h3>ホーム画面に追加</h3><p>AndroidはChromeのメニューから「ホーム画面に追加」→「インストール」。iPhoneはSafariの共有メニューから「ホーム画面に追加」を選びます。</p>
- <h3>反映されない時</h3><p>通信を確認し、編集内容を保存してから帳面を開き直してください。出欠は「出欠一覧を更新」でも確認できます。困った時は勇水さんへ。暗証番号をLINEのグループには送らないでください。</p>
+ <h3>反映されない時</h3><p>通信を確認し、編集内容を保存してから帳面を開き直してください。最新の内容は「最新に更新」で確認できます。困った時は勇水さんへ。暗証番号をLINEのグループには送らないでください。</p>
  <h3>利用状況について</h3><p>帳面の運用改善のため、利用回数と最終利用日時を集計しています。個々の操作履歴は記録しません。</p></details>
  <details id="settings-pin" hidden><summary>暗証番号を変更</summary><form><label>新しい暗証番号（数字4桁）<input name="pin" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="new-password" required></label><button type="submit" class="primary">変更を保存する</button><p role="status"></p></form></details><button type="button" class="secondary" id="cloud-logout" hidden>ログアウト</button></div>`;
  document.body.append(menu);

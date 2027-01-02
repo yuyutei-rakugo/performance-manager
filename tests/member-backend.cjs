@@ -61,6 +61,13 @@ const editor=call('login',{name:'編集担当',pin:'3456'});
  testEvent.checklist.push({label:'未担当',done:false,assignees:[]},{label:'担当欄なし',done:false});
  db.shared.events={revision:4,items:[testEvent,{...testEvent,id:'archived',archivedAt:'2026-01-01'}]};
  files[properties.DB_FILE_ID]=JSON.stringify(db);
+ for(const name of ['rehearsals','history']){
+  const rows=['a','b'].map(id=>({id,date:'2026-11-20',kind:'通常稽古',occasion:'稽古',pieces:{},note:'',title:'通常稽古',time:'14:00',venue:'会館',notes:''}));
+  db.shared[name]={items:rows,revision:4};
+  files[properties.DB_FILE_ID]=JSON.stringify(db);
+  expectError(call('save',{token:editor.token,name,revision:3,items:[]}),/ほかの端末で更新/);
+  expectError(call('save',{token:editor.token,name,revision:4,items:[]}),/管理者/);
+ }
  const stale=db.shared.events.items.map(row=>({...row,venue:'変更前の会館'}));
  expectError(call('save',{token:editor.token,name:'events',revision:3,items:stale}),/ほかの端末で更新/);
  expectError(call('save',{token:editor.token,name:'events',revision:4,items:stale}),/管理者/);
