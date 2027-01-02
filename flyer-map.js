@@ -63,7 +63,7 @@ export async function mountFlyerMap(host,actions){
  canvas.after(details,legend,host.querySelector('[data-map-count]'),approximateLabel,host.querySelector('[data-unlocated]'));
  const view=map(canvas,{preferCanvas:true,scrollWheelZoom:false,maxZoom:21}).setView([35.85,140.72],11);
  const background=tileLayer('https://cyberjapandata.gsi.go.jp/xyz/pale/{z}/{x}/{y}.png',{
-  attribution:'<a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank" rel="noopener noreferrer">地理院タイル</a> | © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors</a>',updateWhenIdle:true,keepBuffer:0,updateWhenZooming:false,maxNativeZoom:17,maxZoom:21,referrerPolicy:'no-referrer'
+  attribution:'<a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank" rel="noopener noreferrer">地理院タイル</a> | © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors</a>',updateWhenIdle:true,keepBuffer:1,updateWhenZooming:false,maxNativeZoom:17,maxZoom:21,referrerPolicy:'no-referrer'
  });
  const warning=host.querySelector('[data-tile-warning]');
  background.on('loading',()=>{warning.hidden=true});
@@ -102,7 +102,7 @@ export async function mountFlyerMap(host,actions){
   }else view.setView(xy,Math.max(view.getZoom(),16),{animate:false});
   if(selected)details.querySelector('[data-distance]').textContent=distanceText(pins.get(selected));
   renderNearby();
- });
+ },actions.origin);
  function showUnlocated(rows,readOnly,busy){
   const panel=host.querySelector('[data-unlocated]'),list=panel.querySelector('ul');
   const missing=rows.filter(row=>!position(row));
@@ -125,14 +125,15 @@ export async function mountFlyerMap(host,actions){
    if(address){
     const button=document.createElement('button');button.type='button';button.textContent='住所から位置を探す';
     const feedback=document.createElement('span');feedback.setAttribute('role','status');
-    button.onclick=async(automatic=false)=>{
+    button.onclick=async()=>{
+     if(navigator.onLine===false){feedback.textContent='通信を確認してから再試行してください。';return}
      button.disabled=true;feedback.textContent='確認中…';
      try{
       const response=await fetch('https://msearch.gsi.go.jp/address-search/AddressSearch?q='+encodeURIComponent(normalizeLocationAddress(address)),{referrerPolicy:'no-referrer',signal:AbortSignal.timeout(10000)});
       if(!response.ok)throw Error();
       const xy=approximateAddressPosition(address,row.region,await response.json());
       if(!active)return;
-      if(xy){estimated.set(addressKey(row),xy);update(...lastUpdate);if(automatic!==true)focus(row.id)}
+      if(xy){estimated.set(addressKey(row),xy);update(...lastUpdate);focus(row.id)}
       else feedback.textContent='住所と一致する範囲を確認できませんでした。';
      }catch{if(active)feedback.textContent='検索できませんでした。もう一度お試しください。'}
      finally{button.disabled=false}

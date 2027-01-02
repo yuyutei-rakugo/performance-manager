@@ -80,7 +80,14 @@ const {chromium}=require('playwright');
    await page.goto('http://127.0.0.1:8151/');
    await page.evaluate(async()=> (await import('/flyer-venues.js')).openFlyerVenues({id:'event',title:'落語会'}));
    await page.locator('[data-focus-pin]').waitFor({state:'attached'});
-   assert(await page.locator('[data-region]').isVisible());
+   assert(!await page.locator("[data-region]").isVisible());
+   assert(!await page.locator("[data-list]").isVisible());
+   await page.locator("[data-filters] summary").tap();
+   assert(await page.locator("[data-region]").isVisible());
+   await page.locator("[data-search]").fill("テスト");
+   assert(await page.locator("[data-list]").isVisible());
+   await page.locator("[data-search]").fill("");
+   await page.locator("[data-filters] summary").tap();
    if(role==='admin'&&!archived){
     const filters=page.locator('.flyer-chips button');
     assert.deepEqual(await filters.allTextContents(),['すべて','未依頼','依頼済み','掲示済み','見送り']);

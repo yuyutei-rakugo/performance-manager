@@ -28,6 +28,7 @@ const assert=require('node:assert/strict');
   `.replaceAll(".js'+VERSION",".js"+new URL(route.request().url()).search+"'")}));
   await page.goto('http://127.0.0.1:8151/');
   const name=page.locator('.flyer-card-name').first();
+  await page.getByText("明細",{exact:true}).click();
   await name.waitFor();
   assert.equal(await page.locator('.flyer-item').count(),95);
   assert.equal(await page.locator('.flyer-quick:visible').count(),0);

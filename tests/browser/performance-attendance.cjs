@@ -145,6 +145,10 @@ const endpoint='https://script.google.com/macros/s/attendance-fixture/exec';
      }
      await flyers.click();
      const list=page.locator('.flyer-dialog[open]');
+     await list.locator(".flyer-card-name").first().waitFor({state:"attached"});
+     assert(!await list.locator("[data-list]").isVisible());
+     if(card===plan)await page.screenshot({path:"test-artifacts/cards/flyers-closed.png"});
+     await list.getByText("明細",{exact:true}).click();
      await list.locator('.flyer-card-name').first().waitFor();
      assert.equal(flyerEvent,card===plan?item.id:'later');
      assert.equal(await list.locator('.dialog-head + p').textContent(),card===plan?item.title:'夏の寄席');

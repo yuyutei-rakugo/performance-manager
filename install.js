@@ -21,7 +21,7 @@
    window.open('https://line.me/R/share?text='+encodeURIComponent('結友亭の帳面\n公演予定・稽古出欠はこちら\n'+url.href),'_blank','noopener,noreferrer');
   }
  });
- const worker='./sw.js?v=20270103-notebook';
+ const worker='./sw.js?v=20270118-review';
  const current=new URL(document.currentScript?.src||worker,location.href).searchParams.get('v');
  const service=navigator.serviceWorker;
  let registration,lastCheck=0,checking,opening=false,available;
@@ -79,7 +79,8 @@
  banner.className='version-notice';banner.setAttribute('role','alert');
  banner.append('新しい版があります。保存してから開き直してください',button('今すぐ開き直す',()=>reopen()));
  function showNotice(){
-  const host=Array.from(document.querySelectorAll('dialog[open]')).at(-1)||document.body;
+  // The opening dialog is removed outright, taking any children with it.
+  const host=Array.from(document.querySelectorAll('dialog[open]:not(#opening-quote)')).at(-1)||document.body;
   if(banner.parentNode!==host)host.prepend(banner);
  }
  function handleVersion(version){
@@ -95,7 +96,7 @@
  }
  async function latest(){
   // update() keeps the original script URL, even when its contents change.
-  const url=new URL('./index.html?v=20270103-notebook',location.href);
+  const url=new URL('./index.html?v=20270118-review',location.href);
   url.searchParams.set('_check',Date.now());
   const response=await fetch(url,{cache:'no-store',signal:AbortSignal.timeout(8000)});
   if(!response.ok)throw Error();

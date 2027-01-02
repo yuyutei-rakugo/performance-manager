@@ -1,4 +1,4 @@
-import {loadStyles,showCurrentPosition} from './flyer-map.js?v=20270103-notebook';
+import {loadStyles,showCurrentPosition} from './flyer-map.js?v=20270118-review';
 import {map, tileLayer, marker, divIcon, control} from './vendor/leaflet/leaflet.min.esm.js';
 export async function mountPlacePicker(host,initial,choose,options={}){
  host.textContent='地図を読み込み中…';
