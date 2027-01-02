@@ -24,7 +24,7 @@ const {chromium}=require('playwright');
   assert.equal(await page.getByText(/時点の内容/).count(),2);
   await page.evaluate(()=>localStorage.removeItem('yuitei.offline'));
   await page.reload();
-  assert.equal(await page.locator('main').innerText(),'');
+  assert.equal(await page.locator('main').innerText(),'保存済みの予定がありません。電波のある場所で一度開いてから、もう一度お試しください。');
   console.log('PASS offline navigation, dated event and rehearsal lists, empty cache');
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

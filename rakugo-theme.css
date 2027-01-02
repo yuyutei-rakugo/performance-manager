@@ -877,7 +877,7 @@ body > .return-bar:has(.quote-link) button {padding-inline:9px;min-width:0}
 #my-tasks button {display:block;text-align:left;margin:5px 0}
 #event-dialog:has([data-plus]) #audience-form {display:grid;gap:8px}
 @media(min-height:650px){
- #opening-quote[open]{--quote-lift:12dvh;--stamp-height:min(125px,calc(var(--quote-lift) + 28px))}
+ #opening-quote[open]{--quote-lift:12dvh}
  #opening-quote[open].long-quote{--quote-lift:6dvh}
  #opening-quote :is(p,figure) {position:relative;bottom:var(--quote-lift)}
 }
@@ -917,7 +917,7 @@ body>.return-bar button:is(#settings-open,[data-open-settings],[data-refresh],[d
 }
 
 /* 名言と開始ボタンの間の余白を使い、読み込み完了時にレイアウトを動かさない */
-#opening-quote{--opening-offset:36px;--stamp-height:54px}
+#opening-quote{--opening-offset:36px}
 #opening-quote[open] figure{position:relative;bottom:calc(var(--quote-lift,0px) + 12px)}
 #opening-quote > div > button,.opening-gauge{position:relative;top:var(--opening-offset)}
 .opening-gauge{height:0;pointer-events:none;overflow:visible}
@@ -931,24 +931,16 @@ body>.return-bar button:is(#settings-open,[data-open-settings],[data-refresh],[d
 }
 @keyframes opening-elapsed{from{width:0}to{width:100%}}
 
-/* 絵の上に余白を取り、原寸を超えず縦横比を保つ。 */
+/* 480×360の透過PNGを共通の倍率でゲージの先端に配置する。 */
 .opening-performer{
  position:absolute;right:0;bottom:7px;transform:translateX(50%);
- width:54px;height:72px;padding-top:16px;box-sizing:border-box;max-width:none;
+ width:96px;height:72px;max-width:none;
  object-fit:scale-down;object-position:center bottom;background:transparent
-}
-#opening-quote.long-quote .opening-performer{width:48px}
-/* 文字入りの横長PNGは両端でも画面内に収め、ゲージの中央で絵の中心を合わせる。 */
-.opening-track{container-type:inline-size}
-#opening-quote .opening-performer[src*="stamp"]{
- width:min(150px,46vw);height:var(--stamp-height);padding:0;
- right:auto;left:calc(80% + 10cqw);transform:translateX(-50%)
 }
 @media(max-height:649px){
  #opening-quote{--opening-offset:24px}
  #opening-quote > div{position:relative}
- #opening-quote .opening-gauge{position:absolute;top:calc(100% + 76px + var(--opening-offset));width:100%}
- #opening-quote .opening-performer{width:44px;height:60px}
+ #opening-quote .opening-gauge{position:absolute;top:calc(100% + 96px + var(--opening-offset));width:100%}
 }
 body .event-card .event-actions:has([data-card-flyers]){
  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch
