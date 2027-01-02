@@ -127,7 +127,7 @@ export async function startCloud(){
   state.configured=true;state.provider=config.provider||'firebase';state.message='ログイン状態を確認しています。';emit();
   if(config.provider==='apps-script'){if(!/^https:\/\/script\.google\.com\/macros\/s\/[^/]+\/exec$/.test(config.endpoint||'')){
    state.connectionIssue='configuration';state.ready=true;state.message='共通保存の接続先設定を確認してください。';emit();return
-  }const {createPinClient}=await import('./pin-cloud.js?v=20270103-notebook');pinClient=createPinClient(config.endpoint,state,emit);await pinClient.start({recordUsage:true});return}
+  }const {createPinClient}=await import('./pin-cloud.js?v=20270119-batch');pinClient=createPinClient(config.endpoint,state,emit);await pinClient.start({recordUsage:true});return}
   const base='https://www.gstatic.com/firebasejs/12.6.0/';
   const [app,authApi,store]=await Promise.all([import(base+'firebase-app.js'),import(base+'firebase-auth.js'),import(base+'firebase-firestore.js')]);
   api={...authApi,...store};const firebase=app.initializeApp(config.firebase);auth=api.getAuth(firebase);db=api.getFirestore(firebase);
@@ -152,7 +152,7 @@ function mountReservations(){
  cloud.onState(state=>{reservationsButton.hidden=state.provider!=='apps-script'||!cloud.can('edit')});
  reservationsButton.onclick=async()=>{
   if(!cloud.can('editing'))return;
-  const {openReservationDocuments}=await import('./reservation-documents.js?v=20270118-review');
+  const {openReservationDocuments}=await import('./reservation-documents.js?v=20270119-batch');
   if(cloud.state.role)openReservationDocuments();
  };
 }
@@ -170,7 +170,7 @@ export function mountAccount({reservations=false}={}){
   <label><input type="checkbox" data-large> 文字を大きくする</label>
   <button type="button" class="secondary" data-install>ホーム画面に追加</button>
   <button type="button" class="secondary" data-share>LINEで共有</button>
-  <a class="secondary" id="settings-admin" href="./admin.html?v=20270118-review" hidden>管理者ページ</a>
+  <a class="secondary" id="settings-admin" href="./admin.html?v=20270119-batch" hidden>管理者ページ</a>
 
  </div>
  <section data-push-settings hidden><h3>公演の通知を受け取る</h3><p>「通知を受け取る」を押して許可します。</p><button type="button" class="secondary" data-push-toggle>通知を受け取る</button> <button type="button" class="secondary" data-push-test hidden>テスト通知を送る</button><p role="status"></p></section>

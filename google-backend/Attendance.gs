@@ -67,7 +67,7 @@ function hasMealResponses_(rows){
 function attendanceValue_(row,field){
  return row?.[field]??(field==='comment'?'':'未回答');
 }
-function attendanceReport_(db,actor,plan){
+function attendanceReport_(db,actor,plan,paused=attendancePaused_()){
  const rows=db.attendance[plan.key]||{};
  const manage=attendanceCanManage_(actor);
  const main=takesAttendance_(plan);
@@ -96,7 +96,7 @@ function attendanceReport_(db,actor,plan){
    counts:{
    ...(main?{status:totals('status')}:{}),
    ...(plan.meal.state==='planned'?{mealStatus:totals('mealStatus')}:{})
-  }}), meal:plan.meal, mealGeneration:plan.item.mealGeneration||0, archived:!!plan.item.archivedAt, writable:!attendancePaused_()&&attendanceEligible_(plan.item)};
+  }}), meal:plan.meal, mealGeneration:plan.item.mealGeneration||0, archived:!!plan.item.archivedAt, writable:!paused&&attendanceEligible_(plan.item)};
 }
 function attendanceEligible_(item){
  return !item.archivedAt&&!item.cancelled&&!item.canceled&&item.status!=='中止';

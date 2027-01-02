@@ -181,6 +181,24 @@ function doPost(event){
   }
   break;
  }
+ case 'planAttendanceReadMany':{
+  if(req.type!=='rehearsal'||req.deepLink||!Array.isArray(req.ids)||!req.ids.length||req.ids.length>500)
+   throw Error('稽古の一覧を確認してください。');
+  const now=Date.now(),context=attendanceGuidanceContext_(now),paused=attendancePaused_();
+  const reports=[];
+  for(const id of new Set(req.ids)){
+   try{
+    const plan=attendancePlan_(db,'rehearsal',id);
+    const access=attendanceGuidance_(db,member,plan,now,context);
+    const report=attendanceReport_(db,member,plan,paused);
+    if(attendanceExplicitlyClosed_(db,plan)||access.reason==='ineligible')report.writable=false;
+    reports.push({id,report});
+   }catch{
+    // A removed or malformed plan must not block other cards. Missing IDs can be retried individually.
+   }
+  }
+  data={reports};break;
+ }
  case 'planAttendanceRead':case 'planAttendanceSave':case 'planAttendanceSaveChecked':case 'planAttendanceSaveFromLink':case 'planAttendanceConfirm':{
   const plan=attendancePlan_(db,req.type,req.id);
   if(req.action==='planAttendanceRead'){
@@ -253,7 +271,7 @@ let previousBackupText_=null;
 function readDb_(){const id=PropertiesService.getScriptProperties().getProperty('DB_FILE_ID');if(!id)throw Error('管理者の初期設定が必要です。');const response=UrlFetchApp.fetch('https://www.googleapis.com/drive/v3/files/'+encodeURIComponent(id)+'?alt=media',{headers:{Authorization:'Bearer '+ScriptApp.getOAuthToken()},muteHttpExceptions:true});if(response.getResponseCode()!==200)throw Error('専用データを読み込めません。Googleの接続設定を確認してください。');const text=response.getContentText('UTF-8');const parsed=JSON.parse(text);previousBackupText_=text;return parsed}
 function writeDb_(db){const text=JSON.stringify(db);if(text.length>1500000)throw Error('保存量が増えています。バックアップして管理者に確認してください。');if(previousBackupText_)createDataBackup_(previousBackupText_);Drive.Files.update({},PropertiesService.getScriptProperties().getProperty('DB_FILE_ID'),Utilities.newBlob(text,'application/json'),{fields:'id'});previousBackupText_=text}
 function output_(data){return ContentService.createTextOutput(JSON.stringify(data)).setMimeType(ContentService.MimeType.JSON)}
-function publicMember_(m){return {id:m.id,name:m.name,role:m.role,active:m.active,owner:!!m.owner,eventTools:true,mealAttendance:!attendanceCompatibility_(),mealAttendanceRevision:2,attendanceProxy:attendanceCanManage_(m),...(m.role==='admin'?{attendanceReminderRevision:1}:{})}}
+function publicMember_(m){return {id:m.id,name:m.name,role:m.role,active:m.active,owner:!!m.owner,eventTools:true,mealAttendance:!attendanceCompatibility_(),mealAttendanceRevision:2,rehearsalBatch:true,attendanceProxy:attendanceCanManage_(m),...(m.role==='admin'?{attendanceReminderRevision:1}:{})}}
 function login_(db,req){
  const props=PropertiesService.getScriptProperties(),name=String(req.name||'').trim().normalize('NFKC');if(name.length>40)throw Error('登録名または暗証番号が違います。');const known=db.members.some(m=>m.name===name&&m.active),key='ATTEMPT_'+digest_(known?name:'unknown'),attempt=JSON.parse(props.getProperty(key)||'{"count":0,"until":0}'),now=Date.now();
  const locked=until=>Error('ログインに繰り返し失敗したため、あと'+Math.ceil((until-now)/1000)+'秒後にお試しください。');

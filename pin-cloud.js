@@ -42,6 +42,7 @@ export function createPinClient(endpoint,state,emit){
  }
  const streams=new Map(),pending=new Map(),attendanceWrites=new Set();
  const overviewVisible=!!document.getElementById?.('attendance-overview');
+ const offlineList=overviewVisible||!!document.getElementById?.('rehearsals');
  const overviewWrites=new Set(['attendanceSave','attendanceProxy','planAttendanceSave','planAttendanceSaveChecked','planAttendanceSaveFromLink',
   'archivePast','backupRestore','memberSave']);
  let overviewRequest=0,latestOverviewRequest=0,latestOverviewTime=0,completedOverviewWrite=0;
@@ -68,7 +69,7 @@ export function createPinClient(endpoint,state,emit){
   const request=(async()=>{
    const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),30000);
    try{
-    const response=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action,token,...body,...(overviewRead?{offlineList:true}:{}),...(requestId?{attendanceOverview:true}:{})}),redirect:'follow',keepalive:action==='usageRecord',signal:controller.signal});
+    const response=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action,token,...body,...(offlineList&&action==='read'&&schedule?{offlineList:true}:{}),...(requestId?{attendanceOverview:true}:{})}),redirect:'follow',keepalive:action==='usageRecord',signal:controller.signal});
     if(!response.ok)throw Error('共通保存に接続できません。');
     const result=await response.json();
     if(version!==epoch&&action!=='logout')throw Error('ログイン状態が変わりました。');
@@ -137,7 +138,7 @@ export function createPinClient(endpoint,state,emit){
    try{for(const key of [identityKey,viewKey,'yuitei.offline'])store.removeItem(key)}catch{}
   }
   views.clear();epoch++;rosterRequest=null;for(const entry of streams.values()){stopTimer(entry);entry.closed=true}streams.clear();pending.clear();attendanceWrites.clear()}
- function identity(member){state.connectionIssue=null;state.user=member?{uid:member.id,email:member.name}:null;state.eventTools=member?.eventTools===true;state.stageName=member?.name||null;state.role=member?.role||null;state.owner=!!member?.owner;state.attendanceProxy=member?.attendanceProxy===true;state.attendanceReminderRevision=member?.attendanceReminderRevision;state.mealAttendanceRevision=member?.mealAttendanceRevision;state.mealAttendance=member?.mealAttendance===true&&member.mealAttendanceRevision===2;state.ready=true;state.message=member?'共通保存：'+member.name+'（'+({admin:'管理者',editor:'編集可',viewer:'会員'}[member.role])+'）':'登録名と4桁の暗証番号でログインしてください。';emit()}
+ function identity(member){state.connectionIssue=null;state.user=member?{uid:member.id,email:member.name}:null;state.eventTools=member?.eventTools===true;state.stageName=member?.name||null;state.role=member?.role||null;state.owner=!!member?.owner;state.attendanceProxy=member?.attendanceProxy===true;state.attendanceReminderRevision=member?.attendanceReminderRevision;state.mealAttendanceRevision=member?.mealAttendanceRevision;state.rehearsalBatch=member?.rehearsalBatch===true;state.mealAttendance=member?.mealAttendance===true&&member.mealAttendanceRevision===2;state.ready=true;state.message=member?'共通保存：'+member.name+'（'+({admin:'管理者',editor:'編集可',viewer:'会員'}[member.role])+'）':'登録名と4桁の暗証番号でログインしてください。';emit()}
  function signOut(){
   if(readStorage(localStorage)===token)removeStorage(localStorage);
   if(readStorage(sessionStorage)===token)removeStorage(sessionStorage);

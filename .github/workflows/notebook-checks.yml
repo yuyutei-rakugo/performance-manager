@@ -46,6 +46,7 @@ jobs:
           node tests/browser/offline.cjs
           node tests/browser/flyer-stage2.cjs
           node tests/browser/attendance-overview.cjs
+          node tests/browser/rehearsal-batch.cjs
           node tests/browser/attendance-quality.cjs
           node tests/browser/attendance-reminder-admin.cjs
           node tests/browser/attendance-link.cjs
