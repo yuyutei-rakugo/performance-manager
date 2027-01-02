@@ -95,6 +95,10 @@ const plan={id:'spring',date:'2027-04-16',time:'14:00',gatherTime:'12:00',venue:
    }
    await shot(file.slice(0,-4));
   }
+  await page.setViewportSize({width:390,height:640});
+  const shortActor=await performer.boundingBox(),shortButton=await button.boundingBox();
+  assert(shortActor.height===72&&shortActor.y>=shortButton.y+shortButton.height);
+  await page.setViewportSize({width:390,height:844});
   await performer.evaluate(async (img,src)=>{img.src=src;await img.decode()},picture);
   const ratio=await progress.evaluate(el=>el.offsetWidth/el.parentElement.offsetWidth);
   assert(Math.abs(ratio-.5)<.01);

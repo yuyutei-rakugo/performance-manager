@@ -940,7 +940,7 @@ body>.return-bar button:is(#settings-open,[data-open-settings],[data-refresh],[d
 @media(max-height:649px){
  #opening-quote{--opening-offset:24px}
  #opening-quote > div{position:relative}
- #opening-quote .opening-gauge{position:absolute;top:calc(100% + 76px + var(--opening-offset));width:100%}
+ #opening-quote .opening-gauge{position:absolute;top:calc(100% + 96px + var(--opening-offset));width:100%}
 }
 body .event-card .event-actions:has([data-card-flyers]){
  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch
